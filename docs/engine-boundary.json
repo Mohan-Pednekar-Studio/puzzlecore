@@ -17,6 +17,7 @@
     "MagicSquare.swift",
     "MapColouring.swift",
     "Maze.swift",
+    "Model.swift",
     "MoveDifficultyProof.swift",
     "Moves.swift",
     "Nonogram.swift",
@@ -36,8 +37,7 @@
   ],
   "mixedContracts": [
     "GameSession.swift",
-    "Hints.swift",
-    "Model.swift"
+    "Hints.swift"
   ],
   "consumerOrAdapter": [
     "Achievements.swift",
@@ -81,12 +81,14 @@
     "LeagueActivityClock.swift",
     "LeagueOrbitGeometry.swift",
     "LeagueScoring.swift",
+    "LegacyPuzzleCatalog.swift",
     "LiveRace.swift",
     "MeteorShower.swift",
     "Monetisation.swift",
     "NavigationAccessoryPolicy.swift",
     "OdysseyDiscovery.swift",
     "Packs.swift",
+    "PuzzlePresentation.swift",
     "PuzzleReminders.swift",
     "SessionAdapters.swift",
     "SharedPuzzle.swift",
@@ -107,7 +109,5 @@
     "Resources/packs.json",
     "Resources/store.json"
   ],
-  "approvedCandidateEdges": {
-    "Model.swift": "Stable puzzle model is still mixed with locale, product display names and attribution; separate mechanical model from presentation without changing raw IDs."
-  }
+  "approvedCandidateEdges": {}
 }

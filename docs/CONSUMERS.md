@@ -29,30 +29,37 @@ Exact source: https://github.com/mohanpednekar/sutark/tree/e288cdccb27cbf6f63be8
 
 ## First boundary slice
 
-The inventory in [engine-boundary.json](engine-boundary.json) separates 32 candidate
-mechanics sources from three mixed contracts and the consumer/runtime adapters.
-A local lexical audit flags new/unclassified files and direct references from
+The inventory in [engine-boundary.json](engine-boundary.json) separates 33 candidate
+mechanics sources from two mixed contracts and the consumer/runtime adapters.
+The local lexical audit flags unclassified files and direct references from
 mechanics candidates into non-mechanics declarations:
 
 ```sh
 python3 tools/check-engine-boundary.py
 python3 tools/test-engine-boundary.py
+python3 tools/check-mechanics-compile.py
 ```
 
-This is intentionally not a compiler, sandbox, or license audit. The candidate
-sources still temporarily depend on `Model.swift` (stable identifiers and board
-types are mixed with consumer-facing names, locale policy and attribution).
-The remaining engine-side blocker is to separate these presentation policies
-without changing the persisted raw values, generator versions or recipes.
-`GameSession.swift` currently depends on daily, pack, expedition and league
-policy, and `Hints.swift` depends on that session. They remain mixed, not shared
-neutral contracts. The first source refactor moves the exact 8/9-disc Hanoi solver
-out of weekly league generation and relocates Watch/session adapters away from
-the ordinary knight, shape, light and lone-number solver files. No algorithm or
-API change is intended. The compatibility target and all resources/tests remain
-intact until standalone Swift checks can actually run.
+The lexical audit is not a compiler, sandbox, or license audit. The compile probe
+stages only the explicitly classified mechanical Swift files in an isolated
+temporary package and exercises deterministic generation and identity. It has
+no product resources, dependencies, credentials or duplicate committed source.
+Use `--prepare-only` to check staging when Swift is unavailable; this does not
+prove compilation. Run the full probe and the existing package test suite
+before adopting an engine revision.
 
-Next: disentangle model presentation; create a pure mechanical target with
-explicit source membership; enforce dependency direction by compilation, and
-then extract generic session snapshots/hints. Only use a pinned revision in a
-consumer after its real Swift and deterministic compatibility tests pass.
+The first source slices move the exact 8/9-disc Hanoi solver out of weekly league
+generation and relocate Watch/session adapters away from ordinary knight, shape,
+light and lone-number solvers. The mechanical model retains raw IDs, codable
+board definitions and generation semantics; legacy released-family lists,
+localized names, branding, player copy and difficulty display names are in
+compatibility extensions. There are no current lexical candidate-to-consumer
+edges. `GameSession.swift` still directly depends on daily, pack, expedition
+and league policy, and `Hints.swift` depends on that session. Both remain mixed,
+not shared neutral contracts. Full package resources and public API remain
+compatible in intent; the actual Swift checks have not run.
+
+Next: confirm the isolated Swift probe, actual package tests and deterministic
+replay fixtures. Then create a compiled neutral target with explicit membership
+and extract generic session snapshots/hints. Only use a pinned engine revision
+in a consumer after real Swift and deterministic compatibility checks pass.
