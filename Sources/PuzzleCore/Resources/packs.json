@@ -1,0 +1,644 @@
+{
+  "about": "Puzzle packs. Each pack is a run of levels built from its curve: stages of (kind, difficulty, count) in order. A stage without a kind uses the pack's kind. Level seeds come from the pack id and level number unless the pack lists its own seeds (one per level). Pack ids are stored in save data: never rename or reorder levels of a shipped pack; add new packs instead. A pack whose puzzle type the app doesn't know is skipped. PackTests generates and validates every level.",
+  "version": 1,
+  "regions": [
+    {
+      "id": "world",
+      "name": "Around the World"
+    },
+    {
+      "id": "east-asia",
+      "name": "East Asia"
+    },
+    {
+      "id": "south-asia",
+      "name": "South Asia"
+    },
+    {
+      "id": "southeast-asia",
+      "name": "Southeast Asia"
+    },
+    {
+      "id": "west-asia",
+      "name": "West Asia"
+    },
+    {
+      "id": "africa",
+      "name": "Africa"
+    },
+    {
+      "id": "europe",
+      "name": "Europe"
+    },
+    {
+      "id": "americas",
+      "name": "The Americas"
+    }
+  ],
+  "packs": [
+    {
+      "id": "grand-tour",
+      "name": "The Grand Tour",
+      "region": "world",
+      "origin": "Every corner of the universe",
+      "curve": [
+        {
+          "kind": "magicSquare",
+          "difficulty": "easy",
+          "count": 2
+        },
+        {
+          "kind": "latinSquare",
+          "difficulty": "easy",
+          "count": 2
+        },
+        {
+          "kind": "takuzu",
+          "difficulty": "easy",
+          "count": 2
+        },
+        {
+          "kind": "nonogram",
+          "difficulty": "easy",
+          "count": 2
+        },
+        {
+          "kind": "futoshiki",
+          "difficulty": "medium",
+          "count": 2
+        },
+        {
+          "kind": "sudoku",
+          "difficulty": "medium",
+          "count": 2
+        }
+      ],
+      "blurb": "A sampler of every puzzle here, gently rising in difficulty: number squares from ancient China, grid logic from Korea and Switzerland, and modern favourites from Belgium, Japan and the United States."
+    },
+    {
+      "id": "lo-shu",
+      "name": "The Lo Shu Turtle",
+      "region": "east-asia",
+      "origin": "China",
+      "kind": "magicSquare",
+      "curve": [
+        {
+          "difficulty": "easy",
+          "count": 6
+        },
+        {
+          "difficulty": "medium",
+          "count": 6
+        }
+      ],
+      "blurb": "Chinese legend tells of a turtle that crawled out of the Luo River with a pattern of dots on its shell: the numbers 1 to 9 in a 3×3 grid, every line adding up to 15. Written records of the Lo Shu square go back about two thousand years, which makes it one of the oldest puzzles people still play with."
+    },
+    {
+      "id": "choi-squares",
+      "name": "Choi Seok-jeong's Squares",
+      "region": "east-asia",
+      "origin": "Korea",
+      "kind": "latinSquare",
+      "curve": [
+        {
+          "difficulty": "easy",
+          "count": 5
+        },
+        {
+          "difficulty": "medium",
+          "count": 5
+        },
+        {
+          "difficulty": "hard",
+          "count": 2
+        }
+      ],
+      "blurb": "Around 1700 the Korean scholar and chief minister Choi Seok-jeong described pairs of interlocking 9×9 number squares in his book Gusuryak, generations before the idea appeared in Europe. In each of his squares every number appears exactly once in every row and column."
+    },
+    {
+      "id": "pictures-in-windows",
+      "name": "Pictures in the Windows",
+      "region": "east-asia",
+      "origin": "Japan",
+      "kind": "nonogram",
+      "curve": [
+        {
+          "difficulty": "easy",
+          "count": 5
+        },
+        {
+          "difficulty": "medium",
+          "count": 5
+        },
+        {
+          "difficulty": "hard",
+          "count": 2
+        }
+      ],
+      "blurb": "In 1987 the Japanese graphic designer Non Ishida won a competition by switching a skyscraper's window lights on and off to draw a picture. It gave her the idea for grid pictures drawn from number clues, and the puzzle maker Tetsuya Nishio hit on the same idea independently. British newspapers later named the puzzles nonograms after her."
+    },
+    {
+      "id": "unequal-grid",
+      "name": "The Unequal Grid",
+      "region": "east-asia",
+      "origin": "Japan",
+      "kind": "futoshiki",
+      "curve": [
+        {
+          "difficulty": "easy",
+          "count": 5
+        },
+        {
+          "difficulty": "medium",
+          "count": 5
+        },
+        {
+          "difficulty": "hard",
+          "count": 2
+        }
+      ],
+      "blurb": "Futoshiki means “inequality” in Japanese. The puzzle became popular in Japan in the early 2000s and reached British newspapers a few years later, riding the wave of number-placement puzzles that was sweeping the world."
+    },
+    {
+      "id": "seven-boards",
+      "name": "Seven Boards of Skill",
+      "region": "east-asia",
+      "origin": "China",
+      "kind": "shapeFit",
+      "curve": [
+        {
+          "difficulty": "easy",
+          "count": 4
+        },
+        {
+          "difficulty": "medium",
+          "count": 5
+        },
+        {
+          "difficulty": "hard",
+          "count": 3
+        }
+      ],
+      "blurb": "The tangram, called qiqiaoban or \"seven boards of skill\" in Chinese, became a craze in China around 1800 and soon spread to Europe and America. Its seven pieces can make thousands of silhouettes. These puzzles keep its spirit on a grid: fit every piece into the outline, turning and flipping them as you like, using each one once. The hardest have seven pieces, and every outline takes its pieces in only one way."
+    },
+    {
+      "id": "cages-and-jigsaws",
+      "name": "Cages and Jigsaws",
+      "region": "east-asia",
+      "origin": "Japan, then puzzle pages worldwide",
+      "curve": [
+        {
+          "kind": "sumCages",
+          "difficulty": "easy",
+          "count": 2
+        },
+        {
+          "kind": "jigsawSudoku",
+          "difficulty": "easy",
+          "count": 2
+        },
+        {
+          "kind": "sumCages",
+          "difficulty": "medium",
+          "count": 2
+        },
+        {
+          "kind": "jigsawSudoku",
+          "difficulty": "medium",
+          "count": 2
+        },
+        {
+          "kind": "sumCages",
+          "difficulty": "hard",
+          "count": 2
+        },
+        {
+          "kind": "jigsawSudoku",
+          "difficulty": "hard",
+          "count": 2
+        }
+      ],
+      "blurb": "Two twists on the number grid. Sum Cages began in Japanese puzzle books as a sum version of number place, then became a favourite of British newspapers from 2005: dashed cages give totals, and some grids start with no numbers at all. Jigsaw Sudoku keeps the rows and columns but trades the square boxes for regions of any shape, so each grid draws its own map."
+    },
+    {
+      "id": "arithmetic-cages",
+      "name": "Arithmetic Cages",
+      "region": "east-asia",
+      "origin": "Japan, 2004",
+      "kind": "cageMath",
+      "curve": [
+        {
+          "difficulty": "easy",
+          "count": 4
+        },
+        {
+          "difficulty": "medium",
+          "count": 5
+        },
+        {
+          "difficulty": "hard",
+          "count": 3
+        }
+      ],
+      "blurb": "In 2004 Tetsuya Miyamoto, a maths teacher in Yokohama, drew cages on a Latin square to help his pupils practise arithmetic and patience. He wanted them to learn by working things out, not by being told. The puzzle spread from his classroom to newspapers around the world. Here the cages are almost always the only clues you get."
+    },
+    {
+      "id": "lanterns-and-lone-numbers",
+      "name": "Lanterns and Lone Numbers",
+      "region": "east-asia",
+      "origin": "Japan, Nikoli puzzle magazine",
+      "curve": [
+        {
+          "kind": "lightUp",
+          "difficulty": "easy",
+          "count": 2
+        },
+        {
+          "kind": "loneNumbers",
+          "difficulty": "easy",
+          "count": 2
+        },
+        {
+          "kind": "lightUp",
+          "difficulty": "medium",
+          "count": 2
+        },
+        {
+          "kind": "loneNumbers",
+          "difficulty": "medium",
+          "count": 2
+        },
+        {
+          "kind": "lightUp",
+          "difficulty": "hard",
+          "count": 2
+        },
+        {
+          "kind": "loneNumbers",
+          "difficulty": "hard",
+          "count": 2
+        }
+      ],
+      "blurb": "Two puzzles from the Japanese magazine Nikoli, whose readers have sent in new puzzle types since 1980. In Light Up you hang lanterns in a dark building until every room is lit, but no lantern may shine on another. In Lone Numbers you shade away repeated numbers, the way a gardener thins seedlings, while keeping the rest of the grid in one piece."
+    },
+    {
+      "id": "khajuraho",
+      "name": "Temple Numbers of Khajuraho",
+      "region": "south-asia",
+      "origin": "India",
+      "kind": "magicSquare",
+      "curve": [
+        {
+          "difficulty": "medium",
+          "count": 8
+        },
+        {
+          "difficulty": "hard",
+          "count": 4
+        }
+      ],
+      "blurb": "Carved into the Parshvanatha Jain temple at Khajuraho in the 10th century is a 4×4 square whose rows, columns and diagonals all total 34, and so do many of its smaller patterns. About four hundred years later the mathematician Narayana Pandita wrote a whole treatise on building squares like it."
+    },
+    {
+      "id": "knights-journey",
+      "name": "The Knight's Journey",
+      "region": "south-asia",
+      "origin": "India",
+      "kind": "knightsTour",
+      "curve": [
+        {
+          "difficulty": "easy",
+          "count": 4
+        },
+        {
+          "difficulty": "medium",
+          "count": 5
+        },
+        {
+          "difficulty": "hard",
+          "count": 3
+        }
+      ],
+      "blurb": "In the 9th century the Kashmiri poet Rudrata wrote a verse in his Kavyalankara whose syllables can be read in the order of a knight's moves over half a chessboard: the oldest knight's path known. Chess masters in Baghdad and, centuries later, Leonhard Euler studied full tours. Here a knight visits every square of the board once, and you number its path, from five squares a side to six."
+    },
+    {
+      "id": "storehouse-seeds",
+      "name": "Storehouse Seeds",
+      "region": "southeast-asia",
+      "origin": "Indonesia, Malaysia and the Philippines",
+      "kind": "storehouseSowing",
+      "curve": [
+        {
+          "difficulty": "easy",
+          "count": 4
+        },
+        {
+          "difficulty": "medium",
+          "count": 5
+        },
+        {
+          "difficulty": "hard",
+          "count": 3
+        }
+      ],
+      "blurb": "Across Indonesia, Malaysia and the Philippines, families play congklak, congkak and sungka on long wooden boards with two rows of small holes and a storehouse at each end. Seeds or cowrie shells are sown hole by hole, and a last seed that lands in an empty hole on your own side captures the seeds across from it. Here it becomes a puzzle for one: fill your storehouse with every seed within the sowings shown."
+    },
+    {
+      "id": "baghdad-squares",
+      "name": "Squares of Baghdad",
+      "region": "west-asia",
+      "origin": "Iraq",
+      "kind": "magicSquare",
+      "curve": [
+        {
+          "difficulty": "easy",
+          "count": 3,
+          "size": 5
+        },
+        {
+          "difficulty": "medium",
+          "count": 5,
+          "size": 5
+        },
+        {
+          "difficulty": "hard",
+          "count": 4,
+          "size": 5
+        }
+      ],
+      "blurb": "Scholars in tenth-century Baghdad and Basra wrote down magic squares far beyond the 3×3 Lo Shu, with orders five, six and more, and worked out general ways to build them, such as the bordered square, where each ring is itself magic. These 5×5 squares use every number from 1 to 25, and every row, column and long diagonal adds up to 65."
+    },
+    {
+      "id": "sowing-seeds",
+      "name": "Sowing Seeds",
+      "region": "africa",
+      "origin": "Across Africa",
+      "kind": "sowing",
+      "curve": [
+        {
+          "difficulty": "easy",
+          "count": 4
+        },
+        {
+          "difficulty": "medium",
+          "count": 5
+        },
+        {
+          "difficulty": "hard",
+          "count": 3
+        }
+      ],
+      "blurb": "Mancala games, where seeds are sown one by one around a board of pits, are played right across Africa: Oware in Ghana, Bao in East Africa, Omweso in Uganda and many more. This solitaire puzzle is an original take on the sowing idea. Lift a pit's seeds and drop them one at a time around the ring, keep going when the last one lands in a pit that already had seeds, and get every seed into the store within the sowings allowed."
+    },
+    {
+      "id": "euler-officers",
+      "name": "Euler's Thirty-Six Officers",
+      "region": "europe",
+      "origin": "Switzerland",
+      "kind": "latinSquare",
+      "curve": [
+        {
+          "difficulty": "easy",
+          "count": 3
+        },
+        {
+          "difficulty": "medium",
+          "count": 5
+        },
+        {
+          "difficulty": "hard",
+          "count": 4
+        }
+      ],
+      "blurb": "In 1782 the Swiss mathematician Leonhard Euler asked whether 36 officers of six ranks and six regiments could stand in a 6×6 square with no rank or regiment repeated in any row or column. He suspected it couldn't be done, and around 1900 Gaston Tarry proved him right. Latin squares are named after the Latin letters Euler wrote in his grids."
+    },
+    {
+      "id": "durer-engraving",
+      "name": "Dürer's Engraving",
+      "region": "europe",
+      "origin": "Germany",
+      "kind": "magicSquare",
+      "curve": [
+        {
+          "difficulty": "medium",
+          "count": 6
+        },
+        {
+          "difficulty": "hard",
+          "count": 6
+        }
+      ],
+      "blurb": "In 1514 the artist Albrecht Dürer hid a 4×4 magic square in the background of his engraving Melencolia I. The two middle cells of its bottom row read 15 and 14: the year he made it."
+    },
+    {
+      "id": "cretan-labyrinth",
+      "name": "The Labyrinth of Crete",
+      "region": "europe",
+      "origin": "Greece",
+      "kind": "maze",
+      "curve": [
+        {
+          "difficulty": "easy",
+          "count": 4
+        },
+        {
+          "difficulty": "medium",
+          "count": 5
+        },
+        {
+          "difficulty": "hard",
+          "count": 3
+        }
+      ],
+      "blurb": "Greek myth tells of the Labyrinth that Daedalus built at Knossos on Crete to hold the Minotaur, and coins from Knossos carry its winding pattern. Those ancient labyrinths had a single path that never split. The puzzle maze, full of forks and dead ends, came much later, in the hedge gardens of Renaissance Europe. Each maze here has exactly one way through."
+    },
+    {
+      "id": "court-solitaire",
+      "name": "The Court of the Sun King",
+      "region": "europe",
+      "origin": "France",
+      "kind": "pegSolitaire",
+      "curve": [
+        {
+          "difficulty": "easy",
+          "count": 4
+        },
+        {
+          "difficulty": "medium",
+          "count": 5
+        },
+        {
+          "difficulty": "hard",
+          "count": 3
+        }
+      ],
+      "blurb": "Peg solitaire was the rage at the court of Louis XIV in the late 1600s: an engraving from 1697 shows the Princess of Soubise with a solitaire board at her side. Jump a peg over its neighbour into the empty hole beyond, and take the jumped peg away. Each position here was built backwards from the finish, so every board can be cleared down to one peg in the ringed hole, ending on the 37-hole French board."
+    },
+    {
+      "id": "binary-lowlands",
+      "name": "Binary Lowlands",
+      "region": "europe",
+      "origin": "Belgium",
+      "kind": "takuzu",
+      "curve": [
+        {
+          "difficulty": "easy",
+          "count": 5
+        },
+        {
+          "difficulty": "medium",
+          "count": 5
+        },
+        {
+          "difficulty": "hard",
+          "count": 2
+        }
+      ],
+      "blurb": "Two Belgian puzzle makers, Peter De Schepper and Frank Coussement, created this two-symbol puzzle in 2009 and called it Binairo. It has since spread under several other names; here it is played with suns and moons."
+    },
+    {
+      "id": "eight-queens",
+      "name": "The Eight Queens",
+      "region": "europe",
+      "origin": "Germany",
+      "kind": "queens",
+      "curve": [
+        {
+          "difficulty": "easy",
+          "count": 3
+        },
+        {
+          "difficulty": "medium",
+          "count": 4
+        },
+        {
+          "difficulty": "hard",
+          "count": 5
+        }
+      ],
+      "blurb": "In 1848 the chess composer Max Bezzel asked readers of a Berlin chess paper how eight queens could stand on a chessboard with none able to take another. Franz Nauck counted all 92 answers in 1850, and the great mathematician Carl Friedrich Gauss worked on it too. Here the board grows from six squares a side to the full eight, with a few queens already placed so that only one answer is left."
+    },
+    {
+      "id": "four-colours",
+      "name": "Four Colours",
+      "region": "europe",
+      "origin": "England",
+      "kind": "mapColouring",
+      "curve": [
+        {
+          "difficulty": "easy",
+          "count": 3
+        },
+        {
+          "difficulty": "medium",
+          "count": 5
+        },
+        {
+          "difficulty": "hard",
+          "count": 4
+        }
+      ],
+      "blurb": "In 1852 Francis Guthrie was colouring a map of the counties of England when he noticed that four colours always seemed to be enough to keep neighbouring counties apart. His question puzzled mathematicians for over a century, until Kenneth Appel and Wolfgang Haken proved it in 1976 with the help of a computer. Each map here has a few regions coloured already and only one way to finish."
+    },
+    {
+      "id": "towers-and-jugs",
+      "name": "Towers and Jugs",
+      "region": "europe",
+      "origin": "France",
+      "curve": [
+        {
+          "kind": "towerOfHanoi",
+          "difficulty": "easy",
+          "count": 2
+        },
+        {
+          "kind": "waterJugs",
+          "difficulty": "easy",
+          "count": 2
+        },
+        {
+          "kind": "towerOfHanoi",
+          "difficulty": "medium",
+          "count": 2
+        },
+        {
+          "kind": "waterJugs",
+          "difficulty": "medium",
+          "count": 2
+        },
+        {
+          "kind": "towerOfHanoi",
+          "difficulty": "hard",
+          "count": 2
+        },
+        {
+          "kind": "waterJugs",
+          "difficulty": "hard",
+          "count": 2
+        }
+      ],
+      "blurb": "Two French puzzles about counting moves. In 1612 Claude-Gaspard Bachet asked how to share eight pints of wine equally using only jugs that hold eight, five and three. In 1883 Édouard Lucas sold a toy of eight discs on three pegs, with a legend he made up himself: temple priests moving 64 golden discs, and the world ending when they finish. Every level here has a move limit and a way to meet it."
+    },
+    {
+      "id": "towers-and-dots",
+      "name": "Towers and Dots",
+      "region": "europe",
+      "origin": "European puzzle magazines; Poland",
+      "curve": [
+        {
+          "kind": "skyscrapers",
+          "difficulty": "easy",
+          "count": 2
+        },
+        {
+          "kind": "kropki",
+          "difficulty": "easy",
+          "count": 2
+        },
+        {
+          "kind": "skyscrapers",
+          "difficulty": "medium",
+          "count": 2
+        },
+        {
+          "kind": "kropki",
+          "difficulty": "medium",
+          "count": 2
+        },
+        {
+          "kind": "skyscrapers",
+          "difficulty": "hard",
+          "count": 2
+        },
+        {
+          "kind": "kropki",
+          "difficulty": "hard",
+          "count": 2
+        }
+      ],
+      "blurb": "Two modern grids from European puzzle pages, both built on the Latin square. In Skyscrapers each number is a tower, and the clues around the edge count the towers you would see looking down a street. Dots comes from Poland, where kropki means dots: white ones join neighbours one apart, black ones a number and its double."
+    },
+    {
+      "id": "indiana-to-tokyo",
+      "name": "From Indiana to Tokyo",
+      "region": "americas",
+      "origin": "United States, then Japan",
+      "kind": "sudoku",
+      "curve": [
+        {
+          "difficulty": "easy",
+          "count": 5
+        },
+        {
+          "difficulty": "medium",
+          "count": 5
+        },
+        {
+          "difficulty": "hard",
+          "count": 2
+        }
+      ],
+      "blurb": "The 9×9 number grid first appeared in an American puzzle magazine in 1979, created by Howard Garns, a retired architect from Indiana. A Japanese publisher took it up in 1984 and gave it the name it is known by today, and in 2004 it spread around the world."
+    }
+  ]
+}
