@@ -16,3 +16,5 @@ swift test -c release
 CI runs on Linux. No app archive, signing, deployment, purchases, provider changes or TestFlight uploads occur from this repository.
 
 See [the extraction and consumer contract](docs/CONSUMERS.md) and [Android adoption feasibility](docs/ANDROID.md).
+
+Publicly visible source; not open-source licensed. See [LICENSE](LICENSE).
