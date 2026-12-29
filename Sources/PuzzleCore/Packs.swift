@@ -294,10 +294,3 @@ public struct PackCatalog: Sendable {
         let size: Int?
     }
 }
-
-extension Seeds {
-    /// Stable code for any text (FNV-1a), independent of Swift's hashing.
-    public static func code(for text: String) -> UInt64 {
-        text.utf8.reduce(UInt64(1469598103934665603)) { ($0 ^ UInt64($1)) &* 1099511628211 }
-    }
-}

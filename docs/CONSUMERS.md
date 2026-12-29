@@ -53,7 +53,9 @@ generation and relocate Watch/session adapters away from ordinary knight, shape,
 light and lone-number solvers. The mechanical model retains raw IDs, codable
 board definitions and generation semantics; legacy released-family lists,
 localized names, branding, player copy and difficulty display names are in
-compatibility extensions. There are no current lexical candidate-to-consumer
+compatibility extensions. The isolated compile also exposed a generic seed-text hash
+previously declared in Packs.swift; its exact implementation now lives with the
+other seed functions. There are no current lexical candidate-to-consumer
 edges. `GameSession.swift` still directly depends on daily, pack, expedition
 and league policy, and `Hints.swift` depends on that session. Both remain mixed,
 not shared neutral contracts. Full package resources and public API remain

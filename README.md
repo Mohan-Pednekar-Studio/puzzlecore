@@ -7,9 +7,12 @@ This is the **extraction baseline**, not yet the shared production dependency. T
 ## Development
 
 ```sh
+python3 tools/check-engine-boundary.py
+python3 tools/test-engine-boundary.py
+python3 tools/check-mechanics-compile.py
 swift test -c release
 ```
 
 CI runs on Linux. No app archive, signing, deployment, purchases, provider changes or TestFlight uploads occur from this repository.
 
-See [the extraction and consumer contract](docs/CONSUMERS.md).
+See [the extraction and consumer contract](docs/CONSUMERS.md) and [Android adoption feasibility](docs/ANDROID.md).
