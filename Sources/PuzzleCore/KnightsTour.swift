@@ -260,39 +260,3 @@ enum KnightsTour {
         return bad
     }
 }
-
-/// Watch input for the ordinary numbered knight tour. The next number is the
-/// first missing one, never the solver's next square. Geometric legal landings
-/// use only the visible placements/givens and the chess move rule.
-public enum TinyKnightTour {
-    public static func nextNumber(size: Int, entries: [Int?]) -> Int? {
-        guard size == 5, entries.count == size * size else { return nil }
-        let used = Set(entries.compactMap { $0 })
-        return (1...(size * size)).first { !used.contains($0) }
-    }
-
-    public static func previousCell(size: Int, entries: [Int?]) -> Int? {
-        guard let number = nextNumber(size: size, entries: entries), number > 1 else { return nil }
-        return entries.firstIndex(of: number - 1)
-    }
-
-    public static func canPlace(size: Int, entries: [Int?], cell: Int) -> Bool {
-        guard entries.indices.contains(cell), entries[cell] == nil,
-              let number = nextNumber(size: size, entries: entries) else { return false }
-        if number > 1 {
-            guard let previous = entries.firstIndex(of: number - 1),
-                  KnightsTour.isKnightMove(previous, cell, n: size) else { return false }
-        }
-        if let nextGiven = entries.firstIndex(of: number + 1),
-           !KnightsTour.isKnightMove(cell, nextGiven, n: size) { return false }
-        return true
-    }
-
-    @discardableResult
-    public static func place(cell: Int, session: inout GameSession) -> Bool {
-        guard session.puzzle.kind == .knightsTour, !session.completed,
-              canPlace(size: session.puzzle.size, entries: session.entries, cell: cell),
-              let number = nextNumber(size: session.puzzle.size, entries: session.entries) else { return false }
-        return session.set(cell, to: number)
-    }
-}

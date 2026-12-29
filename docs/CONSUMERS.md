@@ -26,3 +26,33 @@ Existing SuTark and TENS pipelines, published records, save data, feature gates 
 ## Provenance
 
 Exact source: https://github.com/mohanpednekar/sutark/tree/e288cdccb27cbf6f63be8ab7e564700ca37c6d7a/PuzzleCore
+
+## First boundary slice
+
+The inventory in [engine-boundary.json](engine-boundary.json) separates 32 candidate
+mechanics sources from three mixed contracts and the consumer/runtime adapters.
+A local lexical audit flags new/unclassified files and direct references from
+mechanics candidates into non-mechanics declarations:
+
+```sh
+python3 tools/check-engine-boundary.py
+python3 tools/test-engine-boundary.py
+```
+
+This is intentionally not a compiler, sandbox, or license audit. The candidate
+sources still temporarily depend on `Model.swift` (stable identifiers and board
+types are mixed with consumer-facing names, locale policy and attribution).
+The remaining engine-side blocker is to separate these presentation policies
+without changing the persisted raw values, generator versions or recipes.
+`GameSession.swift` currently depends on daily, pack, expedition and league
+policy, and `Hints.swift` depends on that session. They remain mixed, not shared
+neutral contracts. The first source refactor moves the exact 8/9-disc Hanoi solver
+out of weekly league generation and relocates Watch/session adapters away from
+the ordinary knight, shape, light and lone-number solver files. No algorithm or
+API change is intended. The compatibility target and all resources/tests remain
+intact until standalone Swift checks can actually run.
+
+Next: disentangle model presentation; create a pure mechanical target with
+explicit source membership; enforce dependency direction by compilation, and
+then extract generic session snapshots/hints. Only use a pinned revision in a
+consumer after its real Swift and deterministic compatibility tests pass.

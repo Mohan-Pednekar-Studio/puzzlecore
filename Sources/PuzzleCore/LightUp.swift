@@ -229,11 +229,6 @@ enum LightUp {
         return bad
     }
 
-    /// The player's marks as solver state.
-    static func state(_ s: GameSession) -> [Int] {
-        s.entries.indices.map { i in s.puzzle.layout?[i] == white ? (s.entries[i] ?? -1) : 0 }
-    }
-
     /// White cells lit by a bulb on the board, for drawing.
     static func litCells(in p: Puzzle, entries: [Int?]) -> Set<Int> {
         let b = board(p)

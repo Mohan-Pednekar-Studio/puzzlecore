@@ -207,6 +207,4 @@ enum LoneNumbers {
         }
         return bad
     }
-
-    static func state(_ s: GameSession) -> [Int] { s.entries.map { $0 ?? -1 } }
 }
