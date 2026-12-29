@@ -1,3 +1,4 @@
+import PuzzleMechanics
 import Foundation
 
 /// A real-time race between two players over a Game Center match. Each side feeds in what it

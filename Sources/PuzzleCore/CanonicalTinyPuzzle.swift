@@ -1,3 +1,4 @@
+import PuzzleMechanics
 import Foundation
 
 /// Tiny practice is account-scoped but separate from the ordinary puzzle, reward and

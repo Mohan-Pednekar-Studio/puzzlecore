@@ -1,3 +1,4 @@
+import PuzzleMechanics
 import Foundation
 
 /// A puzzle one player hands another: the recipe, not the board, so it stays small and nobody can

@@ -1,3 +1,4 @@
+import PuzzleMechanics
 import Foundation
 
 /// An explicitly internal-only simulation. These records are not payment receipts and may

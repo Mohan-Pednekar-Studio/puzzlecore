@@ -16,4 +16,6 @@ jobs:
     container: swift:6.0-noble
     steps:
       - uses: actions/checkout@v4
+      - run: python3 tools/check-engine-boundary.py && python3 tools/test-engine-boundary.py
+      - run: swift build --target PuzzleMechanics -c release
       - run: swift test -c release

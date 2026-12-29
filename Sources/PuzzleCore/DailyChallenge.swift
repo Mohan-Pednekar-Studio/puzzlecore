@@ -1,3 +1,4 @@
+import PuzzleMechanics
 import Foundation
 
 /// A Gregorian civil day, independent of time zone once constructed.

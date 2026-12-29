@@ -1,3 +1,4 @@
+import PuzzleMechanics
 import Foundation
 
 /// How a drag paints on a nonogram.

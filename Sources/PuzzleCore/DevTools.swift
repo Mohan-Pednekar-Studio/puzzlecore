@@ -1,3 +1,4 @@
+import PuzzleMechanics
 import Foundation
 
 // Tools for the dev mode in internal TestFlight builds (see CLAUDE.md, "Dev mode"). Nothing

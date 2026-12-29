@@ -1,3 +1,4 @@
+import PuzzleMechanics
 import Foundation
 
 /// Each saved rules/rank identity has its own configured provider board. A single

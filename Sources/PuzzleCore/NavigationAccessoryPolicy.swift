@@ -1,3 +1,4 @@
+import PuzzleMechanics
 /// Read-only selection shared by the Classic and native navigation accessories.
 public enum NavigationAccessoryPolicy {
     public enum Cue: Equatable, Sendable { case leagueResume, soloResume, discovery }

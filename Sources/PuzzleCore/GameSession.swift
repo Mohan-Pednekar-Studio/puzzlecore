@@ -1,3 +1,4 @@
+import PuzzleMechanics
 import Foundation
 
 /// What a Check found: the wrong entries (or, on move puzzles, the moves to step back) and

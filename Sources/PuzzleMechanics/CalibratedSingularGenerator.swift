@@ -6,7 +6,7 @@ import Foundation
 /// This preparation belongs on a prewarming worker, never the UI thread.
 public enum CalibratedSingularGenerator {
     public static let version = 2
-    static let demonstratedFamilies: [PuzzleKind] = [.nonogram]
+    package static let demonstratedFamilies: [PuzzleKind] = [.nonogram]
 
     /// Bounded root-seed search; each candidate's guided search has its own
     /// fixed mutation and operation budget. An unavailable result is not an

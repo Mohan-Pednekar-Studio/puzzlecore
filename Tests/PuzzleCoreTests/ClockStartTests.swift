@@ -1,3 +1,4 @@
+@testable import PuzzleMechanics
 import PuzzleCore
 import XCTest
 

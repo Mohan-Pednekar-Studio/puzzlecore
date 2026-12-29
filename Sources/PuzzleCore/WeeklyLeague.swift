@@ -1,3 +1,4 @@
+import PuzzleMechanics
 import Foundation
 
 /// V4 weekly competition. The ordinary difficulty catalogue is deliberately

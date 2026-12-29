@@ -1,3 +1,4 @@
+import PuzzleMechanics
 import Foundation
 
 /// What the daily ladder earns. None of it changes play, and it's the same with or without Plus.

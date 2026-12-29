@@ -1,3 +1,4 @@
+import PuzzleMechanics
 import Foundation
 
 // What's free and what's paid in Sutark. Pure rules, no store code: the app asks these

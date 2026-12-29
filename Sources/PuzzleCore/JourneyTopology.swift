@@ -1,3 +1,4 @@
+import PuzzleMechanics
 import Foundation
 
 /// Version 3 defines a Cosmos as a bounded tree of clusters and galaxies. Each galaxy

@@ -1,3 +1,4 @@
+import PuzzleMechanics
 import Foundation
 
 /// Native builds use SwiftPM's bundle. Browser WASI builds embed the exact same

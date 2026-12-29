@@ -1,3 +1,4 @@
+import PuzzleMechanics
 import Foundation
 
 /// Prepared calibrated competition recipe, deliberately separate from V4.

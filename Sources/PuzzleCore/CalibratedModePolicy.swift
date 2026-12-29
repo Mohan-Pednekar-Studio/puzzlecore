@@ -1,3 +1,4 @@
+import PuzzleMechanics
 import Foundation
 
 /// Versioned mode policy for the calibrated profile. Deliberately not wired

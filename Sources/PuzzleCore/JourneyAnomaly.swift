@@ -1,3 +1,4 @@
+import PuzzleMechanics
 import Foundation
 
 /// One optional, separately seeded destination revealed by completing a map.

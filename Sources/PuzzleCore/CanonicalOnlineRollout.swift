@@ -1,3 +1,4 @@
+import PuzzleMechanics
 /// A single source-level kill switch for both native targets. Do not enable until
 /// the internal signed phone/iPad and Watch admission paths have been verified.
 public enum CanonicalOnlineRollout {

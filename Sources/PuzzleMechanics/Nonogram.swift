@@ -2,7 +2,7 @@ import Foundation
 
 /// Nonogram (Picross): reveal a picture from run-length clues.
 /// Internally `-1` is unknown, `0` empty, `1` filled.
-enum Nonogram {
+package enum Nonogram {
     static func size(for difficulty: Difficulty) -> Int {
         switch difficulty {
         case .beginner, .easy: 5
@@ -32,7 +32,7 @@ enum Nonogram {
 
     /// Returns the line with every cell that is forced across all placements
     /// consistent with `line`, or nil if no placement fits.
-    static func solveLine(_ clue: [Int], _ line: [Int]) -> [Int]? {
+    package static func solveLine(_ clue: [Int], _ line: [Int]) -> [Int]? {
         let n = line.count
         var canFill = [Bool](repeating: false, count: n)
         var canEmpty = [Bool](repeating: false, count: n)
@@ -86,7 +86,7 @@ enum Nonogram {
 
     /// Repeatedly applies the line solver to every row and column.
     /// Returns false on contradiction.
-    static func propagate(_ g: inout [Int], n: Int, rows: [[Int]], cols: [[Int]]) -> Bool {
+    package static func propagate(_ g: inout [Int], n: Int, rows: [[Int]], cols: [[Int]]) -> Bool {
         var dirtyRows = Set(0..<n), dirtyCols = Set(0..<n)
         while !dirtyRows.isEmpty || !dirtyCols.isEmpty {
             for r in dirtyRows.sorted() {
@@ -133,7 +133,7 @@ enum Nonogram {
 
     /// Random noise smoothed by a majority filter, so the result reads as shapes
     /// rather than static, then accepted only if the clues pin down one picture.
-    static func generate(difficulty: Difficulty, seed: UInt64, attemptLimit: Int = 400, size: Int? = nil) -> Puzzle {
+    package static func generate(difficulty: Difficulty, seed: UInt64, attemptLimit: Int = 400, size: Int? = nil) -> Puzzle {
         var rng = SeededRandom(seed: seed)
         let n = size ?? Self.size(for: difficulty)
         let needsLineLogic = difficulty < .hard

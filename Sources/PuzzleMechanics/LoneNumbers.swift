@@ -5,7 +5,7 @@ import Foundation
 /// cells stay joined in one piece.
 ///
 /// `Puzzle.layout` holds the numbers. Nothing is given: 1 is shaded, 0 is kept (circled).
-enum LoneNumbers {
+package enum LoneNumbers {
     static func size(for difficulty: Difficulty) -> Int {
         switch difficulty {
         case .beginner, .easy: 5
@@ -15,7 +15,7 @@ enum LoneNumbers {
         }
     }
 
-    enum Reason: Equatable {
+    package enum Reason: Equatable {
         /// A shaded neighbour: shaded cells never touch.
         case besideShaded(cell: Int)
         /// The same number is already kept elsewhere in the line.
@@ -30,18 +30,18 @@ enum LoneNumbers {
         case tryBoth
     }
 
-    struct Deduction: Equatable {
-        let cell: Int
+    package struct Deduction: Equatable {
+        package let cell: Int
         let shaded: Bool
-        let reason: Reason
+        package let reason: Reason
     }
 
-    enum Step: Equatable {
+    package enum Step: Equatable {
         case deduce(Deduction)
         case contradiction
     }
 
-    static func neighbours(_ i: Int, n: Int) -> [Int] { MapColouring.neighbours(i, n: n) }
+    package static func neighbours(_ i: Int, n: Int) -> [Int] { MapColouring.neighbours(i, n: n) }
 
     /// Whether the cells not shaded (other than `without`) form one piece.
     static func joined(n: Int, _ st: [Int], without: Int? = nil) -> Bool {
@@ -105,7 +105,7 @@ enum LoneNumbers {
     /// The rules above, then one step of trial: a cell where one choice breaks a rule once its
     /// consequences are followed takes the other. A number with no twin left may still be shaded,
     /// so nothing here assumes it stays.
-    static func nextWithTrial(n: Int, numbers: [Int], _ st: [Int]) -> Step? {
+    package static func nextWithTrial(n: Int, numbers: [Int], _ st: [Int]) -> Step? {
         if let step = next(n: n, numbers: numbers, st) { return step }
         for i in st.indices where st[i] == -1 {
             for shade in [true, false] {
@@ -150,7 +150,7 @@ enum LoneNumbers {
         return count
     }
 
-    static func generate(difficulty: Difficulty, seed: UInt64, size: Int? = nil) -> Puzzle {
+    package static func generate(difficulty: Difficulty, seed: UInt64, size: Int? = nil) -> Puzzle {
         var rng = SeededRandom(seed: seed)
         let n = size ?? Self.size(for: difficulty)
         let lines = LatinCSP.lines(n)

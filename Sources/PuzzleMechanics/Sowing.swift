@@ -15,7 +15,7 @@ import Foundation
 /// store. `Puzzle.layout`: seeds in each pit at the start, -1 for cells inside the ring, and the
 /// move limit in the store's cell. Cells inside the ring are given as 0. Entries are seed
 /// counts. The solution has every seed in the store.
-enum Sowing {
+package enum Sowing {
     static func shape(for difficulty: Difficulty) -> (n: Int, seeds: Int, slack: Int) {
         switch difficulty {
         case .beginner: (3, 5, 4)
@@ -31,7 +31,7 @@ enum Sowing {
     static let maxSeeds = 15
 
     /// The ring's cells in sowing order; the first is the store.
-    static func ring(_ n: Int) -> [Int] {
+    package static func ring(_ n: Int) -> [Int] {
         guard n >= 2 else { return [] }
         var cells: [Int] = []
         for c in 0..<n { cells.append(c) }

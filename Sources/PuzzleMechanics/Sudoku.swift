@@ -1,11 +1,11 @@
 import Foundation
 
 /// Classic 9×9 Sudoku. Internally `0` marks an empty cell.
-enum Sudoku {
+package enum Sudoku {
     static let size = 9
     static let all: UInt16 = 0b11_1111_1110  // bits 1...9
 
-    @inline(__always) static func box(_ r: Int, _ c: Int) -> Int { (r / 3) * 3 + c / 3 }
+    @inline(__always) package static func box(_ r: Int, _ c: Int) -> Int { (r / 3) * 3 + c / 3 }
 
     // MARK: Counting solver
 
@@ -122,7 +122,7 @@ enum Sudoku {
         return !g.contains(0)
     }
 
-    static let units: [[Int]] = {
+    package static let units: [[Int]] = {
         var u: [[Int]] = []
         for r in 0..<9 { u.append((0..<9).map { r * 9 + $0 }) }
         for c in 0..<9 { u.append((0..<9).map { $0 * 9 + c }) }
@@ -196,19 +196,19 @@ enum Sudoku {
 /// The Watch's independent miniature Sudoku. Fixed 2×2 box geometry is a rule,
 /// not a fixed puzzle. Seeded generation searches a fresh solution and removes
 /// givens only when singles prove a unique answer. Phone generation remains 9×9.
-enum TinySudoku {
+package enum TinySudoku {
     static let size = 4
     static let layout = (0..<16).map { box($0 / 4, $0 % 4) }
-    static func box(_ r: Int, _ c: Int) -> Int { (r / 2) * 2 + c / 2 }
-    static let boxes = (0..<4).map { b in (0..<16).filter { layout[$0] == b } }
+    package static func box(_ r: Int, _ c: Int) -> Int { (r / 2) * 2 + c / 2 }
+    package static let boxes = (0..<4).map { b in (0..<16).filter { layout[$0] == b } }
 
-    static func matches(_ p: Puzzle) -> Bool {
+    package static func matches(_ p: Puzzle) -> Bool {
         p.kind == .sudoku && p.size == size && p.layout == layout &&
             p.difficulty == .easy && p.calibratedRecipe == nil &&
             p.cages == nil && p.inequalities.isEmpty && p.rowClues.isEmpty && p.columnClues.isEmpty
     }
 
-    static func generate(seed: UInt64) -> Puzzle {
+    package static func generate(seed: UInt64) -> Puzzle {
         var rng = SeededRandom(seed: seed)
         // There are only 288 completed 4×4 Sudoku grids; the existing solver
         // can exhaust this search well within the fixed effort.

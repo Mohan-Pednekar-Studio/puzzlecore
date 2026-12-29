@@ -1,3 +1,4 @@
+import PuzzleMechanics
 import Foundation
 
 // The haptic vocabulary: the platform-neutral design of every vibration the game makes.

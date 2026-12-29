@@ -1,3 +1,4 @@
+import PuzzleMechanics
 import Foundation
 
 /// Converts a map point into the normalized initial offset of a two-axis scroll view.

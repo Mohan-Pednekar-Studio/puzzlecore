@@ -9,7 +9,7 @@ import Foundation
 /// poem so that its syllables, read in a knight's order over half a board, still make sense.
 ///
 /// Values are 1…n²; `0` marks an empty square in solver grids.
-enum KnightsTour {
+package enum KnightsTour {
     static func size(for difficulty: Difficulty) -> Int {
         difficulty <= .easy ? 5 : 6
     }
@@ -24,7 +24,7 @@ enum KnightsTour {
     // MARK: Board
 
     /// For each square, the squares a knight's move away.
-    static func moves(_ n: Int) -> [[Int]] {
+    package static func moves(_ n: Int) -> [[Int]] {
         (0..<(n * n)).map { i in
             let r = i / n, c = i % n
             return [(1, 2), (2, 1), (-1, 2), (-2, 1), (1, -2), (2, -1), (-1, -2), (-2, -1)].compactMap { dr, dc in
@@ -34,13 +34,13 @@ enum KnightsTour {
         }
     }
 
-    static func isKnightMove(_ a: Int, _ b: Int, n: Int) -> Bool {
+    package static func isKnightMove(_ a: Int, _ b: Int, n: Int) -> Bool {
         let dr = abs(a / n - b / n), dc = abs(a % n - b % n)
         return (dr == 1 && dc == 2) || (dr == 2 && dc == 1)
     }
 
     /// Fewest knight's moves between every pair of squares.
-    static func distances(_ n: Int, moves: [[Int]]) -> [[Int]] {
+    package static func distances(_ n: Int, moves: [[Int]]) -> [[Int]] {
         (0..<(n * n)).map { start in
             var d = [Int](repeating: -1, count: n * n)
             d[start] = 0
@@ -161,7 +161,7 @@ enum KnightsTour {
 
     /// The squares each missing number can still take, judged from the nearest numbers placed
     /// below and above it. `grid` is square → number (0 = empty).
-    static func candidates(n: Int, grid: [Int], distances d: [[Int]]) -> [Int: [Int]] {
+    package static func candidates(n: Int, grid: [Int], distances d: [[Int]]) -> [Int: [Int]] {
         let total = n * n
         var square = [Int](repeating: -1, count: total + 1)
         for (i, v) in grid.enumerated() where v > 0 && v <= total { square[v] = i }

@@ -8,7 +8,7 @@ import Foundation
 /// Board: a 3×3 grid. Cells 0, 1 and 2 hold the water in each jug; every other cell is given
 /// 0. `Puzzle.layout`: jug sizes in cells 0…2, starting amounts in cells 3…5, the move limit in
 /// cell 6. The solution holds the target amounts. A move pours from jug `from` into jug `to`.
-enum WaterJugs {
+package enum WaterJugs {
     static let jugs = 3
     static let size = 3
 
@@ -67,7 +67,7 @@ enum WaterJugs {
     // MARK: Search
 
     /// Every state reachable from `start`, with its fewest number of pours.
-    static func distances(from start: [Int], capacities: [Int]) -> [[Int]: Int] {
+    package static func distances(from start: [Int], capacities: [Int]) -> [[Int]: Int] {
         var dist: [[Int]: Int] = [start: 0]
         var queue = [start]
         var head = 0

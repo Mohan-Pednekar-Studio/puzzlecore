@@ -6,8 +6,8 @@ import Foundation
 ///
 /// `Puzzle.layout` holds each cell: `white` (-1), `plainWall` (-2) or a numbered wall (0…4).
 /// Walls are given (value 0); in white cells 1 is a bulb and 0 a cross.
-enum LightUp {
-    static let white = -1
+package enum LightUp {
+    package static let white = -1
     static let plainWall = -2
 
     static func size(for difficulty: Difficulty) -> Int {
@@ -21,9 +21,9 @@ enum LightUp {
     }
 
     /// The fixed geometry of a grid: which cells each white cell can see.
-    struct Board {
+    package struct Board {
         let n: Int
-        let layout: [Int]
+        package let layout: [Int]
         let segments: [[Int]]
         let rowSegment: [Int]
         let columnSegment: [Int]
@@ -55,20 +55,20 @@ enum LightUp {
             self.columnSegment = columnSegment
         }
 
-        func isWhite(_ i: Int) -> Bool { layout[i] == LightUp.white }
+        package func isWhite(_ i: Int) -> Bool { layout[i] == LightUp.white }
 
         /// Every white cell a bulb at `i` would light, `i` included.
-        func sight(_ i: Int) -> [Int] {
+        package func sight(_ i: Int) -> [Int] {
             guard isWhite(i) else { return [] }
             return segments[rowSegment[i]] + segments[columnSegment[i]].filter { $0 != i }
         }
 
-        func whiteNeighbours(_ i: Int) -> [Int] { MapColouring.neighbours(i, n: n).filter(isWhite) }
+        package func whiteNeighbours(_ i: Int) -> [Int] { MapColouring.neighbours(i, n: n).filter(isWhite) }
 
         var numberedWalls: [Int] { layout.indices.filter { layout[$0] >= 0 } }
     }
 
-    enum Reason: Equatable {
+    package enum Reason: Equatable {
         /// A bulb already lights this cell.
         case bulbSees(bulb: Int)
         /// The wall's number is met, so its other neighbours stay dark.
@@ -79,19 +79,19 @@ enum LightUp {
         case onlyLight(cell: Int)
     }
 
-    struct Deduction: Equatable {
-        let cell: Int
+    package struct Deduction: Equatable {
+        package let cell: Int
         let bulb: Bool
-        let reason: Reason
+        package let reason: Reason
     }
 
-    enum Step: Equatable {
+    package enum Step: Equatable {
         case deduce(Deduction)
         case contradiction
     }
 
     /// State per cell: -1 undecided, 1 bulb, 0 no bulb. Walls are ignored.
-    static func next(_ b: Board, _ st: [Int]) -> Step? {
+    package static func next(_ b: Board, _ st: [Int]) -> Step? {
         for i in st.indices where b.isWhite(i) && st[i] == 1 {
             for j in b.sight(i) where j != i {
                 if st[j] == 1 { return .contradiction }
@@ -155,7 +155,7 @@ enum LightUp {
         return count
     }
 
-    static func generate(difficulty: Difficulty, seed: UInt64, size: Int? = nil) -> Puzzle {
+    package static func generate(difficulty: Difficulty, seed: UInt64, size: Int? = nil) -> Puzzle {
         var rng = SeededRandom(seed: seed)
         let n = size ?? Self.size(for: difficulty)
         while true {
@@ -210,7 +210,7 @@ enum LightUp {
         return true
     }
 
-    static func board(_ p: Puzzle) -> Board { Board(n: p.size, layout: p.layout ?? []) }
+    package static func board(_ p: Puzzle) -> Board { Board(n: p.size, layout: p.layout ?? []) }
 
     /// Bulbs that light another bulb, and numbered walls with too many bulbs (or the wrong number
     /// once every neighbour is decided).

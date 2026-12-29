@@ -1,3 +1,4 @@
+import PuzzleMechanics
 import Foundation
 
 /// A friend's hint: where to look, never what to put there. It is picked from a list, so there is

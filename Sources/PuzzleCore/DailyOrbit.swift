@@ -1,3 +1,4 @@
+import PuzzleMechanics
 import Foundation
 
 /// Where a level's five dailies sit: evenly spaced on a ring around a sun (the level's body), first at the top and

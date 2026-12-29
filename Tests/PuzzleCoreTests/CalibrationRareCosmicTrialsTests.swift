@@ -1,3 +1,4 @@
+@testable import PuzzleMechanics
 import Foundation
 import XCTest
 @testable import PuzzleCore

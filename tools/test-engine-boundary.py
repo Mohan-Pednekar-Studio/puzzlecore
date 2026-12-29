@@ -45,6 +45,20 @@ class BoundaryTests(unittest.TestCase):
         self.write("store.json", "{}")
         self.assertIn("Consumer resource inventory mismatch", self.check()[0])
 
+    def test_physical_neutral_target_has_no_consumer_resources_or_duplicate_sources(self):
+        mech = self.root / "PuzzleMechanics"
+        consumer = self.root / "PuzzleCore"
+        mech.mkdir(); consumer.mkdir()
+        (mech / "Rules.swift").write_text("enum Rules {}")
+        (consumer / "Model.swift").write_text("struct Model {}")
+        (consumer / "Product.swift").write_text("struct Product {}")
+        self.assertEqual(self.check(), ([], set()))
+        (mech / "store.json").write_text("{}")
+        self.assertTrue(any("Mechanics target cannot contain consumer resources" in e for e in self.check()[0]))
+        (mech / "store.json").unlink()
+        (consumer / "Rules.swift").write_text("enum Rules {}")
+        self.assertTrue(any("Duplicate source across targets" in e for e in self.check()[0]))
+
     def test_known_allowance_cannot_include_product(self):
         self.manifest["approvedCandidateEdges"]["Product.swift"] = "not valid"
         self.assertTrue(any("mixed contracts" in e for e in self.check()[0]))

@@ -1,3 +1,4 @@
+import PuzzleMechanics
 import Foundation
 
 // Daily streaks: hard to lose by accident, rewarded with looks and content, never an edge.

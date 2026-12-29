@@ -10,7 +10,7 @@ import Foundation
 /// `Puzzle.layout` holds each cell's open sides as a bit mask (`north`, `east`, `south`,
 /// `west`). The entrance and exit open through the outer wall and are given as part of the
 /// path. Entries: 1 = on the player's path, nil = not.
-enum Maze {
+package enum Maze {
     static let north = 1, east = 2, south = 4, west = 8
 
     static func size(for difficulty: Difficulty) -> Int {
@@ -36,7 +36,7 @@ enum Maze {
     }
 
     /// Cells reachable in one step through an open side (never through the outer wall).
-    static func neighbors(_ cell: Int, n: Int, layout: [Int]) -> [Int] {
+    package static func neighbors(_ cell: Int, n: Int, layout: [Int]) -> [Int] {
         let r = cell / n, c = cell % n, open = layout[cell]
         var out: [Int] = []
         if open & north != 0, r > 0 { out.append(cell - n) }
@@ -47,7 +47,7 @@ enum Maze {
     }
 
     /// Cells with a side open through the outer wall: the entrance and the exit.
-    static func openings(n: Int, layout: [Int]) -> [Int] {
+    package static func openings(n: Int, layout: [Int]) -> [Int] {
         (0..<(n * n)).filter { cell in
             outwardSides(cell, n: n, layout: layout) > 0
         }
@@ -113,7 +113,7 @@ enum Maze {
     }
 
     /// The route between two cells by breadth-first search, or nil if they don't connect.
-    static func route(from start: Int, to goal: Int, n: Int, layout: [Int]) -> [Int]? {
+    package static func route(from start: Int, to goal: Int, n: Int, layout: [Int]) -> [Int]? {
         var previous = [Int](repeating: -1, count: n * n)
         previous[start] = start
         var queue = [start]
@@ -243,13 +243,13 @@ public enum MazePath {
         return Maze.route(from: entrance, to: exit, n: puzzle.size, layout: layout) ?? []
     }
 
-    static func edges(in cells: [Int]) -> Set<MazeEdge> {
+    package static func edges(in cells: [Int]) -> Set<MazeEdge> {
         Set(zip(cells, cells.dropFirst()).map { MazeEdge($0.0, $0.1) })
     }
 
     /// Legacy saves stored marked cells. Convert only that already-rendered path once;
     /// all new sessions explicitly store edges, and never infer links from cells.
-    static func legacyEdges(in puzzle: Puzzle, entries: [Int?]) -> Set<MazeEdge> {
+    package static func legacyEdges(in puzzle: Puzzle, entries: [Int?]) -> Set<MazeEdge> {
         guard entries.count == puzzle.cellCount else { return [] }
         return Set(entries.indices.filter { entries[$0] == 1 }.flatMap { cell in
             neighbors(of: cell, in: puzzle).filter { entries[$0] == 1 }.map { MazeEdge(cell, $0) }
@@ -259,7 +259,7 @@ public enum MazePath {
     /// The original weekly reference trace filled marked cells (including empty
     /// annotations), weighting follow-path, dead-end and correction decisions.
     /// Keep this score calibration independent of the new literal gameplay edges.
-    static func frozenReferencePercent(in p: Puzzle) -> Int {
+    package static func frozenReferencePercent(in p: Puzzle) -> Int {
         let route = solution(in: p)
         guard !route.isEmpty else { return 100 }
         let layout = p.layout ?? []

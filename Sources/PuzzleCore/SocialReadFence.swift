@@ -1,3 +1,4 @@
+import PuzzleMechanics
 /// In-memory identity/read fencing for social lists. No persistent identity,
 /// ranking, entitlement, network operation or score is stored here.
 public struct SocialReadFence: Sendable {

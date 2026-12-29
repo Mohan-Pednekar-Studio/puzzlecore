@@ -1,3 +1,4 @@
+import PuzzleMechanics
 import Foundation
 
 // Legacy weekly leagues (V1/V2): a ladder of ten leagues ported from the Tens Hackathon ladder (groups of

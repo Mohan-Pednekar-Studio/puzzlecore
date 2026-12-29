@@ -1,3 +1,4 @@
+import PuzzleMechanics
 import Foundation
 
 /// Singular is not a member of Difficulty.allCases. These independently

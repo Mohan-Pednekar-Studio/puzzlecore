@@ -1,3 +1,4 @@
+import PuzzleMechanics
 // Canonical private-cloud protocol. Pure value transitions; storage is supplied by the native
 // adapter, never by a local fallback. No game reducer or local SaveData is replaced here.
 import Foundation

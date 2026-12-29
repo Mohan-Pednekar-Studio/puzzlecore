@@ -1,3 +1,4 @@
+import PuzzleMechanics
 import Foundation
 
 /// A turn-by-turn game between two players, carried in a Game Center turn or a Messages bubble.

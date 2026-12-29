@@ -65,3 +65,16 @@ Next: confirm the isolated Swift probe, actual package tests and deterministic
 replay fixtures. Then create a compiled neutral target with explicit membership
 and extract generic session snapshots/hints. Only use a pinned engine revision
 in a consumer after real Swift and deterministic compatibility checks pass.
+
+## Compiled mechanics boundary
+
+`PuzzleMechanics` is now an actual dependency-free SwiftPM product/target. Its 33
+mechanics sources are physically separate; it has no product resources, purchase
+IDs or provider dependencies. Existing `PuzzleCore` remains a compatibility
+adapter and temporarily re-exports core types so current apps/tests can migrate
+one feature at a time without a second copy of the generators. Mixed session and
+hint contracts remain on the adapter side. New consumers must not depend on the
+legacy wrapper merely to obtain algorithms. The standalone neutral test imports
+only `PuzzleMechanics`, verifies representative deterministic identities and
+Codable round trips. The existing compatibility tests must remain green before
+adoption; signed-device validation is still separate.

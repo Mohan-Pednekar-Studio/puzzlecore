@@ -1,3 +1,4 @@
+import PuzzleMechanics
 import Foundation
 
 /// Watch-sized boards. Separate from the phone difficulty ladder and pack seeds.

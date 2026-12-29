@@ -1,3 +1,4 @@
+import PuzzleMechanics
 // The rules of playing a grid from a hardware keyboard (a Mac, or an iPad with one).
 
 public enum KeyboardMove: CaseIterable, Sendable {

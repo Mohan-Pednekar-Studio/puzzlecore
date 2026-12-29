@@ -1,3 +1,4 @@
+import PuzzleMechanics
 import Foundation
 
 /// Every Game Center item the app uses, from `gamecenter.json`. The same file drives the App

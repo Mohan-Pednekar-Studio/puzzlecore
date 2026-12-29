@@ -18,3 +18,5 @@ CI runs on Linux. No app archive, signing, deployment, purchases, provider chang
 See [the extraction and consumer contract](docs/CONSUMERS.md) and [Android adoption feasibility](docs/ANDROID.md).
 
 Publicly visible source; not open-source licensed. See [LICENSE](LICENSE).
+
+The compiled `PuzzleMechanics` library is the neutral algorithm boundary. `PuzzleCore` is transitional compatibility code, not a new shared product contract. Pin a reviewed engine revision only after native consumer parity is established.

@@ -1,3 +1,4 @@
+import PuzzleMechanics
 import Foundation
 
 // The existing published pool remains frozen for deterministic historical games.

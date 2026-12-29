@@ -1,3 +1,4 @@
+import PuzzleMechanics
 import Foundation
 
 // What the app hands its widgets: the few numbers they can't work out themselves. A widget
