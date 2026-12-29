@@ -1,0 +1,54 @@
+import importlib.util
+from pathlib import Path
+import tempfile
+import unittest
+
+spec = importlib.util.spec_from_file_location("boundary", Path(__file__).with_name("check-engine-boundary.py"))
+boundary = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(boundary)
+
+
+class BoundaryTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        self.manifest = {
+            "mechanicsCandidates": ["Rules.swift"],
+            "mixedContracts": ["Model.swift"],
+            "consumerOrAdapter": ["Product.swift"],
+            "consumerResources": [],
+            "approvedCandidateEdges": {"Model.swift": "temporary"},
+        }
+        self.write("Rules.swift", "enum Rules { static func rules(_ p: Model) {} }")
+        self.write("Model.swift", "struct Model {}")
+        self.write("Product.swift", "struct Product {}")
+
+    def write(self, name, source):
+        (self.root / name).write_text(source)
+
+    def check(self):
+        return boundary.inspect(self.root, self.manifest)
+
+    def test_reviewed_temporary_edge(self):
+        self.assertEqual(self.check(), ([], {("Rules.swift", "Model.swift")}))
+
+    def test_unreviewed_product_edge_rejected(self):
+        self.write("Rules.swift", "enum Rules { static func f(_ p: Product) {} }")
+        self.assertIn("New candidate coupling: Rules.swift -> Product.swift (Product)", self.check()[0])
+
+    def test_unclassified_swift_source_rejected(self):
+        self.write("Unexpected.swift", "struct Surprise {}")
+        self.assertTrue(any("unclassified" in e for e in self.check()[0]))
+
+    def test_unclassified_resource_rejected(self):
+        self.write("store.json", "{}")
+        self.assertIn("Consumer resource inventory mismatch", self.check()[0])
+
+    def test_known_allowance_cannot_include_product(self):
+        self.manifest["approvedCandidateEdges"]["Product.swift"] = "not valid"
+        self.assertTrue(any("mixed contracts" in e for e in self.check()[0]))
+
+
+if __name__ == "__main__":
+    unittest.main()

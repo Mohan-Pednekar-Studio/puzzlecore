@@ -1,0 +1,39 @@
+{
+  "about": "All five difficulty levels are available through mastery; solo attempt costs vary by entitlement. World collections are free.",
+  "launchDay": {
+    "year": 2026,
+    "month": 12,
+    "day": 21
+  },
+  "freeArchiveDays": 7,
+  "freeLevelsPerPack": 3,
+  "freePacks": [],
+  "plusDifficulties": [],
+  "plusSkies": [
+    "deep-ocean",
+    "ember",
+    "eclipse"
+  ],
+  "plusStats": true,
+  "freeSystems": [
+    "lumen"
+  ],
+  "streak": {
+    "repairWindowDays": 7,
+    "freezeEveryDays": 7,
+    "baseFreezeSlots": 1,
+    "milestones": [
+      7,
+      30,
+      100,
+      365
+    ],
+    "keyEveryDays": 7
+  },
+  "products": {
+    "plusMonthly": "com.mohanpednekar.sutark.plus.monthly",
+    "plusYearly": "com.mohanpednekar.sutark.plus.yearly",
+    "packPrefix": "com.mohanpednekar.sutark.pack.",
+    "odyssey": "com.mohanpednekar.sutark.odyssey"
+  }
+}
