@@ -54,33 +54,51 @@ enum LoopTree {
         }
         return matches
     }
+    enum DeductionResult: Equatable, Sendable {
+        case fixedPoint([Int])
+        case invalid
+        case exhausted
+    }
     static func solve(_ input:[Int],clues:[Int],combined:Bool)->[Int]? {
+        var budget=LogicalDifficultyCalibration.maxOperations
+        if case let .fixedPoint(result)=solveDetailed(input,clues:clues,combined:combined,budget:&budget){return result}
+        return nil
+    }
+    /// Bounded fixed-point deduction. Count rule checks, never elapsed time,
+    /// number of taps, or total repeated deductions when assigning a band.
+    static func solveDetailed(_ input:[Int],clues:[Int],combined:Bool,budget:inout Int)->DeductionResult {
         guard input.count==edges.count,clues.count==nodes,
-              input.allSatisfy({(-1...1).contains($0)}),clues.indices.allSatisfy({(-1...incident[$0].count).contains(clues[$0])}) else{return nil}
+              input.allSatisfy({(-1...1).contains($0)}),clues.indices.allSatisfy({(-1...incident[$0].count).contains(clues[$0])}) else{return .invalid}
         var s=input
         while true {
+            guard budget>0 else{return .exhausted};budget-=1
             let before=s
             for node in clues.indices where clues[node]>=0 {
+                guard budget>0 else{return .exhausted};budget-=1
                 let list=incident[node], unknown=list.filter{s[$0] < 0}
                 let need=clues[node]-list.filter{s[$0]==1}.count
-                guard need>=0,need<=unknown.count else{return nil}
+                guard need>=0,need<=unknown.count else{return .invalid}
                 if need==0 {for i in unknown{s[i]=0}}
                 else if need==unknown.count {for i in unknown{s[i]=1}}
             }
+            guard budget>=2 else{budget=0;return .exhausted};budget-=2
             let opened=s.indices.filter{s[$0]==1}, possible=s.indices.filter{s[$0] != 0}
             let g=connectivity(opened)
-            guard !g.cycle,connectivity(possible).connected else{return nil}
+            guard !g.cycle,connectivity(possible).connected else{return .invalid}
             if combined {
                 for i in s.indices where s[i] == -1 {
+                    guard budget>0 else{return .exhausted};budget-=1
                     let (a,b)=edges[i]
                     if g.roots[a]==g.roots[b] {s[i]=0}
                 }
                 for i in s.indices where s[i] == -1 {
+                    guard budget>0 else{return .exhausted};budget-=1
                     if !connectivity(s.indices.filter{s[$0] != 0 && $0 != i}).connected {s[i]=1}
                 }
+                guard budget>0 else{return .exhausted};budget-=1
                 if s.filter({$0==1}).count==nodes-1 {for i in s.indices where s[i]==(-1){s[i]=0}}
             }
-            if s==before {return s}
+            if s==before {return .fixedPoint(s)}
         }
     }
     enum ProofClass: String, Sendable {case degree, connectivity}
