@@ -93,3 +93,26 @@ Swift 6.3 adds the supported [`@c` attribute](https://www.swift.org/blog/swift-6
 Do not call this an Android library or ship it until the matching Android
 SDK builds both ABIs and a thin checked JNI byte-array wrapper is tested on
 a real device/emulator. No consumer depends on this product yet.
+
+
+## JNI host proof (optional consumer bridge)
+
+The thin adapter under `interop/jni` exposes one neutral Java method,
+`PuzzleMechanicsNative.handle(byte[])`, over the same C ABI. Java/Kotlin
+consumers supply raw UTF-8 request bytes and receive an independent, exact
+response byte array. The adapter copies only bounded input, does not pin a Java
+array while generation runs, and owns and releases its response buffer in
+every path. An oversized input gets the same JSON protocol error without
+copying it; null and transport failures raise a Java exception. Protocol errors
+are returned normally. No native handles, app IDs, network, provider or save
+state are introduced.
+
+CI builds a Linux JNI shared library against the real versioned Swift C ABI,
+compiles the Java caller with a host JDK, and runs with `-Xcheck:jni` to exercise
+exact byte parity with the direct C consumer, generation/replay, unsigned seed,
+malformed request boundaries, independent
+response ownership and simultaneous calls. This is **host-JVM evidence only**,
+not an Android SDK/NDK build or Android device result. Android packaging, both
+ABIs, shrinker, memory, startup and device parity remain explicit adoption
+gates. Do not embed this probe or change a consumer's engine revision merely
+because the host test passes.

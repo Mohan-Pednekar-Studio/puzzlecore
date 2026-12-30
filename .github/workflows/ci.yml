@@ -16,8 +16,8 @@ jobs:
     container: swift:6.0-noble
     steps:
       - uses: actions/checkout@v4
-      - name: Install Python for boundary checks
-        run: apt-get update && apt-get install -y --no-install-recommends python3
+      - name: Install Python and host JDK for boundary checks
+        run: apt-get update && apt-get install -y --no-install-recommends python3 openjdk-17-jdk-headless
       - run: python3 tools/check-engine-boundary.py && python3 tools/test-engine-boundary.py
       - run: swift build --target PuzzleMechanics -c release
       - name: Link and run the actual neutral C ABI from a C consumer
@@ -26,5 +26,19 @@ jobs:
           bin="$(swift build --show-bin-path -c release)"
           clang -std=c11 -Wall -Wextra -Werror -Iinterop interop/wire_smoke.c \
             -L"$bin" -lPuzzleMechanicsC -Wl,-rpath,"$bin" -o "$bin/puzzle-wire-smoke"
-          "$bin/puzzle-wire-smoke"
+          "$bin/puzzle-wire-smoke" "$bin/puzzle-wire-direct.json"
+      - name: Link and exercise the Java JNI adapter on Linux
+        run: |
+          bin="$(swift build --show-bin-path -c release)"
+          jdk="$(dirname "$(dirname "$(readlink -f "$(command -v javac)")")")"
+          clang -std=c11 -Wall -Wextra -Werror -fPIC -shared \
+            -I"$jdk/include" -I"$jdk/include/linux" interop/jni/puzzle_mechanics_jni.c \
+            -L"$bin" -lPuzzleMechanicsC -Wl,-z,defs -Wl,-rpath,'$ORIGIN' \
+            -o "$bin/libpuzzle_mechanics_jni.so"
+          mkdir -p "$bin/jni-classes"
+          javac --release 8 -d "$bin/jni-classes" \
+            interop/jni/java/com/mohanpednekar/puzzlemechanics/PuzzleMechanicsNative.java \
+            interop/jni/test/com/mohanpednekar/puzzlemechanics/NativeWireSmoke.java
+          java -Xcheck:jni -Djava.library.path="$bin" -cp "$bin/jni-classes" \
+            com.mohanpednekar.puzzlemechanics.NativeWireSmoke "$bin/puzzle-wire-direct.json"
       - run: swift test -c release
