@@ -60,6 +60,13 @@ class AuditTests(unittest.TestCase):
         build(other/self.lib.name,"int dep(void){return 7;}")
         with self.assertRaisesRegex(ValueError, "ambiguous"):
             self.check(extra=(other,))
+    def test_runtime_origin_search_path(self):
+        build(self.lib,"int dep(void){return 4;}",16384,"-Wl,-rpath,$ORIGIN")
+        self.assertIn(self.lib.name,self.check()[0])
+    def test_runtime_escape_search_path(self):
+        build(self.lib,"int dep(void){return 4;}",16384,"-Wl,-rpath,$ORIGIN/../other")
+        with self.assertRaisesRegex(ValueError,"runtime search path"):
+            self.check()
     def test_runtime_absolute_search_path(self):
         build(self.lib,"int dep(void){return 4;}",16384,"-Wl,-rpath,/tmp")
         with self.assertRaisesRegex(ValueError, "runtime search path"):

@@ -145,7 +145,10 @@ dependencies. Before preparing an Android archive, recursively resolve all
 `DT_NEEDED` libraries from the exact SDK and matching NDK runtime directories;
 only API 26 NDK stub libraries may be treated as OS-provided. Always bundle
 the NDK C++ shared runtime if required. Reject ambiguous/missing dependencies,
-wrong architectures, unexpected runtime search paths, and improper SONAMEs.
+wrong architectures, unexpected runtime search paths, and improper SONAMEs. Android API 24+
+[supports origin-relative RUNPATH](https://android.googlesource.com/platform/bionic/+/refs/heads/main/android-changes-for-ndk-developers.md);
+the audit permits only a single same-directory origin entry, never an
+absolute, parent, empty or legacy search path.
 
 The official [Android 16 KiB page-size guide](https://developer.android.com/guide/practices/page-sizes)
 also requires compatible native dependency segments. The static closure audit

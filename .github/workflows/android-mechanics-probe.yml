@@ -63,10 +63,11 @@ jobs:
             runtime="$sdk/swift-$arch/android"
             ndk_lib="$llvm/sysroot/usr/lib/$arch-linux-android"
             test -d "$runtime" && test -d "$ndk_lib/26"
-            mapfile -t products < <(find "$scratch/build/$abi" -type f -name libPuzzleMechanicsC.so)
-            test "${#products[@]}" = 1
+            product="$scratch/build/$abi/out/Products/Release-android-$arch/libPuzzleMechanicsC.so"
+            test -s "$product"
+            "$llvm/bin/llvm-readelf" -d -W "$product" | grep -E 'RPATH|RUNPATH' || true
             python3 tools/check_android_elf.py --readelf "$llvm/bin/llvm-readelf" \
               --abi "$abi" --runtime-dir "$runtime" --runtime-dir "$ndk_lib" \
-              --platform-dir "$ndk_lib/26" "${products[0]}" \
+              --platform-dir "$ndk_lib/26" "$product" \
               "$scratch/probe/$abi/libpuzzle_mechanics_jni.so"
           done

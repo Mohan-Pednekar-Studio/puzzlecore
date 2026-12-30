@@ -35,8 +35,12 @@ def inspect_elf(tool, path, abi):
         if align < PAGE or align & (align - 1) or (offset - vaddr) % PAGE:
             raise ValueError(f"{path.name}: LOAD not 16 KiB compatible: {' '.join(row)}")
     dynamic = readelf(tool, "-d", "-W", path)
-    if re.search(r"\((?:RPATH|RUNPATH)\)", dynamic):
-        raise ValueError(f"{path.name}: unexpected runtime search path")
+    # Android API 24+ supports a RUNPATH relative to the loaded library.
+    # Permit only the same directory; absolute, parent, empty and legacy
+    # RPATH entries cannot silently satisfy the closure.
+    for kind, value in re.findall(r"\((RPATH|RUNPATH)\).*?\[([^\]]*)\]", dynamic):
+        if kind != "RUNPATH" or value not in {"$ORIGIN", "${ORIGIN}"}:
+            raise ValueError(f"{path.name}: unexpected runtime search path {kind}={value!r}")
     needed = re.findall(r"\(NEEDED\).*?\[([^\]]+)\]", dynamic)
     sonames = re.findall(r"\(SONAME\).*?\[([^\]]+)\]", dynamic)
     if len(sonames) != 1 or sonames[0] != path.name:
