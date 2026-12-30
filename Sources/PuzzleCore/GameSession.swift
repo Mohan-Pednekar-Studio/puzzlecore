@@ -336,11 +336,7 @@ public struct GameSession: Codable, Hashable, Sendable {
     }
 
     func cellIsCorrect(_ cell: Int) -> Bool {
-        if [.nonogram, .maze, .queens, .lightUp, .loneNumbers].contains(puzzle.kind) {
-            // Crossed (nonogram, queens, light up), kept (lone numbers), blank and off-path all mean "empty".
-            return (entries[cell] == 1) == (puzzle.solution[cell] == 1)
-        }
-        return entries[cell] == puzzle.solution[cell]
+        BoardOutcome.cellMatches(in: puzzle, entries: entries, cell: cell)
     }
 
     // MARK: Editing
@@ -634,30 +630,9 @@ public struct GameSession: Codable, Hashable, Sendable {
 
     private mutating func clearNotes(_ value: Int, peersOf cell: Int) {
         let n = puzzle.size
-        if puzzle.kind == .magicSquare || puzzle.kind == .knightsTour {
-            // Every number appears once on the whole board.
-            for other in 0..<puzzle.cellCount { clearPeerNote(value, at: other) }
-            return
-        }
-        let r = cell / n, c = cell % n
-        for k in 0..<n {
-            clearPeerNote(value, at: r * n + k)
-            clearPeerNote(value, at: k * n + c)
-        }
-        if puzzle.kind == .sudoku, n == 9 || TinySudoku.matches(puzzle) {
-            let boxSize = n == 9 ? 3 : 2
-            let r0 = (r / boxSize) * boxSize, c0 = (c / boxSize) * boxSize
-            for dr in 0..<boxSize { for dc in 0..<boxSize { clearPeerNote(value, at: (r0 + dr) * n + c0 + dc) } }
-        }
-        // Jigsaw regions, sum-cage boxes and sum cages also hold each number once.
-        var groups: [[Int]] = []
-        switch puzzle.kind {
-        case .jigsawSudoku: groups = Regions.groups(puzzle.layout ?? [])
-        case .sumCages: groups = SumCages.boxes(n) + (puzzle.cages ?? []).map(\.cells)
-        default: break
-        }
-        for group in groups where group.contains(cell) {
-            for other in group { clearPeerNote(value, at: other) }
+        let boxSize: Int? = puzzle.kind == .sudoku && (n == 9 || TinySudoku.matches(puzzle)) ? (n == 9 ? 3 : 2) : nil
+        for other in BoardNoteGeometry.orderedPeers(in: puzzle, cell: cell, sudokuBoxSize: boxSize) {
+            clearPeerNote(value, at: other)
         }
     }
 
@@ -705,13 +680,7 @@ public struct GameSession: Codable, Hashable, Sendable {
     }
 
     private mutating func checkCompletion() {
-        if puzzle.kind == .maze {
-            let solution = MazePath.edges(in: MazePath.solution(in: puzzle))
-            completed = !solution.isEmpty && mazeEdges == solution
-            return
-        }
-        completed = (0..<puzzle.cellCount).allSatisfy { isGiven($0) || cellIsCorrect($0) }
-            && (puzzle.moveLimit.map { movesMade <= $0 } ?? true)
+        completed = BoardOutcome.isComplete(in: puzzle, entries: entries, mazeEdges: mazeEdges, movesMade: movesMade)
     }
 }
 
