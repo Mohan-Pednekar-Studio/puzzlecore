@@ -137,3 +137,24 @@ device/emulator, touch app source, or grant any release authority. Logged
 unpackaged library sizes are not installed app sizes. Android runtime
 dependency packaging, shrinker, startup/memory checks, emulator and physical
 parity still gate consumption even after cross-linking succeeds.
+
+### Runtime closure and 16 KiB ELF readiness (static audit)
+
+The successful cross-link probe prints the Swift and Foundation shared-library
+dependencies. Before preparing an Android archive, recursively resolve all
+`DT_NEEDED` libraries from the exact SDK and matching NDK runtime directories;
+only API 26 NDK stub libraries may be treated as OS-provided. Always bundle
+the NDK C++ shared runtime if required. Reject ambiguous/missing dependencies,
+wrong architectures, unexpected runtime search paths, and improper SONAMEs. Android API 24+
+[supports origin-relative RUNPATH](https://android.googlesource.com/platform/bionic/+/refs/heads/main/android-changes-for-ndk-developers.md);
+the audit permits only a single same-directory origin entry, never an
+absolute, parent, empty or legacy search path.
+
+The official [Android 16 KiB page-size guide](https://developer.android.com/guide/practices/page-sizes)
+also requires compatible native dependency segments. The static closure audit
+checks 16 KiB alignment for every non-system shared object and reports its
+uncompressed size. The audit is independently exercised against actual Linux
+ELF fixtures for correct and broken dependency graphs. Neither host fixtures
+nor static Android ELF inspection constitutes emulator/device execution, APK
+ZIP alignment, runtime page-size testing or release proof. No archive is
+packaged, uploaded or adopted by a consumer.
