@@ -116,3 +116,24 @@ not an Android SDK/NDK build or Android device result. Android packaging, both
 ABIs, shrinker, memory, startup and device parity remain explicit adoption
 gates. Do not embed this probe or change a consumer's engine revision merely
 because the host test passes.
+
+## Android cross-link feasibility probe
+
+A dedicated, path-scoped Linux job uses the official Swift 6.4.4 release
+container and the exact [checksummed Android SDK](https://www.swift.org/documentation/articles/swift-sdk-for-android-getting-started.html).
+It requires the runner's already installed
+[NDK r30 (30.0.16248370)](https://developer.android.com/ndk/downloads)
+and fails closed if that version is absent. It does not install or accept
+new Android SDK licenses. Prepare the SDK before mounting source, then
+cross-compile without network access using a read-only checkout and NDK.
+The ordinary Linux tests remain on their existing compatible toolchain.
+
+`tools/android-abi-probe.sh` builds only the neutral Swift C product and links
+the same C JNI adapter for arm64-v8a and x86_64 at API 26 (the current
+PanchaTarka Android minimum). It checks shared-object architecture, public
+wire/JNI symbols, direct library dependency and unexpected absolute runtime
+paths. The job deliberately does not package or upload an AAR/APK, execute a
+device/emulator, touch app source, or grant any release authority. Logged
+unpackaged library sizes are not installed app sizes. Android runtime
+dependency packaging, shrinker, startup/memory checks, emulator and physical
+parity still gate consumption even after cross-linking succeeds.
