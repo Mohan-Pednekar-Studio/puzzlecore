@@ -21,6 +21,7 @@
     "MapColouring.swift",
     "Maze.swift",
     "Model.swift",
+    "MillPlacement.swift",
     "MoveDifficultyProof.swift",
     "Moves.swift",
     "Nonogram.swift",
