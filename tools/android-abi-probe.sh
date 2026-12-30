@@ -3,20 +3,27 @@
 # open-source Swift 6.4.4 host + verified Android SDK bundle. No emulation,
 # Android packaging, publishing, credentials, or download/license acceptance.
 set -euo pipefail
+trap 'echo "Android probe failed at line $LINENO" >&2' ERR
 
 src="$(realpath "${1:?repository path required}")"
 out="$(realpath "${2:?scratch output path required}")"
 : "${ANDROID_NDK_HOME:?preinstalled Android NDK required}"
 ndk="$(realpath "$ANDROID_NDK_HOME")"
 sdk_id=swift-6.4.4-RELEASE_android
+sdks="$out/swift-sdks"
 
-swift --version | grep -F 'Swift version 6.4.4' >/dev/null
-swift sdk list | grep -Fx "$sdk_id" >/dev/null
+echo "Verify compiler and persisted SDK directory"
+swift --version | grep -F 'Swift version 6.4.4'
+test -d "$sdks"
+swift sdk list --swift-sdks-path "$sdks" | grep -Fx "$sdk_id"
+echo "Verify mounted NDK revision"
 grep -Eq '^Pkg.Revision[[:space:]]*=[[:space:]]*30\.0\.16248370[[:space:]]*$' "$ndk/source.properties"
 tools="$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin"
 readelf="$tools/llvm-readelf"
 nm="$tools/llvm-nm"
-test -x "$readelf" && test -x "$nm"
+test -x "$readelf"
+test -x "$nm"
+echo "NDK compiler and ELF tools present"
 test -f "$src/Package.swift" && test -f "$src/interop/jni/puzzle_mechanics_jni.c"
 mkdir -p "$out"
 
@@ -26,9 +33,9 @@ probe() {
   mkdir -p "$scratch" "$destination"
   echo "Cross-compiling $abi (API 26: current PanchaTarka Android minimum)"
   swift build --package-path "$src" --scratch-path "$scratch" \
-    --swift-sdk "$sdk_id" --triple "$swift_triple" --product PuzzleMechanicsC -c release
+    --swift-sdks-path "$sdks" --swift-sdk "$sdk_id" --triple "$swift_triple" --product PuzzleMechanicsC -c release
   bin="$(swift build --package-path "$src" --scratch-path "$scratch" \
-    --swift-sdk "$sdk_id" --triple "$swift_triple" --show-bin-path -c release)"
+    --swift-sdks-path "$sdks" --swift-sdk "$sdk_id" --triple "$swift_triple" --show-bin-path -c release)"
   lib="$bin/libPuzzleMechanicsC.so"
   test -s "$lib"
   "$tools/$clang_triple-clang" -std=c11 -Wall -Wextra -Werror \

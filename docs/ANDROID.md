@@ -120,11 +120,11 @@ because the host test passes.
 ## Android cross-link feasibility probe
 
 A dedicated, path-scoped Linux job uses the official Swift 6.4.4 release
-container and the exact [checksummed Android SDK](https://www.swift.org/documentation/articles/swift-sdk-for-android-getting-started.html).
+container pinned to the observed registry digest and the exact [checksummed Android SDK](https://www.swift.org/documentation/articles/swift-sdk-for-android-getting-started.html).
 It requires the runner's already installed
 [NDK r30 (30.0.16248370)](https://developer.android.com/ndk/downloads)
 and fails closed if that version is absent. It does not install or accept
-new Android SDK licenses. Prepare the SDK before mounting source, then
+new Android SDK licenses. Install the SDK into an explicit persisted scratch directory before mounting source, then
 cross-compile without network access using a read-only checkout and NDK.
 The ordinary Linux tests remain on their existing compatible toolchain.
 
