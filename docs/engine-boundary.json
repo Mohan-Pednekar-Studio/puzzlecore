@@ -26,6 +26,7 @@
     "Nonogram.swift",
     "PandiagonalSquare.swift",
     "PegSolitaire.swift",
+    "PracticeWire.swift",
     "PuzzleGenerator.swift",
     "PuzzleWire.swift",
     "Queens.swift",
