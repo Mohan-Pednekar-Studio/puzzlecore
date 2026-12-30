@@ -3,7 +3,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 import unittest
-from check_android_elf import audit
+from check_android_elf import audit, estimate_release_size
 
 def build(out, source, alignment=16384, *extra):
     result=subprocess.run(["gcc", "-shared", "-fPIC", "-nostdlib",
@@ -33,6 +33,15 @@ class AuditTests(unittest.TestCase):
         bundled, supplied=self.check()
         self.assertEqual(set(bundled), {"libroot.so","libdep.so"})
         self.assertEqual(supplied, [])
+    def test_debug_strip_only_temporary_copies(self):
+        build(self.lib,"int dep(void){return 4;}",16384,"-g")
+        before = self.lib.read_bytes()
+        bundled, supplied = self.check()
+        raw, stripped, compressed = estimate_release_size(
+            Path("/usr/bin/readelf"), Path("/usr/bin/strip"), "x86_64", bundled, self.platform)
+        self.assertLess(stripped, raw)
+        self.assertLess(compressed, stripped)
+        self.assertEqual(self.lib.read_bytes(), before)
     def test_missing_dependency(self):
         self.lib.unlink()
         with self.assertRaisesRegex(ValueError, "unresolved"):

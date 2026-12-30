@@ -4,7 +4,10 @@ import argparse
 from collections import deque
 from pathlib import Path
 import re
+import shutil
 import subprocess
+import tempfile
+import zlib
 
 PAGE = 16384
 MACHINES = {
@@ -91,22 +94,54 @@ def audit(tool, abi, roots, runtime_dirs, platform_dir):
             queue.append(resolved)
     return dict(sorted(by_name.items())), sorted(supplied)
 
+def estimate_release_size(tool, strip_tool, abi, bundled, platform_dir):
+    """Measure temporary debug-stripped copies; never modify or publish inputs."""
+    raw = sum(p.stat().st_size for p in bundled.values())
+    stripped = compressed = 0
+    with tempfile.TemporaryDirectory(prefix="puzzle-elf-size-") as scratch:
+        dest = Path(scratch)
+        for name, source in bundled.items():
+            target = dest / name
+            shutil.copyfile(source, target)
+            subprocess.run([str(strip_tool), "--strip-debug", str(target)], check=True,
+                           capture_output=True, text=True)
+            if inspect_elf(tool, source, abi) != inspect_elf(tool, target, abi):
+                raise ValueError(f"{name}: dependency list changed after stripping")
+            if readelf(tool, "--dyn-syms", "-W", source) != readelf(tool, "--dyn-syms", "-W", target):
+                raise ValueError(f"{name}: dynamic symbols changed after stripping")
+            stripped += target.stat().st_size
+            # Estimate per-library deflate payload size without creating an
+            # APK/AAR or assuming Play Store's compression/delivery format.
+            compressor = zlib.compressobj(6, zlib.DEFLATED, -15)
+            with target.open("rb") as f:
+                for block in iter(lambda: f.read(1024 * 1024), b""):
+                    compressed += len(compressor.compress(block))
+            compressed += len(compressor.flush())
+        post, supplied = audit(tool, abi, list(dest.iterdir()), [dest], platform_dir)
+        if set(post) != set(bundled):
+            raise ValueError("stripped dependency closure changed")
+    return raw, stripped, compressed
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--readelf", required=True, type=Path)
     p.add_argument("--abi", choices=MACHINES, required=True)
     p.add_argument("--runtime-dir", action="append", type=Path, required=True)
     p.add_argument("--platform-dir", type=Path, required=True)
+    p.add_argument("--strip-tool", type=Path, help="optional temporary debug-strip/deflate size estimate")
     p.add_argument("roots", nargs="+", type=Path)
     a = p.parse_args()
     try:
         bundled, supplied = audit(a.readelf, a.abi, a.roots, a.runtime_dir, a.platform_dir)
+        sizes = estimate_release_size(a.readelf, a.strip_tool, a.abi, bundled, a.platform_dir) if a.strip_tool else None
     except (ValueError, OSError, subprocess.CalledProcessError) as e:
         p.exit(1, f"ELF audit failed: {e}\n")
     for name, path in bundled.items():
         print(f"{name}: {path.stat().st_size} bytes")
     print("NDK API stubs:", ", ".join(supplied))
     print(f"Closure: {len(bundled)} libraries, {sum(x.stat().st_size for x in bundled.values())} uncompressed bytes")
+    if sizes:
+        print(f"Size estimate: raw {sizes[0]}, debug-stripped {sizes[1]}, independent deflate payloads {sizes[2]} bytes")
     print("Static ELF dependency and LOAD alignment evidence only; not executed, packaged or published.")
 
 if __name__ == "__main__":
