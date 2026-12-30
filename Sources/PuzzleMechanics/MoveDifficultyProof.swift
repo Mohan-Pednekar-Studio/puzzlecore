@@ -32,6 +32,58 @@ enum MoveDifficultyProof {
         }
     }
 
+    /// Neutral adversarial-tactical candidate. Same lower planning bands as
+    /// other move families: direct completion versus one prerequisite plan.
+    /// Proof requires all legal replies, never a favourable opponent.
+    static func assessHuntGraph(_ p: HuntGraph.Position, operationLimit: Int = LogicalDifficultyCalibration.maxOperations) -> SpatialDifficultyProof.Result {
+        let limit=max(0,operationLimit)
+        var budget=limit
+        func spend(_ n:Int=1)->Bool { guard budget>=n else {budget=0;return false};budget-=n;return true }
+        func result(_ status:LogicalDifficultyCalibration.Status, band:Difficulty?=nil, decisions:Int=0)->SpatialDifficultyProof.Result {
+            .init(status:status,band:band,decisions:decisions,operations:limit-budget)
+        }
+        guard p.valid,p.turn == .hunter,p.reserve==0,p.captures==4,HuntGraph.outcome(p)==nil else {
+            return result(.invalidBoard)
+        }
+        guard spend() else {return result(.outsideProofBudget)}
+        let legal=HuntGraph.moves(p)
+        var immediate=[HuntGraph.Move]()
+        for m in legal {
+            guard spend() else {return result(.outsideProofBudget)}
+            guard let next=HuntGraph.apply(p,m) else {return result(.invalidBoard)}
+            if HuntGraph.outcome(next) == .hunterWins { immediate.append(m) }
+        }
+        if !immediate.isEmpty {
+            // A non-unique starting answer is not a qualified tactic.
+            return immediate.count==1 ? result(.measured,band:.beginner) : result(.outsideProofBudget)
+        }
+        var forced=[HuntGraph.Move]()
+        for m in legal {
+            guard spend() else {return result(.outsideProofBudget)}
+            guard let next=HuntGraph.apply(p,m) else {return result(.invalidBoard)}
+            if HuntGraph.outcome(next) != nil {continue}
+            let replies=HuntGraph.moves(next)
+            if replies.isEmpty {continue}
+            var guaranteed=true
+            for q in replies {
+                guard spend() else {return result(.outsideProofBudget)}
+                guard let after=HuntGraph.apply(next,q) else {return result(.invalidBoard)}
+                if HuntGraph.outcome(after) != nil {guaranteed=false;break}
+                var capture=false
+                for r in HuntGraph.moves(after) {
+                    guard spend() else {return result(.outsideProofBudget)}
+                    guard let finish=HuntGraph.apply(after,r) else {return result(.invalidBoard)}
+                    if HuntGraph.outcome(finish) == .hunterWins {capture=true;break}
+                }
+                if !capture {guaranteed=false;break}
+            }
+            if guaranteed {forced.append(m)}
+        }
+        // A necessary prerequisite + forced response certificate, rather than
+        // a longer sequence of identical direct captures.
+        return forced.count==1 ? result(.measured,band:.easy,decisions:1) : result(.outsideProofBudget)
+    }
+
     static func assess(_ p: Puzzle, operationLimit: Int) -> SpatialDifficultyProof.Result {
         // Validate representation without relying on a nominal generation band.
         let valid: Bool

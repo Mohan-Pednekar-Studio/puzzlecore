@@ -144,3 +144,110 @@ enum HuntGraph {
         return nil
     }
 }
+
+/// Additive neutral practice API; no live game, rating, reward or account.
+public struct HuntPracticeLink: Equatable, Sendable { public let from:Int;public let to:Int }
+public struct HuntPracticeMove: Equatable, Sendable {
+    public let from:Int?
+    public let to:Int
+    public let captured:Int?
+    fileprivate init(_ move:HuntGraph.Move) {from=move.from;to=move.to;captured=move.over}
+}
+public struct HuntPracticeBoard: Equatable, Sendable {
+    public let hunters:[Int]
+    public let herd:[Int]
+    public let captures:Int
+    fileprivate init(_ p:HuntGraph.Position) {
+        hunters=(0..<HuntGraph.nodeCount).filter{p.hunters & (1<<$0) != 0}
+        herd=(0..<HuntGraph.nodeCount).filter{p.herd & (1<<$0) != 0}
+        captures=p.captures
+    }
+}
+public struct HuntPracticePuzzle: Equatable, Sendable {
+    public let seed:UInt64
+    public let difficulty:Difficulty
+    public let recipeVersion:Int
+    fileprivate let initial:HuntGraph.Position
+    public var board:HuntPracticeBoard {HuntPracticeBoard(initial)}
+}
+public enum HuntPracticeGenerator {
+    public static let recipeVersion=1
+    public static let nodeCount=HuntGraph.nodeCount
+    public static let links=HuntGraph.edgesAsLinks
+    public static let supportedDifficulties:[Difficulty]=[.beginner,.easy]
+    public static func generate(difficulty:Difficulty,seed:UInt64)->HuntPracticePuzzle? {
+        let category:HuntGraph.ProofClass
+        switch difficulty {
+        case .beginner:category = .immediate
+        case .easy:category = .forcedTwoTurns
+        default:return nil
+        }
+        guard let candidate=HuntGraph.generate(seed:seed,category:category),
+              MoveDifficultyProof.assessHuntGraph(candidate.position).band==difficulty else{return nil}
+        return .init(seed:seed,difficulty:difficulty,recipeVersion:recipeVersion,initial:candidate.position)
+    }
+    public static func replay(recipeVersion version:Int,difficulty:Difficulty,seed:UInt64)->HuntPracticePuzzle? {
+        guard version==recipeVersion else{return nil}
+        return generate(difficulty:difficulty,seed:seed)
+    }
+}
+extension HuntGraph {
+    static let edgesAsLinks:[HuntPracticeLink] = {
+        var links=[HuntPracticeLink]()
+        for a in adjacent.indices {for b in adjacent[a] where a<b {links.append(.init(from:a,to:b))}}
+        return links
+    }()
+}
+public enum HuntPracticeStatus: String, Sendable {case playing, won, failed}
+public struct HuntPracticeTransition: Equatable, Sendable {
+    public let playerMove:HuntPracticeMove
+    public let afterPlayer:HuntPracticeBoard
+    public let response:HuntPracticeMove?
+    public let afterResponse:HuntPracticeBoard
+    public let status:HuntPracticeStatus
+}
+public struct HuntPracticeSession: Sendable {
+    public let puzzle:HuntPracticePuzzle
+    private var position:HuntGraph.Position
+    public private(set) var status:HuntPracticeStatus = .playing
+    public private(set) var remainingHunterTurns:Int
+    public init(puzzle:HuntPracticePuzzle) {
+        self.puzzle=puzzle;position=puzzle.initial
+        remainingHunterTurns=puzzle.difficulty == .beginner ? 1:2
+    }
+    public var board:HuntPracticeBoard {HuntPracticeBoard(position)}
+    public var legalMoves:[HuntPracticeMove] {
+        status == .playing ? HuntGraph.moves(position).map(HuntPracticeMove.init):[]
+    }
+
+    /// The deterministic opponent chooses a legal refutation if one exists;
+    /// a favourable response cannot turn a wrong first move into a win.
+    /// Any invalid input leaves the session unchanged.
+    public mutating func play(from:Int,to:Int)->HuntPracticeTransition? {
+        guard status == .playing else{return nil}
+        let choices=HuntGraph.moves(position).filter{$0.from==from && $0.to==to}
+        guard choices.count==1,let move=choices.first,let after=HuntGraph.apply(position,move) else{return nil}
+        position=after;remainingHunterTurns-=1
+        let afterPlayer=HuntPracticeBoard(after)
+        var response:HuntGraph.Move?
+        if HuntGraph.outcome(after) == .hunterWins {status = .won}
+        else if remainingHunterTurns==0 || HuntGraph.outcome(after) != nil {status = .failed}
+        else {
+            let replies=HuntGraph.moves(after)
+            // Every reply is a legal move. Choose a terminal loss for the hunter,
+            // or a position without a winning next capture, otherwise first stable.
+            let refutation=replies.first { q in
+                guard let next=HuntGraph.apply(after,q) else{return false}
+                if let result=HuntGraph.outcome(next){return result != .hunterWins}
+                return !HuntGraph.moves(next).contains { r in
+                    HuntGraph.apply(next,r).flatMap(HuntGraph.outcome) == .hunterWins
+                }
+            }
+            if let q=refutation ?? replies.first,let next=HuntGraph.apply(after,q) {
+                position=next;response=q
+                if HuntGraph.outcome(next) != nil {status = HuntGraph.outcome(next) == .hunterWins ? .won:.failed}
+            } else { status = .failed }
+        }
+        return .init(playerMove:HuntPracticeMove(move),afterPlayer:afterPlayer,response:response.map(HuntPracticeMove.init),afterResponse:board,status:status)
+    }
+}
