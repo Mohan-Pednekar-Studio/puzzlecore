@@ -1,0 +1,60 @@
+#include <jni.h>
+#include <stdint.h>
+#include <stdlib.h>
+
+#include "../puzzle_mechanics_wire.h"
+
+static jbyteArray throw_java(JNIEnv *env, const char *class_name, const char *message) {
+    jclass type = (*env)->FindClass(env, class_name);
+    if (type != NULL) {
+        (*env)->ThrowNew(env, type, message);
+        (*env)->DeleteLocalRef(env, type);
+    }
+    return NULL;
+}
+
+/* A synchronous byte-copying adapter over the versioned, bounded C ABI.
+ * No Java arrays are pinned during engine generation. No native handle or
+ * allocation escapes the call. It is safe to use independent calls from
+ * consumer-owned background workers.
+ */
+JNIEXPORT jbyteArray JNICALL
+Java_com_mohanpednekar_puzzlemechanics_PuzzleMechanicsNative_handle(
+    JNIEnv *env, jclass clazz, jbyteArray request) {
+    (void)clazz;
+    if (request == NULL)
+        return throw_java(env, "java/lang/NullPointerException", "Puzzle wire request");
+
+    jsize length = (*env)->GetArrayLength(env, request);
+    uint8_t request_buffer[PUZZLE_WIRE_V1_MAX_REQUEST_BYTES];
+    const uint8_t *input = NULL;
+    if (length > 0 && (uint32_t)length <= PUZZLE_WIRE_V1_MAX_REQUEST_BYTES) {
+        (*env)->GetByteArrayRegion(env, request, 0, length, (jbyte *)request_buffer);
+        if ((*env)->ExceptionCheck(env)) return NULL;
+        input = request_buffer;
+    }
+    /* Oversized arrays are never copied: the C ABI constructs the ordinary
+     * requestTooLarge JSON error without dereferencing their pointer. */
+    uint8_t *output = malloc(PUZZLE_WIRE_V1_MAX_RESPONSE_BYTES);
+    if (output == NULL)
+        return throw_java(env, "java/lang/OutOfMemoryError", "Puzzle wire response");
+
+    uint32_t count = 0;
+    int32_t status = puzzle_wire_v1_handle(input, (uint32_t)length, output,
+        PUZZLE_WIRE_V1_MAX_RESPONSE_BYTES, &count);
+    if (status != PUZZLE_WIRE_V1_OK || count == 0 || count > PUZZLE_WIRE_V1_MAX_RESPONSE_BYTES) {
+        free(output);
+        return throw_java(env, "java/lang/IllegalStateException", "Puzzle wire ABI failure");
+    }
+
+    jbyteArray response = (*env)->NewByteArray(env, (jsize)count);
+    if (response == NULL) {
+        free(output);
+        if ((*env)->ExceptionCheck(env)) return NULL;
+        return throw_java(env, "java/lang/OutOfMemoryError", "Puzzle wire Java response");
+    }
+    (*env)->SetByteArrayRegion(env, response, 0, (jsize)count, (const jbyte *)output);
+    free(output);
+    if ((*env)->ExceptionCheck(env)) return NULL;
+    return response;
+}

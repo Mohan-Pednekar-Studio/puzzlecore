@@ -24,7 +24,8 @@ static uint32_t call(const char *request, uint8_t *output) {
     return length;
 }
 
-int main(void) {
+int main(int argc, char **argv) {
+    assert(argc == 1 || argc == 2);
     const char *request =
         "{\"schemaVersion\":1,\"operation\":\"generate\",\"recipe\":\"legacyV1\",\"kind\":\"magicSquare\","
         "\"difficulty\":\"beginner\",\"seed\":\"18446744073709551615\",\"size\":5}";
@@ -37,6 +38,12 @@ int main(void) {
     assert(contains(generated, n, "\"givens\":"));
     assert(contains(generated, n, "\"solution\":"));
     assert(contains(generated, n, "\"size\":5"));
+    if (argc == 2) {
+        FILE *fixture = fopen(argv[1], "wb");
+        assert(fixture != NULL);
+        assert(fwrite(generated, 1, n, fixture) == n);
+        assert(fclose(fixture) == 0);
+    }
 
     uint32_t count = 123;
     uint8_t guarded[] = { 0xAA, 0xBB, 0xCC };
