@@ -1,0 +1,192 @@
+import Foundation
+
+/// Independent input-only neutral practice JSON contract for additional
+/// mechanically backed families. Existing PracticeWire v1 and both C/JNI
+/// entry points remain untouched. No provider, product save, reward, account,
+/// authoritative competition or caller-supplied solution enters this API.
+public enum PracticeWireV2 {
+    public static let schemaVersion = 2
+    public static let maximumRequestBytes = 4096
+    public enum Family: String, Codable, CaseIterable, Sendable {
+        case magicSquare, knightsTour, relaySowing, millPlacement
+        // Exposed on-demand transport bands, not a claim that other engine
+        // calibration or future expensive/prewarmed bands are impossible.
+        public var supportedDifficulties: [Difficulty] {
+            switch self {
+            case .magicSquare: [.beginner, .easy].filter {
+                CalibratedPuzzleGenerator.supports($0, for: .magicSquare)
+            }
+            case .knightsTour: [.beginner, .easy, .medium, .hard].filter {
+                CalibratedPuzzleGenerator.supports($0, for: .knightsTour)
+            }
+            case .relaySowing: RelaySowingPracticeGenerator.supportedDifficulties
+            case .millPlacement: MillPlacementGenerator.supportedDifficulties
+            }
+        }
+        public var recipeVersion: Int {
+            switch self {
+            case .magicSquare, .knightsTour: 2
+            case .relaySowing: RelaySowingPracticeGenerator.recipeVersion
+            case .millPlacement: MillPlacementGenerator.recipeVersion
+            }
+        }
+    }
+    public enum Operation: String, Codable, Sendable { case generate, evaluate }
+    public enum Failure: String, Codable, Sendable {
+        case requestTooLarge, invalidRequest, unsupportedSchema, unsupportedRecipe
+        case unsupportedDifficulty, invalidSeed, invalidInput, unavailable
+    }
+    public struct Request: Codable, Sendable {
+        public let schemaVersion: Int
+        public let family: Family
+        public let operation: Operation
+        public let recipeVersion: Int
+        public let difficulty: Difficulty
+        /// Canonical unsigned decimal, not a lossy JSON number. Evaluation
+        /// uses the accepted seed returned by generation.
+        public let seed: String
+        public let entries: [Int?]?
+        public let inputs: [Int]?
+        public init(family: Family, operation: Operation, recipeVersion: Int, difficulty: Difficulty,
+                    seed: String, entries: [Int?]? = nil, inputs: [Int]? = nil,
+                    schemaVersion: Int = PracticeWireV2.schemaVersion) {
+            self.family = family; self.operation = operation; self.recipeVersion = recipeVersion
+            self.difficulty = difficulty; self.seed = seed; self.entries = entries; self.inputs = inputs
+            self.schemaVersion = schemaVersion
+        }
+    }
+    public struct Numeric: Codable, Equatable, Sendable {
+        public let size: Int
+        public let symbols: [Int]
+        public let target: Int?
+        public let givens: [Int?]
+        public let conflicts: [Int]
+        public let solved: Bool
+    }
+    public struct Relay: Codable, Equatable, Sendable {
+        public let pits: [Int]
+        public let held: [Int]
+        public let target: Int
+        public let collected: Int
+        public let legalPits: [Int]
+        public let remainingTurns: Int
+        public let status: String
+    }
+    public struct Mill: Codable, Equatable, Sendable {
+        public let player: [Int]
+        public let defender: [Int]
+        public let legal: [Int]
+        public let lines: [[Int]]
+        public let completedLine: [Int]?
+        public let remainingTurns: Int
+        public let status: String
+    }
+    public struct Response: Codable, Equatable, Sendable {
+        public let schemaVersion: Int
+        public let family: Family?
+        public let recipeVersion: Int?
+        public let difficulty: Difficulty?
+        public let seed: String?
+        public let numeric: Numeric?
+        public let relay: Relay?
+        public let mill: Mill?
+        public let error: Failure?
+        fileprivate static func rejected(_ error: Failure) -> Self {
+            .init(schemaVersion: PracticeWireV2.schemaVersion, family: nil, recipeVersion: nil,
+                  difficulty: nil, seed: nil, numeric: nil, relay: nil, mill: nil, error: error)
+        }
+        fileprivate static func accepted(_ request: Request, seed: UInt64, numeric: Numeric? = nil,
+                                         relay: Relay? = nil, mill: Mill? = nil) -> Self {
+            .init(schemaVersion: PracticeWireV2.schemaVersion, family: request.family,
+                  recipeVersion: request.recipeVersion, difficulty: request.difficulty, seed: String(seed),
+                  numeric: numeric, relay: relay, mill: mill, error: nil)
+        }
+    }
+
+    public static func execute(_ request: Request) -> Response {
+        guard request.schemaVersion == schemaVersion else { return .rejected(.unsupportedSchema) }
+        guard request.recipeVersion == request.family.recipeVersion else { return .rejected(.unsupportedRecipe) }
+        guard request.family.supportedDifficulties.contains(request.difficulty) else { return .rejected(.unsupportedDifficulty) }
+        guard request.seed.utf8.count <= 20, let seed = UInt64(request.seed), String(seed) == request.seed
+        else { return .rejected(.invalidSeed) }
+        if request.operation == .generate, request.entries != nil || request.inputs != nil {
+            return .rejected(.invalidInput)
+        }
+        switch request.family {
+        case .magicSquare, .knightsTour:
+            return numeric(request, seed: seed, kind: request.family == .magicSquare ? .magicSquare : .knightsTour)
+        case .relaySowing:
+            guard let inputs = tacticalInputs(request, range: 0..<7) else { return .rejected(.invalidInput) }
+            guard let puzzle = RelaySowingPracticeGenerator.replay(recipeVersion: request.recipeVersion,
+                difficulty: request.difficulty, seed: seed) else { return .rejected(.unavailable) }
+            var state = RelaySowingPracticeSession(puzzle: puzzle)
+            for input in inputs { guard state.play(pit: input) != nil else { return .rejected(.invalidInput) } }
+            return .accepted(request, seed: puzzle.seed, relay: .init(pits: state.pits, held: state.held,
+                target: puzzle.target, collected: state.collected, legalPits: state.legalPits,
+                remainingTurns: state.turnsRemaining, status: state.status.rawValue))
+        case .millPlacement:
+            guard let inputs = tacticalInputs(request, range: 0..<24) else { return .rejected(.invalidInput) }
+            guard let puzzle = MillPlacementGenerator.replay(recipeVersion: request.recipeVersion,
+                difficulty: request.difficulty, seed: seed) else { return .rejected(.unavailable) }
+            var state = MillPlacementSession(puzzle: puzzle)
+            for input in inputs { guard state.play(point: input) != nil else { return .rejected(.invalidInput) } }
+            return .accepted(request, seed: puzzle.seed, mill: .init(player: state.player,
+                defender: state.defender, legal: state.legal, lines: MillPlacementGenerator.lines,
+                completedLine: state.completedLine, remainingTurns: state.remaining, status: state.status.rawValue))
+        }
+    }
+
+    private static func numeric(_ request: Request, seed: UInt64, kind: PuzzleKind) -> Response {
+        guard request.inputs == nil else { return .rejected(.invalidInput) }
+        let puzzle: Puzzle?
+        switch request.operation {
+        case .generate:
+            puzzle = CalibratedPuzzleGenerator.generate(kind: kind, difficulty: request.difficulty, seed: seed)
+        case .evaluate:
+            // No oversized/malformed attempts enter an expensive generator.
+            guard let entries = request.entries, !entries.isEmpty, entries.count <= 100,
+                  entries.allSatisfy({ $0.map { (1...100).contains($0) } ?? true })
+            else { return .rejected(.invalidInput) }
+            puzzle = CalibratedPuzzleGenerator.replay(kind: kind, difficulty: request.difficulty, seed: seed)
+        }
+        guard let puzzle, puzzle.kind == kind, puzzle.difficulty == request.difficulty,
+              request.operation == .generate || puzzle.seed == seed else { return .rejected(.unavailable) }
+        let entries = request.entries ?? puzzle.startEntries
+        guard entries.count == puzzle.cellCount,
+              zip(puzzle.givens, entries).allSatisfy({ $0 == nil || $0 == $1 }),
+              entries.allSatisfy({ $0.map(puzzle.symbols.contains) ?? true })
+        else { return .rejected(.invalidInput) }
+        // The calibrated generator proves uniqueness. The engine's solution
+        // is used internally only for exact completion, as native practice
+        // already does; no answer is exported anywhere in the response.
+        let target = kind == .magicSquare ? puzzle.size * (puzzle.cellCount + 1) / 2 : nil
+        return .accepted(request, seed: puzzle.seed, numeric: .init(size: puzzle.size, symbols: puzzle.symbols,
+            target: target, givens: puzzle.givens, conflicts: Rules.conflicts(in: puzzle, entries: entries).sorted(),
+            solved: entries == puzzle.solution.map(Optional.some)))
+    }
+
+    private static func tacticalInputs(_ request: Request, range: Range<Int>) -> [Int]? {
+        guard request.entries == nil else { return nil }
+        if request.operation == .generate { return [] }
+        let maximumTurns = request.difficulty == .beginner ? 1 : 2
+        guard let inputs = request.inputs, inputs.count <= maximumTurns,
+              inputs.allSatisfy(range.contains) else { return nil }
+        return inputs
+    }
+
+    public static func handle(_ data: Data) -> Data {
+        let response: Response
+        // Unknown fields (including caller-supplied answers) cannot be
+        // admitted silently by Codable's default extra-field behavior.
+        let fields: Set<String> = ["schemaVersion", "family", "operation", "recipeVersion", "difficulty", "seed", "entries", "inputs"]
+        if data.count > maximumRequestBytes { response = .rejected(.requestTooLarge) }
+        else if let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+                Set(object.keys).isSubset(of: fields),
+                let request = try? JSONDecoder().decode(Request.self, from: data) {
+            response = execute(request)
+        } else { response = .rejected(.invalidRequest) }
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        return (try? encoder.encode(response)) ?? Data("{\"error\":\"unavailable\",\"schemaVersion\":2}".utf8)
+    }
+}
