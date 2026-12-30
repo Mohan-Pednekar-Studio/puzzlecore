@@ -6,7 +6,7 @@ import Foundation
 ///
 /// Values: 1 is a queen and 0 is a square without one (a square the player has crossed out).
 /// Givens are queens only. The solution has a 1 on every queen's square and 0 elsewhere.
-enum Queens {
+package enum Queens {
     static func size(for difficulty: Difficulty) -> Int {
         switch difficulty {
         case .beginner: 5
@@ -76,17 +76,17 @@ enum Queens {
     // MARK: Logic
 
     /// The squares still open for a queen: no queen there yet and none attacking it.
-    static func openSquares(n: Int, grid: [Int]) -> Set<Int> {
+    package static func openSquares(n: Int, grid: [Int]) -> Set<Int> {
         let queens = (0..<(n * n)).filter { grid[$0] == 1 }
         return Set((0..<(n * n)).filter { i in grid[i] != 1 && !queens.contains { attacks($0, i, n: n) } })
     }
 
     /// The rows, then the columns, as square lists.
-    static func lines(_ n: Int) -> [[Int]] {
+    package static func lines(_ n: Int) -> [[Int]] {
         (0..<n).map { r in (0..<n).map { r * n + $0 } } + (0..<n).map { c in (0..<n).map { $0 * n + c } }
     }
 
-    enum Deduction: Equatable {
+    package enum Deduction: Equatable {
         /// A row or column (index into `lines`) has one open square left, so the queen goes there.
         case lastSquare(line: Int, square: Int)
         /// A queen on `square` would leave the row or column `line` with nowhere to go.
@@ -97,7 +97,7 @@ enum Queens {
     /// has no room, which means a mistake). `grid` holds 1 for queens and anything else for
     /// squares without one; `ruledOut` are squares known to hold no queen (crosses that
     /// aren't mistakes).
-    static func nextDeduction(n: Int, grid: [Int], ruledOut: Set<Int> = []) -> Deduction? {
+    package static func nextDeduction(n: Int, grid: [Int], ruledOut: Set<Int> = []) -> Deduction? {
         let open = openSquares(n: n, grid: grid).subtracting(ruledOut)
         let all = lines(n)
         let needy = all.indices.filter { k in !all[k].contains { grid[$0] == 1 } }
@@ -149,7 +149,7 @@ enum Queens {
 
     /// `size` overrides the difficulty's board size (the Watch uses 5×5); leaving it out keeps
     /// every existing seed's board exactly as it was.
-    static func generate(difficulty: Difficulty, seed: UInt64, size: Int? = nil) -> Puzzle {
+    package static func generate(difficulty: Difficulty, seed: UInt64, size: Int? = nil) -> Puzzle {
         var rng = SeededRandom(seed: seed)
         let n = size ?? self.size(for: difficulty)
         let all = solutions(n: n, grid: [Int](repeating: 0, count: n * n))

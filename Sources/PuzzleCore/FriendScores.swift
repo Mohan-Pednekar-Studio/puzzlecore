@@ -1,3 +1,4 @@
+import PuzzleMechanics
 import Foundation
 
 /// The scores friends compare. Everything here is what the player actually did: aided solves

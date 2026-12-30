@@ -1,3 +1,4 @@
+import PuzzleMechanics
 import Foundation
 
 /// The meteor shower that crosses the completion screen when a week of streak stars joins into a

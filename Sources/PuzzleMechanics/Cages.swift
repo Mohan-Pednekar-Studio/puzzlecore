@@ -1,7 +1,7 @@
 import Foundation
 
 /// Shared pieces for grids cut into regions or cages.
-enum Regions {
+package enum Regions {
     static func neighbours(_ i: Int, n: Int) -> [Int] { MapColouring.neighbours(i, n: n) }
 
     /// Whether `cells` form one connected piece.
@@ -49,7 +49,7 @@ enum Regions {
     }
 
     /// Cells grouped by their region number.
-    static func groups(_ layout: [Int]) -> [[Int]] { MapColouring.regionCells(layout) }
+    package static func groups(_ layout: [Int]) -> [[Int]] { MapColouring.regionCells(layout) }
 
     /// Whether `layout` cuts an n×n grid into n connected regions of n cells.
     static func isJigsaw(n: Int, layout: [Int]) -> Bool {
@@ -172,7 +172,7 @@ extension Regions {
 /// Cage Math (known as KenKen): a Latin square cut into cages. Each cage shows a target and an
 /// operation; its numbers must make the target with that operation (for − and ÷, the larger
 /// number goes first). Numbers may repeat in a cage if they don't share a row or column.
-enum CageMath {
+package enum CageMath {
     static func size(for difficulty: Difficulty) -> Int {
         switch difficulty {
         case .beginner, .easy: 4
@@ -182,7 +182,7 @@ enum CageMath {
         }
     }
 
-    static func rule(n: Int, cages: [Cage]) -> LatinCSP.Rule { Regions.cageRule(n: n, cages: cages, distinct: false) }
+    package static func rule(n: Int, cages: [Cage]) -> LatinCSP.Rule { Regions.cageRule(n: n, cages: cages, distinct: false) }
 
     static func check(n: Int, cages: [Cage]) -> ([Int]) -> Bool {
         { s in LatinCSP.isLatin(n: n, s) && cages.allSatisfy { Regions.makesTarget($0.cells.map { s[$0] }, $0) } }
@@ -224,7 +224,7 @@ enum CageMath {
         return Cage(cells: cells, target: target, operation: op)
     }
 
-    static func generate(difficulty: Difficulty, seed: UInt64, size overrideSize: Int? = nil) -> Puzzle {
+    package static func generate(difficulty: Difficulty, seed: UInt64, size overrideSize: Int? = nil) -> Puzzle {
         var rng = SeededRandom(seed: seed)
         let n = overrideSize ?? size(for: difficulty)
         let noRule: LatinCSP.Rule = { _ in true }
@@ -261,7 +261,7 @@ enum CageMath {
 
 /// Jigsaw Sudoku: a Latin square whose n irregular regions of n cells must also hold every
 /// number once. `Puzzle.layout` holds each cell's region.
-enum JigsawSudoku {
+package enum JigsawSudoku {
     static func size(for difficulty: Difficulty) -> Int {
         switch difficulty {
         case .beginner, .easy: 6
@@ -271,9 +271,9 @@ enum JigsawSudoku {
         }
     }
 
-    static func units(n: Int, layout: [Int]) -> [[Int]] { LatinCSP.lines(n) + Regions.groups(layout) }
+    package static func units(n: Int, layout: [Int]) -> [[Int]] { LatinCSP.lines(n) + Regions.groups(layout) }
 
-    static let noRule: LatinCSP.Rule = { _ in true }
+    package static let noRule: LatinCSP.Rule = { _ in true }
 
     static func check(n: Int, layout: [Int]) -> ([Int]) -> Bool {
         { s in units(n: n, layout: layout).allSatisfy { Set($0.map { s[$0] }).count == n } }
@@ -294,7 +294,7 @@ enum JigsawSudoku {
                                  check: check(n: n, layout: layout))
     }
 
-    static func generate(difficulty: Difficulty, seed: UInt64, size overrideSize: Int? = nil) -> Puzzle {
+    package static func generate(difficulty: Difficulty, seed: UInt64, size overrideSize: Int? = nil) -> Puzzle {
         var rng = SeededRandom(seed: seed)
         let n = overrideSize ?? size(for: difficulty)
         while true {
@@ -326,13 +326,13 @@ enum JigsawSudoku {
 /// Sum Cages (known as killer sudoku): a sudoku whose cells are grouped into cages. Each cage's
 /// numbers add up to the total in its corner and never repeat within it. 6×6 grids use 2×3
 /// boxes, 9×9 grids 3×3 boxes. There may be no given numbers at all.
-enum SumCages {
+package enum SumCages {
     static func size(for difficulty: Difficulty) -> Int { difficulty >= .hard ? 9 : 6 }
 
     /// Box height and width for an n×n grid.
     static func box(_ n: Int) -> (rows: Int, columns: Int) { n == 4 ? (2, 2) : n == 9 ? (3, 3) : (2, 3) }
 
-    static func boxes(_ n: Int) -> [[Int]] {
+    package static func boxes(_ n: Int) -> [[Int]] {
         let (h, w) = box(n)
         var out: [[Int]] = []
         for br in 0..<(n / h) {
@@ -343,11 +343,11 @@ enum SumCages {
         return out
     }
 
-    static func units(_ n: Int) -> [[Int]] { LatinCSP.lines(n) + boxes(n) }
+    package static func units(_ n: Int) -> [[Int]] { LatinCSP.lines(n) + boxes(n) }
 
     /// The cage rule: keep each number only if some way of filling its cage (no repeats,
     /// right total) uses it there.
-    static func rule(n: Int, cages: [Cage]) -> LatinCSP.Rule { Regions.cageRule(n: n, cages: cages, distinct: true) }
+    package static func rule(n: Int, cages: [Cage]) -> LatinCSP.Rule { Regions.cageRule(n: n, cages: cages, distinct: true) }
 
     static func cagesHold(_ s: [Int], cages: [Cage]) -> Bool {
         cages.allSatisfy { cage in
@@ -381,7 +381,7 @@ enum SumCages {
                                  check: check(n: n, cages: cages))
     }
 
-    static func generate(difficulty: Difficulty, seed: UInt64, size overrideSize: Int? = nil) -> Puzzle {
+    package static func generate(difficulty: Difficulty, seed: UInt64, size overrideSize: Int? = nil) -> Puzzle {
         var rng = SeededRandom(seed: seed)
         let n = overrideSize ?? size(for: difficulty)
         let noRule: LatinCSP.Rule = { _ in true }

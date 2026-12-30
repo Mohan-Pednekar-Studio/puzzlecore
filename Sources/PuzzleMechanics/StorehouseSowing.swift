@@ -21,7 +21,7 @@ import Foundation
 /// row 1 the player's pits, and cell (1, k) the storehouse. `Puzzle.layout`: seeds in each pit
 /// at the start, -1 for cells off the board, and the move limit in the storehouse's cell. Cells
 /// off the board are given as 0. The solution has every seed in the storehouse.
-enum StorehouseSowing {
+package enum StorehouseSowing {
     static func shape(for difficulty: Difficulty) -> (pits: Int, seeds: Int, slack: Int) {
         switch difficulty {
         case .beginner: (3, 6, 4)
@@ -39,7 +39,7 @@ enum StorehouseSowing {
 
     /// The board's cells in sowing order, storehouse first: the far row right to left, then the
     /// player's row left to right (which leads back into the storehouse).
-    static func path(_ n: Int) -> [Int] {
+    package static func path(_ n: Int) -> [Int] {
         let k = pitsPerRow(n)
         guard k >= 1 else { return [] }
         return [n + k] + stride(from: k - 1, through: 0, by: -1).map { $0 } + (0..<k).map { n + $0 }

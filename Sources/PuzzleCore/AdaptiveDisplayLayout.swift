@@ -1,3 +1,4 @@
+import PuzzleMechanics
 import Foundation
 
 /// Layout decisions depend on the current window's usable size, not on a device

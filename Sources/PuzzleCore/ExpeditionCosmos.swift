@@ -1,3 +1,4 @@
+import PuzzleMechanics
 import Foundation
 
 /// A generated Expedition Cosmos. Its weekly identity and v1 recipe are frozen so a saved

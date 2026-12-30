@@ -1,3 +1,4 @@
+import PuzzleMechanics
 import Foundation
 
 /// A V4-specific provider contract. No legacy time board can be supplied here.

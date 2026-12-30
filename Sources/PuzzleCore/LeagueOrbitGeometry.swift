@@ -1,3 +1,4 @@
+import PuzzleMechanics
 import Foundation
 
 /// Presentation-only normalized perspective. Nothing here admits a puzzle,

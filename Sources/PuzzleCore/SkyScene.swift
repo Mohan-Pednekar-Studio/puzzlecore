@@ -1,3 +1,4 @@
+import PuzzleMechanics
 import Foundation
 
 // The player's sky as a place: where every reward sits in 3D, and the camera that looks around it.

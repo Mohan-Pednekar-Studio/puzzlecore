@@ -5,7 +5,7 @@ import re
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = ROOT / "Sources/PuzzleCore"
+SOURCE = ROOT / "Sources"
 MANIFEST = ROOT / "docs/engine-boundary.json"
 
 DECLARATION = re.compile(
@@ -25,9 +25,26 @@ def inspect(root, manifest):
     groups = [manifest[k] for k in ("mechanicsCandidates", "mixedContracts", "consumerOrAdapter")]
     classified = [name for group in groups for name in group]
     candidates = set(groups[0])
-    files = {p.relative_to(root).as_posix(): p.read_text() for p in root.rglob("*.swift")}
-    resources = {p.relative_to(root).as_posix() for p in root.rglob("*") if p.is_file() and p.suffix != ".swift"}
+    split = (root / "PuzzleMechanics").is_dir() and (root / "PuzzleCore").is_dir()
+    grouped = [root / "PuzzleMechanics", root / "PuzzleCore"] if split else [root]
+    files = {}
+    resources = set()
     errors = []
+    for directory in grouped:
+        for p in directory.rglob("*"):
+            if not p.is_file():
+                continue
+            name = p.relative_to(directory).as_posix()
+            if p.suffix == ".swift":
+                if name in files:
+                    errors.append(f"Duplicate source across targets: {name}")
+                files[name] = p.read_text()
+                if split and (name in candidates) != (directory.name == "PuzzleMechanics"):
+                    errors.append(f"Incorrect physical target membership: {name}")
+            else:
+                resources.add(name)
+                if split and directory.name == "PuzzleMechanics":
+                    errors.append(f"Mechanics target cannot contain consumer resources: {name}")
     if len(set(classified)) != len(classified):
         errors.append("Duplicate Swift inventory entries")
     if set(classified) != set(files):
@@ -63,11 +80,11 @@ def main():
         print(error, file=sys.stderr)
     if errors:
         return 1
-    print(f"Inventory verified: {len(manifest['mechanicsCandidates'])} candidate mechanics files, "
+    print(f"Inventory verified: {len(manifest['mechanicsCandidates'])} mechanics target files, "
           f"{len(manifest['mixedContracts'])} mixed contracts, "
           f"{len(manifest['consumerOrAdapter'])} consumer/adapters, "
           f"{len(manifest['consumerResources'])} consumer resources.")
-    print("No unreviewed lexical cross-boundary edges. Native and Linux compilation still required.")
+    print("No unreviewed lexical cross-boundary edges. Actual target compilation still required.")
     return 0
 
 

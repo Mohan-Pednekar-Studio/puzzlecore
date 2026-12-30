@@ -1,3 +1,4 @@
+import PuzzleMechanics
 import Foundation
 
 /// The approved V3 scored competition is versioned independently from all legacy

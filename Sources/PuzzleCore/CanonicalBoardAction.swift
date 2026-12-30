@@ -1,3 +1,4 @@
+import PuzzleMechanics
 import Foundation
 
 /// Online commands operate on the acknowledged board; no client-supplied solved board or

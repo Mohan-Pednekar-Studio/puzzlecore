@@ -1,3 +1,4 @@
+import PuzzleMechanics
 import Foundation
 
 /// Shared release decision: both native and web public beta keep guided tutorials dormant

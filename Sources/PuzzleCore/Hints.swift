@@ -1,3 +1,4 @@
+import PuzzleMechanics
 import Foundation
 
 /// How far a hint has been opened. The first tap shows where to look; the second names the rule

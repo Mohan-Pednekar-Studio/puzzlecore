@@ -1,3 +1,4 @@
+import PuzzleMechanics
 import Foundation
 
 /// How the player browses the daily archive.

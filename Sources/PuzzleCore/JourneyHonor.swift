@@ -1,3 +1,4 @@
+import PuzzleMechanics
 import Foundation
 
 /// An earned permanent collectible, not a currency. Stable IDs are namespaced by

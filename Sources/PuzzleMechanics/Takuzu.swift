@@ -2,7 +2,7 @@ import Foundation
 
 /// Takuzu (a.k.a. Binairo): fill an even-sized grid with 0s and 1s.
 /// Internally `-1` marks an empty cell.
-enum Takuzu {
+package enum Takuzu {
     static func size(for difficulty: Difficulty) -> Int {
         switch difficulty {
         case .beginner, .easy: 6
@@ -12,7 +12,7 @@ enum Takuzu {
         }
     }
 
-    static func lines(_ n: Int) -> [[Int]] {
+    package static func lines(_ n: Int) -> [[Int]] {
         (0..<n).map { r in (0..<n).map { r * n + $0 } } + (0..<n).map { c in (0..<n).map { $0 * n + c } }
     }
 
@@ -20,7 +20,7 @@ enum Takuzu {
 
     /// Applies the forced-move rules (pairs, gaps, full counts) until nothing changes.
     /// Returns false on contradiction.
-    static func propagate(_ g: inout [Int], n: Int, lines: [[Int]]) -> Bool {
+    package static func propagate(_ g: inout [Int], n: Int, lines: [[Int]]) -> Bool {
         let half = n / 2
         var changed = true
         while changed {
@@ -72,7 +72,7 @@ enum Takuzu {
         return count
     }
 
-    static func randomSolution(n: Int, rng: inout SeededRandom) -> [Int] {
+    package static func randomSolution(n: Int, rng: inout SeededRandom) -> [Int] {
         var count = 0
         var r: SeededRandom? = rng
         var solution: [Int] = []

@@ -1,3 +1,4 @@
+import PuzzleMechanics
 import Foundation
 
 // Achievements: badges for things a player did, all earnable for free.

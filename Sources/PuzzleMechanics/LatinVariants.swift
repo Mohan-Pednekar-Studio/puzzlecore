@@ -4,26 +4,26 @@ import Foundation
 /// dots between neighbours). Each cell holds a bit mask of the numbers still possible (bit v set:
 /// v fits). The extra rule is a function that narrows the masks and returns false on a
 /// contradiction.
-enum LatinCSP {
-    typealias Rule = (inout [UInt16]) -> Bool
+package enum LatinCSP {
+    package typealias Rule = (inout [UInt16]) -> Bool
 
-    static func all(_ n: Int) -> UInt16 { UInt16((1 << (n + 1)) - 2) }
+    package static func all(_ n: Int) -> UInt16 { UInt16((1 << (n + 1)) - 2) }
 
     static func values(_ mask: UInt16, n: Int) -> [Int] { (1...n).filter { mask & (1 << $0) != 0 } }
 
     /// The rows, then the columns.
-    static func lines(_ n: Int) -> [[Int]] {
+    package static func lines(_ n: Int) -> [[Int]] {
         (0..<n).map { r in (0..<n).map { r * n + $0 } } + (0..<n).map { c in (0..<n).map { $0 * n + c } }
     }
 
     /// Masks from a grid (0 = empty): placed numbers are fixed, the rest open.
-    static func masks(n: Int, grid: [Int]) -> [UInt16] {
+    package static func masks(n: Int, grid: [Int]) -> [UInt16] {
         grid.map { $0 > 0 ? UInt16(1) << $0 : all(n) }
     }
 
     /// One round of naked and hidden singles in every unit (rows and columns unless given). False
     /// on a contradiction.
-    static func latinRound(_ c: inout [UInt16], n: Int, units: [[Int]]? = nil) -> Bool {
+    package static func latinRound(_ c: inout [UInt16], n: Int, units: [[Int]]? = nil) -> Bool {
         for line in units ?? lines(n) {
             for i in line where c[i].nonzeroBitCount == 1 {
                 for j in line where j != i { c[j] &= ~c[i] }
@@ -39,7 +39,7 @@ enum LatinCSP {
     }
 
     /// Singles and the extra rule, until nothing changes. False on a contradiction.
-    static func propagate(_ c: inout [UInt16], n: Int, units: [[Int]]? = nil, rule: Rule) -> Bool {
+    package static func propagate(_ c: inout [UInt16], n: Int, units: [[Int]]? = nil, rule: Rule) -> Bool {
         while true {
             let before = c
             guard latinRound(&c, n: n, units: units), rule(&c), !c.contains(0) else { return false }
@@ -132,7 +132,7 @@ enum LatinCSP {
 /// how many towers can be seen from there, taller ones hiding shorter ones behind them.
 ///
 /// Clues: `rowClues[r] = [left, right]` and `columnClues[c] = [top, bottom]`; 0 means no clue.
-enum Skyscrapers {
+package enum Skyscrapers {
     static func size(for difficulty: Difficulty) -> Int {
         switch difficulty {
         case .beginner, .easy: 4
@@ -166,7 +166,7 @@ enum Skyscrapers {
 
     /// The clue rule: in each clued line, keep only the numbers that some arrangement of the
     /// line (allowed by the masks and both clues) puts there.
-    static func rule(n: Int, rows: [[Int]], cols: [[Int]]) -> LatinCSP.Rule {
+    package static func rule(n: Int, rows: [[Int]], cols: [[Int]]) -> LatinCSP.Rule {
         let lines = cluedLines(n: n, rows: rows, cols: cols)
         return { c in
             for line in lines {
@@ -232,7 +232,7 @@ enum Skyscrapers {
                                  check: { cluesHold(n: n, $0, rows: rows, cols: cols) && LatinCSP.isLatin(n: n, $0) })
     }
 
-    static func generate(difficulty: Difficulty, seed: UInt64, size: Int? = nil) -> Puzzle {
+    package static func generate(difficulty: Difficulty, seed: UInt64, size: Int? = nil) -> Puzzle {
         var rng = SeededRandom(seed: seed)
         let n = size ?? Self.size(for: difficulty)
         let solution = Futoshiki.randomLatinSquare(n: n, rng: &rng)
@@ -293,7 +293,7 @@ enum Skyscrapers {
 ///
 /// `Puzzle.layout[i]` = the dot to the right of cell i + 3 × the dot below it, with 0 for none,
 /// 1 for white and 2 for black.
-enum Kropki {
+package enum Kropki {
     static func size(for difficulty: Difficulty) -> Int {
         switch difficulty {
         case .beginner, .easy: 4
@@ -329,7 +329,7 @@ enum Kropki {
 
     /// The dot rule: a number stays possible only if the neighbour has a number that makes the
     /// right dot (or no dot) with it.
-    static func rule(n: Int, layout: [Int]) -> LatinCSP.Rule {
+    package static func rule(n: Int, layout: [Int]) -> LatinCSP.Rule {
         let all = pairs(n: n, layout: layout)
         return { c in
             for pair in all {
@@ -367,7 +367,7 @@ enum Kropki {
                                  check: { dotsHold(n: n, $0, layout: layout) && LatinCSP.isLatin(n: n, $0) })
     }
 
-    static func generate(difficulty: Difficulty, seed: UInt64, size: Int? = nil) -> Puzzle {
+    package static func generate(difficulty: Difficulty, seed: UInt64, size: Int? = nil) -> Puzzle {
         var rng = SeededRandom(seed: seed)
         let n = size ?? Self.size(for: difficulty)
         let solution = Futoshiki.randomLatinSquare(n: n, rng: &rng)

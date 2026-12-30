@@ -66,6 +66,7 @@
     "Expedition.swift",
     "ExpeditionCosmos.swift",
     "ExpeditionMapCamera.swift",
+    "ExportedMechanics.swift",
     "FlightPath.swift",
     "FriendHint.swift",
     "FriendMatch.swift",

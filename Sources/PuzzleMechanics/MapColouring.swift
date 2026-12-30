@@ -7,7 +7,7 @@ import Foundation
 /// The map is an n×n grid cut into regions. `Puzzle.layout` holds each cell's region number
 /// (0, 1, …). Values are colours 1…4, the same in every cell of a region; givens colour whole
 /// regions. Regions are grown at random from seed cells, so each one is connected.
-enum MapColouring {
+package enum MapColouring {
     static let colours = 4
 
     static func shape(for difficulty: Difficulty) -> (n: Int, regions: Int) {
@@ -50,7 +50,7 @@ enum MapColouring {
     static func regionCount(_ layout: [Int]) -> Int { (layout.max() ?? -1) + 1 }
 
     /// For each region, the regions it shares a border with.
-    static func borders(n: Int, layout: [Int]) -> [Set<Int>] {
+    package static func borders(n: Int, layout: [Int]) -> [Set<Int>] {
         var adjacent = [Set<Int>](repeating: [], count: regionCount(layout))
         for i in 0..<(n * n) {
             for j in neighbours(i, n: n) where layout[i] != layout[j] {
@@ -61,7 +61,7 @@ enum MapColouring {
     }
 
     /// The cells of each region.
-    static func regionCells(_ layout: [Int]) -> [[Int]] {
+    package static func regionCells(_ layout: [Int]) -> [[Int]] {
         var cells = [[Int]](repeating: [], count: regionCount(layout))
         for (i, k) in layout.enumerated() where k >= 0 { cells[k].append(i) }
         return cells
@@ -69,7 +69,7 @@ enum MapColouring {
 
     /// One colour per region (0 for none) from per-cell values. A region whose cells disagree
     /// takes no colour.
-    static func regionColours(_ values: [Int], layout: [Int]) -> [Int] {
+    package static func regionColours(_ values: [Int], layout: [Int]) -> [Int] {
         regionCells(layout).map { cells in
             let found = Set(cells.map { values[$0] })
             return found.count == 1 ? found.first! : 0
@@ -79,7 +79,7 @@ enum MapColouring {
     // MARK: Solver
 
     /// The colours still possible for region `k`.
-    static func options(_ k: Int, colour: [Int], borders: [Set<Int>]) -> [Int] {
+    package static func options(_ k: Int, colour: [Int], borders: [Set<Int>]) -> [Int] {
         (1...colours).filter { c in !borders[k].contains { colour[$0] == c } }
     }
 
@@ -158,7 +158,7 @@ enum MapColouring {
 
     // MARK: Generation
 
-    static func generate(difficulty: Difficulty, seed: UInt64) -> Puzzle {
+    package static func generate(difficulty: Difficulty, seed: UInt64) -> Puzzle {
         var rng = SeededRandom(seed: seed)
         let (n, count) = shape(for: difficulty)
         var best: (layout: [Int], solution: [Int], given: [Int])?

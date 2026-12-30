@@ -1,3 +1,4 @@
+import PuzzleMechanics
 import Foundation
 
 /// Original eight-bar ambient score, synthesized as a circular PCM loop. No recordings or sampled melodies.

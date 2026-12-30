@@ -1,3 +1,4 @@
+import PuzzleMechanics
 import Foundation
 
 /// When a game's clock starts. Solo players start it themselves with their first move, so

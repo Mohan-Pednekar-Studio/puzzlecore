@@ -1,3 +1,4 @@
+import PuzzleMechanics
 import Foundation
 
 // Consumer-session and Watch input adapters; puzzle algorithms do not depend on them.

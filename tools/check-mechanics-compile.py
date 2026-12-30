@@ -1,4 +1,4 @@
-"""Compile the candidate target in isolation; no copy is committed to the repo."""
+"""Compile a second isolated probe from the actual neutral target; no duplicate source is committed."""
 from pathlib import Path
 import argparse
 import json
@@ -50,7 +50,7 @@ def main():
         source = root / "Sources/MechanicsBoundaryProbe"
         source.mkdir(parents=True)
         for name in manifest["mechanicsCandidates"]:
-            shutil.copyfile(ROOT / "Sources/PuzzleCore" / name, source / name)
+            shutil.copyfile(ROOT / "Sources/PuzzleMechanics" / name, source / name)
         tests = root / "Tests/MechanicsBoundaryProbeTests"
         tests.mkdir(parents=True)
         (tests / "MechanicsBoundaryTests.swift").write_text(TEST)

@@ -1,3 +1,4 @@
+import PuzzleMechanics
 import Foundation
 
 /// How a flight through space from one body to another moves, as pure functions of its progress

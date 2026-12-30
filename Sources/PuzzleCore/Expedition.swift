@@ -1,3 +1,4 @@
+import PuzzleMechanics
 import Foundation
 
 // Expedition: the puzzle planets laid out as a map of star systems that the player crosses.

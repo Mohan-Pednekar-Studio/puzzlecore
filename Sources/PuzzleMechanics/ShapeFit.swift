@@ -23,7 +23,7 @@ public struct GridPoint: Hashable, Comparable, Sendable {
 ///
 /// Cells outside the outline are given as 0. The solution holds each cell's piece number
 /// (1, 2, …); the pieces' shapes come from it, and entries use the same numbers.
-enum ShapeFit {
+package enum ShapeFit {
     static func shape(for difficulty: Difficulty) -> (n: Int, pieces: [Int]) {
         switch difficulty {
         case .beginner, .easy: (5, [3, 4, 4, 5])
@@ -35,13 +35,13 @@ enum ShapeFit {
 
     // MARK: Shapes
 
-    static func normalized(_ cells: [GridPoint]) -> [GridPoint] {
+    package static func normalized(_ cells: [GridPoint]) -> [GridPoint] {
         let r0 = cells.map(\.row).min() ?? 0, c0 = cells.map(\.column).min() ?? 0
         return cells.map { GridPoint($0.row - r0, $0.column - c0) }.sorted()
     }
 
     /// Every distinct way to turn and flip a shape, each normalized and sorted.
-    static func orientations(_ cells: [GridPoint]) -> [[GridPoint]] {
+    package static func orientations(_ cells: [GridPoint]) -> [[GridPoint]] {
         var out = Set<[GridPoint]>()
         var current = cells
         for _ in 0..<2 {
@@ -55,7 +55,7 @@ enum ShapeFit {
     }
 
     /// One fixed representative per shape, whatever its turn or flip.
-    static func canonical(_ cells: [GridPoint]) -> [GridPoint] {
+    package static func canonical(_ cells: [GridPoint]) -> [GridPoint] {
         orientations(cells).first ?? []
     }
 

@@ -9,8 +9,8 @@ import Foundation
 /// disc i, the smallest disc first; every other cell is given 0. `Puzzle.layout` holds the
 /// starting peg of each disc in cells 0…n-1, the move limit in cell n and the target peg in cell
 /// n + 1. The solution has every disc on the target peg. A move goes from peg `from` to peg `to`.
-enum TowerOfHanoi {
-    static let pegs = 3
+package enum TowerOfHanoi {
+    package static let pegs = 3
 
     static func shape(for difficulty: Difficulty) -> (discs: Int, slack: Int) {
         switch difficulty {
@@ -76,7 +76,7 @@ enum TowerOfHanoi {
 
     /// The fewest moves from `state` to every disc on `target`, as (from, to) pairs, within
     /// `budget`.
-    static func fewestMoves(_ state: [Int], target: Int, budget: Int) -> [PuzzleMove]? {
+    package static func fewestMoves(_ state: [Int], target: Int, budget: Int) -> [PuzzleMove]? {
         if (8...9).contains(state.count) { return ExtendedHanoi.solve(state, target: target, budget: budget) }
         if state.allSatisfy({ $0 == target }) { return [] }
         var seen: Set<Int> = [key(state)]

@@ -1,3 +1,4 @@
+import PuzzleMechanics
 import Foundation
 
 /// A first-create journal is separate from an existing revision's operation journal.

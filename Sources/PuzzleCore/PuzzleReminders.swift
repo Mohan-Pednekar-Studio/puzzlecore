@@ -1,3 +1,4 @@
+import PuzzleMechanics
 import Foundation
 
 /// A voluntary, device-local presentation feature. This policy cannot start an

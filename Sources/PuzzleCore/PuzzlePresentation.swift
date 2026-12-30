@@ -1,3 +1,4 @@
+import PuzzleMechanics
 import Foundation
 
 // Compatibility presentation. New consumers attach their own localized copy.

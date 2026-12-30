@@ -1,3 +1,4 @@
+import PuzzleMechanics
 import Foundation
 
 /// A fresh procedural day/tier manifest, produced before offering obligations

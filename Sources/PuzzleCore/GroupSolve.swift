@@ -1,3 +1,4 @@
+import PuzzleMechanics
 import Foundation
 
 /// Several players filling one board together, over SharePlay. One of them orders everybody's

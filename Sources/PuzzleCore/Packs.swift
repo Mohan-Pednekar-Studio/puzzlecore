@@ -1,3 +1,4 @@
+import PuzzleMechanics
 import Foundation
 
 // Puzzle packs: hand-ordered runs of levels grouped by where a puzzle comes from.

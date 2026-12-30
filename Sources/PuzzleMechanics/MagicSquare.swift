@@ -8,7 +8,7 @@ import Foundation
 /// on device. Packs can also ask for 5×5. There are about 275 million of those, too many to
 /// search, so a 5×5 puzzle must be solvable by forced deductions alone, which proves that its
 /// answer is the only one.
-enum MagicSquare {
+package enum MagicSquare {
     /// The largest order whose puzzles are proved unique by counting every solution.
     static let largestSearchedSize = 4
 
@@ -20,7 +20,7 @@ enum MagicSquare {
         }
     }
 
-    static func constant(_ n: Int) -> Int { n * (n * n + 1) / 2 }
+    package static func constant(_ n: Int) -> Int { n * (n * n + 1) / 2 }
 
     /// Rows, columns, then the main and anti diagonals.
     static func lines(_ n: Int) -> [[Int]] {
@@ -32,16 +32,16 @@ enum MagicSquare {
     }
 
     /// Shared state for the solver and the logic grader.
-    struct Board {
+    package struct Board {
         let n: Int
         let magic: Int
-        let lines: [[Int]]
+        package let lines: [[Int]]
         /// For each cell, the indices of the lines through it.
-        let linesOf: [[Int]]
+        package let linesOf: [[Int]]
         var g: [Int]
         var used: UInt32 = 0
 
-        init?(n: Int, grid: [Int]) {
+        package init?(n: Int, grid: [Int]) {
             self.n = n
             magic = MagicSquare.constant(n)
             lines = MagicSquare.lines(n)
@@ -55,7 +55,7 @@ enum MagicSquare {
             }
         }
 
-        var unused: [Int] { (1...(n * n)).filter { used & (1 << $0) == 0 } }
+        package var unused: [Int] { (1...(n * n)).filter { used & (1 << $0) == 0 } }
 
         mutating func place(_ cell: Int, _ v: Int) {
             g[cell] = v
@@ -63,7 +63,7 @@ enum MagicSquare {
         }
 
         /// Sum and empty cells of a line.
-        func status(_ k: Int) -> (sum: Int, empty: [Int]) {
+        package func status(_ k: Int) -> (sum: Int, empty: [Int]) {
             var sum = 0
             var empty: [Int] = []
             for c in lines[k] { if g[c] == 0 { empty.append(c) } else { sum += g[c] } }
@@ -90,7 +90,7 @@ enum MagicSquare {
         }
 
         /// Values that could go in an empty cell without making one of its lines impossible.
-        func candidates(_ cell: Int) -> [Int] {
+        package func candidates(_ cell: Int) -> [Int] {
             let pool = unused
             return pool.filter { v in
                 let rest = pool.filter { $0 != v }
@@ -210,7 +210,7 @@ enum MagicSquare {
 
     // MARK: Generation
 
-    static func generate(difficulty: Difficulty, seed: UInt64, size: Int? = nil) -> Puzzle {
+    package static func generate(difficulty: Difficulty, seed: UInt64, size: Int? = nil) -> Puzzle {
         var rng = SeededRandom(seed: seed)
         let n = size ?? self.size(for: difficulty)
         let solution = n > largestSearchedSize ? constructedSolution(n: n, rng: &rng) : randomSolution(n: n, rng: &rng)

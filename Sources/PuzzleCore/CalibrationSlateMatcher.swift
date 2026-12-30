@@ -1,3 +1,4 @@
+import PuzzleMechanics
 import Foundation
 
 /// Shadow-only exact matching for a future versioned shared difficulty

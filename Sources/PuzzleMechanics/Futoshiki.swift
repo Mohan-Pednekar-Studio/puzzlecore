@@ -2,7 +2,7 @@ import Foundation
 
 /// Futoshiki: an N×N Latin square with inequality constraints between neighbours.
 /// Internally `0` marks an empty cell.
-enum Futoshiki {
+package enum Futoshiki {
     static func size(for difficulty: Difficulty) -> Int {
         switch difficulty {
         case .beginner, .easy: 4
@@ -12,13 +12,13 @@ enum Futoshiki {
         }
     }
 
-    struct Constraints {
+    package struct Constraints {
         let n: Int
         /// For each cell, the cells that must be greater / smaller than it.
         var greaterThanMe: [[Int]]
         var lessThanMe: [[Int]]
 
-        init(n: Int, inequalities: [Inequality]) {
+        package init(n: Int, inequalities: [Inequality]) {
             self.n = n
             greaterThanMe = Array(repeating: [], count: n * n)
             lessThanMe = Array(repeating: [], count: n * n)
@@ -50,7 +50,7 @@ enum Futoshiki {
         return count
     }
 
-    static func randomLatinSquare(n: Int, rng: inout SeededRandom) -> [Int] {
+    package static func randomLatinSquare(n: Int, rng: inout SeededRandom) -> [Int] {
         let cons = Constraints(n: n, inequalities: [])
         var g = [Int](repeating: 0, count: n * n)
         var rows = [UInt16](repeating: 0, count: n)
@@ -62,7 +62,7 @@ enum Futoshiki {
         return g
     }
 
-    static func candidates(_ i: Int, _ n: Int, _ cons: Constraints, _ g: [Int], _ rows: [UInt16], _ cols: [UInt16]) -> UInt16 {
+    package static func candidates(_ i: Int, _ n: Int, _ cons: Constraints, _ g: [Int], _ rows: [UInt16], _ cols: [UInt16]) -> UInt16 {
         let full = UInt16((1 << (n + 1)) - 2)
         var mask = full & ~(rows[i / n] | cols[i % n])
         // Values must be below every assigned greater neighbour and above every assigned smaller one.
@@ -156,7 +156,7 @@ enum Futoshiki {
 
     // MARK: Generation
 
-    static func generate(difficulty: Difficulty, seed: UInt64, size: Int? = nil) -> Puzzle {
+    package static func generate(difficulty: Difficulty, seed: UInt64, size: Int? = nil) -> Puzzle {
         var rng = SeededRandom(seed: seed)
         let n = size ?? Self.size(for: difficulty)
         let solution = randomLatinSquare(n: n, rng: &rng)

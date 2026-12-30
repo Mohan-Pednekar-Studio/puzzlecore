@@ -1,3 +1,4 @@
+import PuzzleMechanics
 import Foundation
 
 /// Original synthesized timbres: puzzle surfaces, regions, and cosmic navigation.
