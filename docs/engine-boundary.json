@@ -111,5 +111,8 @@
     "Resources/packs.json",
     "Resources/store.json"
   ],
-  "approvedCandidateEdges": {}
+  "approvedCandidateEdges": {},
+  "nativeAdapterSources": [
+    "WireABI.swift"
+  ]
 }

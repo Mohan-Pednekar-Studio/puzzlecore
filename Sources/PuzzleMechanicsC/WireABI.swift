@@ -1,0 +1,54 @@
+import Foundation
+import PuzzleMechanics
+
+/// Public C ABI, separate from both the native Swift product and the puzzle rules.
+/// The caller owns the request, response and count buffers for the entire call.
+/// No Swift allocations or borrowed pointers cross the boundary.
+private enum WireABIStatus: Int32 {
+    case ok = 0, invalidArguments = 1, insufficientCapacity = 2, responseTooLarge = 3
+}
+private let maximumResponseBytes = 65_536
+
+// Swift 6.0-compatible C export; the Android SDK's documentation still describes
+// this form. The supported 6.3 @c spelling can be adopted separately once the
+// compatibility toolchain moves forward. Link-test this symbol from actual C.
+@_cdecl("puzzle_wire_v1_handle")
+public func puzzleWireV1Handle(
+    _ request: UnsafePointer<UInt8>?,
+    _ requestBytes: UInt32,
+    _ response: UnsafeMutablePointer<UInt8>?,
+    _ responseCapacity: UInt32,
+    _ responseBytes: UnsafeMutablePointer<UInt32>?
+) -> Int32 {
+    guard let responseBytes else { return WireABIStatus.invalidArguments.rawValue }
+    responseBytes.pointee = 0
+    guard responseCapacity == 0 || response != nil else {
+        return WireABIStatus.invalidArguments.rawValue
+    }
+
+    let data: Data
+    if requestBytes > UInt32(PuzzleWire.maximumRequestBytes) {
+        // The oversized request never dereferences the caller's pointer or
+        // allocates according to its untrusted size; use the same wire error.
+        data = Data(repeating: 0, count: PuzzleWire.maximumRequestBytes + 1)
+    } else if requestBytes == 0 {
+        data = Data()
+    } else {
+        guard let request else { return WireABIStatus.invalidArguments.rawValue }
+        // Copy before writing any response; no borrowed input survives the call.
+        data = Data(bytes: request, count: Int(requestBytes))
+    }
+    let payload = PuzzleWire.handle(data)
+    guard payload.count <= maximumResponseBytes else {
+        return WireABIStatus.responseTooLarge.rawValue
+    }
+    let required = UInt32(payload.count)
+    responseBytes.pointee = required
+    guard responseCapacity >= required, let response else {
+        return WireABIStatus.insufficientCapacity.rawValue
+    }
+    // All-or-nothing: never write a partial response, a terminator or an
+    // additional byte; no caller needs to free an engine-owned allocation.
+    payload.copyBytes(to: response, count: Int(required))
+    return WireABIStatus.ok.rawValue
+}
