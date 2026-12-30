@@ -18,4 +18,7 @@ public final class PuzzleMechanicsNative {
 
     /** Local practice schema, independent of the legacy board contract. */
     public static native byte[] handlePractice(byte[] request);
+
+    /** Additional input-only practice schema v2; original v1 is unchanged. */
+    public static native byte[] handlePracticeV2(byte[] request);
 }

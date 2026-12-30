@@ -71,3 +71,11 @@ Java_com_mohanpednekar_puzzlemechanics_PuzzleMechanicsNative_handlePractice(
     (void)clazz;
     return handle_wire(env, request, practice_wire_v1_handle);
 }
+
+JNIEXPORT jbyteArray JNICALL
+Java_com_mohanpednekar_puzzlemechanics_PuzzleMechanicsNative_handlePracticeV2(
+    JNIEnv *env, jclass clazz, jbyteArray request) {
+    (void)clazz;
+    /* V2 has exactly the same buffer/return-size bounds as both v1 wires. */
+    return handle_wire(env, request, practice_wire_v2_handle);
+}

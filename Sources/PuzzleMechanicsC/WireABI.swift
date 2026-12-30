@@ -37,6 +37,19 @@ public func practiceWireV1Handle(
                maximumRequestBytes: PracticeWire.maximumRequestBytes, handler: PracticeWire.handle)
 }
 
+/// Additional local-practice ABI: v1 symbols and request contracts stay intact.
+@_cdecl("practice_wire_v2_handle")
+public func practiceWireV2Handle(
+    _ request: UnsafePointer<UInt8>?,
+    _ requestBytes: UInt32,
+    _ response: UnsafeMutablePointer<UInt8>?,
+    _ responseCapacity: UInt32,
+    _ responseBytes: UnsafeMutablePointer<UInt32>?
+) -> Int32 {
+    handleWire(request, requestBytes, response, responseCapacity, responseBytes,
+               maximumRequestBytes: PracticeWireV2.maximumRequestBytes, handler: PracticeWireV2.handle)
+}
+
 private func handleWire(
     _ request: UnsafePointer<UInt8>?, _ requestBytes: UInt32,
     _ response: UnsafeMutablePointer<UInt8>?, _ responseCapacity: UInt32,
