@@ -23,5 +23,4 @@ identity, player data, billing, progression, sync, online admission or
 competitive authority is included. The response has exactly one family
 payload or an error. Consumers should store only the accepted recipe and
 input history, not server-derived completion. All generation should be
-off the UI thread. A native ABI/JNI mapping and real Android integration
-are separate future proofs; existing v1 symbols are unchanged.
+off the UI thread. The additive C symbol `practice_wire_v1_handle` and Java `handlePractice` expose this contract through the same bounded, caller-owned buffers. The existing board symbol and method remain unchanged. The host C/JNI tests check direct fixture parity, exact unsigned seeds, schema separation and bounded errors; Android cross-link verifies both exported symbol pairs. Device execution and app packaging are still separate future proofs.

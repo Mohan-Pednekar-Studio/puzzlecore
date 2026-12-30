@@ -27,6 +27,9 @@ jobs:
           clang -std=c11 -Wall -Wextra -Werror -Iinterop interop/wire_smoke.c \
             -L"$bin" -lPuzzleMechanicsC -Wl,-rpath,"$bin" -o "$bin/puzzle-wire-smoke"
           "$bin/puzzle-wire-smoke" "$bin/puzzle-wire-direct.json"
+          clang -std=c11 -Wall -Wextra -Werror -Iinterop interop/practice_wire_smoke.c \
+            -L"$bin" -lPuzzleMechanicsC -Wl,-rpath,"$bin" -o "$bin/practice-wire-smoke"
+          "$bin/practice-wire-smoke" "$bin/practice-wire-direct.json"
       - name: Link and exercise the Java JNI adapter on Linux
         run: |
           bin="$(swift build --show-bin-path -c release)"
@@ -38,7 +41,10 @@ jobs:
           mkdir -p "$bin/jni-classes"
           javac --release 8 -d "$bin/jni-classes" \
             interop/jni/java/com/mohanpednekar/puzzlemechanics/PuzzleMechanicsNative.java \
-            interop/jni/test/com/mohanpednekar/puzzlemechanics/NativeWireSmoke.java
+            interop/jni/test/com/mohanpednekar/puzzlemechanics/NativeWireSmoke.java \
+            interop/jni/test/com/mohanpednekar/puzzlemechanics/NativePracticeSmoke.java
           java -Xcheck:jni -Djava.library.path="$bin" -cp "$bin/jni-classes" \
             com.mohanpednekar.puzzlemechanics.NativeWireSmoke "$bin/puzzle-wire-direct.json"
+          java -Xcheck:jni -Djava.library.path="$bin" -cp "$bin/jni-classes" \
+            com.mohanpednekar.puzzlemechanics.NativePracticeSmoke "$bin/practice-wire-direct.json"
       - run: swift test -c release
