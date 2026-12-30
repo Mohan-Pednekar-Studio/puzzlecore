@@ -1,0 +1,9 @@
+# Restricted dot-grid one-boundary practice candidate
+
+A modern neutral puzzle candidate inspired by South Indian Pulli Kolam art. The formal loop traditions and existing mathematical puzzle/tiling research are described in [A Topological Approach to Creating any Pulli Kolam](https://arxiv.org/abs/1503.02130) and [Symmetry classification and enumeration of square-tile sikku kolams](https://www.tandfonline.com/doi/full/10.1080/17513472.2024.2423568). This is a restricted **noncrossing, single-boundary** adaptation, not a complete model of Kolam or a claim that numbered clues are historical or original. Consumer naming and original art are separate.
+
+Nine dots occupy a 3×3 grid; the 12 orthogonal neighboring gaps can join or separate. Each given number specifies how many joins touch its dot, and some gaps are fixed. A solution is exactly one connected acyclic network. Thicken each dot to a unit square, each chosen gap to a nonoverlapping strip, and trace the actual perimeter: this candidate derives only one degree-two closed boundary. The exact finite universe is computed (192 spanning trees), not a list of fixed puzzle boards. Every one of the 192 perimeters independently traces a single nonoverlapping unit-edge loop. Original rounded artwork may render that same boundary without inventing additional line segments.
+
+Unique procedural clue masks support two human deduction classes. Local degree sums force all or none of the remaining links; stronger connectivity proofs forbid cycles and force bridges in the remaining viable graph. Both are deterministic, bounded and checked against the complete solution universe. An unknown or ambiguous board is never treated as solved. These are proof classes, not common difficulty labels or an empirical game rating; calibration and native accessible drawing need separate review.
+
+No existing PuzzleKind, seed, public API, consumer catalogue, ranking, rewards, providers or Android ABI changes.
