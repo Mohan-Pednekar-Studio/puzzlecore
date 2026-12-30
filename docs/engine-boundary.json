@@ -15,6 +15,7 @@
     "LightUp.swift",
     "LogicalDifficultyCalibration.swift",
     "LoneNumbers.swift",
+    "LoopTree.swift",
     "MagicSquare.swift",
     "MapColouring.swift",
     "Maze.swift",
