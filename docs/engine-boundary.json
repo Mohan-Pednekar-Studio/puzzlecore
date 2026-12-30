@@ -8,6 +8,7 @@
     "CalibrationMoveCandidates.swift",
     "CertifiedCandidateSearch.swift",
     "Futoshiki.swift",
+    "HuntGraph.swift",
     "KnightsTour.swift",
     "LatinSquare.swift",
     "LatinVariants.swift",
