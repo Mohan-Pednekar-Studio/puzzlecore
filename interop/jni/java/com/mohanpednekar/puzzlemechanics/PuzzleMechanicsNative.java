@@ -1,0 +1,18 @@
+package com.mohanpednekar.puzzlemechanics;
+
+/**
+ * Optional, neutral version-1 mechanics transport for Java and Kotlin consumers.
+ * All bytes are caller-owned UTF-8 JSON; no native object or borrowed memory is
+ * returned. Do generation on a bounded background executor, not the UI thread.
+ * This is local puzzle mechanics, never an authoritative competitive service.
+ */
+public final class PuzzleMechanicsNative {
+    static {
+        System.loadLibrary("puzzle_mechanics_jni");
+    }
+
+    private PuzzleMechanicsNative() {}
+
+    /** Returns the exact response bytes; protocol errors remain JSON responses. */
+    public static native byte[] handle(byte[] request);
+}
