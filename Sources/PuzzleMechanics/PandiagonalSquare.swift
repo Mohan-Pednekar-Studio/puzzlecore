@@ -159,3 +159,72 @@ enum PandiagonalSquare {
         return nil
     }
 }
+
+/// Neutral, versioned candidate for consumer practice. Existing PuzzleKind
+/// identifiers and generation recipes remain unchanged. Generation accepts
+/// only a unique board certified by the common reasoning ladder.
+public struct PandiagonalPracticePuzzle: Equatable, Sendable {
+    public let recipeVersion: Int
+    public let seed: UInt64
+    public let difficulty: Difficulty
+    public let givens: [Int?]
+    public let solution: [Int]
+    public static let size = 4
+    public static let target = 34
+    public static let symbols = Array(1...16)
+
+    /// Check only actual rules and locked clues, never the reference solution.
+    /// Incomplete valid entries are not treated as solved.
+    public func conflicts(in entries: [Int?]) -> Set<Int> {
+        guard entries.count == 16 else { return Set(0..<16) }
+        var issues = Set<Int>()
+        for i in entries.indices {
+            if let given = givens[i], entries[i] != given { issues.insert(i) }
+            if let value = entries[i], !Self.symbols.contains(value) { issues.insert(i) }
+        }
+        for value in Self.symbols {
+            let same = entries.indices.filter { entries[$0] == value }
+            if same.count > 1 { issues.formUnion(same) }
+        }
+        guard issues.isEmpty else { return issues }
+        let unused = Self.symbols.filter { !entries.contains($0) }
+        for line in PandiagonalSquare.lines {
+            let known = line.compactMap { entries[$0] }
+            let missing = line.count - known.count
+            let remaining = Self.target-known.reduce(0,+)
+            // Bounds are necessary, not a hint or a complete search.
+            if unused.count < missing || remaining < unused.prefix(missing).reduce(0,+) ||
+                remaining > unused.suffix(missing).reduce(0,+) {
+                issues.formUnion(known.isEmpty ? line : line.filter { entries[$0] != nil })
+            }
+        }
+        return issues
+    }
+    public func isSolved(_ entries: [Int?]) -> Bool {
+        entries.count == 16 && entries.allSatisfy { $0 != nil } &&
+            conflicts(in: entries).isEmpty && PandiagonalSquare.valid(entries.compactMap { $0 })
+    }
+}
+
+public enum PandiagonalPracticeGenerator {
+    public static let recipeVersion = 1
+    public static let supportedDifficulties: [Difficulty] = [.beginner, .easy]
+
+    public static func generate(difficulty: Difficulty, seed: UInt64) -> PandiagonalPracticePuzzle? {
+        let deduction: PandiagonalSquare.DeductionClass
+        switch difficulty {
+        case .beginner: deduction = .direct
+        case .easy: deduction = .lineCandidates
+        default: return nil
+        }
+        guard let candidate = PandiagonalSquare.generate(seed: seed, deduction: deduction),
+              LogicalDifficultyCalibration.assessPandiagonal(clues: candidate.clues, solution: candidate.solution) == difficulty
+        else { return nil }
+        return .init(recipeVersion: recipeVersion, seed: seed, difficulty: difficulty,
+                     givens: candidate.clues.map { $0 == 0 ? nil : $0 }, solution: candidate.solution)
+    }
+    public static func replay(recipeVersion version: Int, difficulty: Difficulty, seed: UInt64) -> PandiagonalPracticePuzzle? {
+        guard version == recipeVersion else { return nil }
+        return generate(difficulty: difficulty, seed: seed)
+    }
+}
