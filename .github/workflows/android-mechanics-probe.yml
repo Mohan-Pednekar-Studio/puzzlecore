@@ -67,7 +67,7 @@ jobs:
             test -s "$product"
             "$llvm/bin/llvm-readelf" -d -W "$product" | grep -E 'RPATH|RUNPATH' || true
             python3 tools/check_android_elf.py --readelf "$llvm/bin/llvm-readelf" \
-              --abi "$abi" --runtime-dir "$runtime" --runtime-dir "$ndk_lib" \
+              --abi "$abi" --runtime-dir "$runtime" --runtime-dir "$ndk_lib" --strip-tool "$llvm/bin/llvm-strip" \
               --platform-dir "$ndk_lib/26" "$product" \
               "$scratch/probe/$abi/libpuzzle_mechanics_jni.so"
           done

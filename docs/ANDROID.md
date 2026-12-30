@@ -158,3 +158,10 @@ ELF fixtures for correct and broken dependency graphs. Neither host fixtures
 nor static Android ELF inspection constitutes emulator/device execution, APK
 ZIP alignment, runtime page-size testing or release proof. No archive is
 packaged, uploaded or adopted by a consumer.
+
+The optional size experiment uses a matching NDK strip tool on temporary
+copies only, checks every dependency and dynamic symbol table before and
+after stripping, repeats the closure audit, and computes the independent
+deflate payload size. The reported values are estimates, not an APK/AAR,
+installed-size, Play Store download-size or device-runtime claim. Files in
+the pinned SDK and original build are not modified.
