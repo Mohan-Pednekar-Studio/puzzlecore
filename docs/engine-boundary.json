@@ -27,6 +27,7 @@
     "PandiagonalSquare.swift",
     "PegSolitaire.swift",
     "PuzzleGenerator.swift",
+    "PuzzleWire.swift",
     "Queens.swift",
     "SeededRandom.swift",
     "ShapeFit.swift",

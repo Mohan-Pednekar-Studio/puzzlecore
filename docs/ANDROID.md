@@ -38,3 +38,33 @@ Apple builds or require a Mac runner to validate Android. If native Swift on
 Android fails size or reliability constraints, evaluate an existing Android
 mechanics implementation against exact deterministic fixtures before choosing
 an alternative. Do not silently duplicate the rules or change seeded results.
+
+## Versioned mechanics transport (first source-only slice)
+
+`PuzzleWire` is a native-neutral UTF-8 JSON adapter in the compiled
+`PuzzleMechanics` target. Its API is deliberately not JNI yet: a future
+Android wrapper will only move bounded byte arrays across the language boundary
+and invoke this same adapter. Each call uses a schema version, operation
+(generate or exact replay), explicit recipe profile (legacy V1, experimental
+calibrated V2, or exclusive Singular V2 replay only), raw puzzle kind and
+difficulty, and a **canonical unsigned decimal string** for the seed.
+Only supported legacy size overrides are accepted; unknown versions, invalid
+seeds, unsupported bands/sizes and bounded calibrated search misses return
+machine-readable errors without a puzzle. The generated board includes its
+accepted seed and full recipe provenance (both seed fields are decimal strings).
+To resume, replay the accepted seed with the same recipe, family, band and
+size override. Never silently advance a replay or substitute a band.
+
+A returned board is the engine's existing validated result, including givens,
+solution, inequalities, row/column clues, layout and cages. Consumers can
+compare equivalent payloads across architectures; they cannot submit an
+arbitrary malformed board to the validator through this wire surface. This is
+a local, non-authoritative engine interface, not an online scoring endpoint;
+do not expose embedded answers as a competitive authority. Invoke the
+synchronous engine off the UI thread, limit concurrent generation in the
+consumer and leave Android binary distribution disabled until native bridge
+lifetime, package-size and real-device parity are actually tested.
+
+The new standalone tests check exact legacy and calibrated round trips,
+full unsigned-seed precision, acceptable sizes and malformed/oversized inputs.
+No app, player data, provider IDs, signing, network or payment code is changed.
