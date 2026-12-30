@@ -7,6 +7,8 @@ on:
     paths:
       - '.github/workflows/android-mechanics-probe.yml'
       - 'tools/android-abi-probe.sh'
+      - 'tools/check_android_elf.py'
+      - 'tools/test_check_android_elf.py'
   workflow_dispatch:
 
 permissions:
@@ -45,3 +47,26 @@ jobs:
           docker run --rm --network none -e HOME=/probe/home -e ANDROID_NDK_HOME=/ndk \
             -v "$scratch:/probe" -v "$GITHUB_WORKSPACE:/src:ro" -v "$ndk:/ndk:ro" \
             swift:6.4.4-noble@sha256:bebbd782deedca01bba833c13bc9c59fdedfe021d6ef297d257e2ea316998a64 bash /src/tools/android-abi-probe.sh /src /probe
+
+      - name: Audit bundled native dependency closure and 16 KiB ELF alignment
+        shell: bash
+        run: |
+          set -euo pipefail
+          scratch="$RUNNER_TEMP/puzzle-android"
+          ndk="${ANDROID_NDK_LATEST_HOME:?runner must provide NDK r30}"
+          llvm="$ndk/toolchains/llvm/prebuilt/linux-x86_64"
+          sdk="$scratch/swift-sdks/swift-6.4.4-RELEASE_android.artifactbundle/swift-android/swift-resources/usr/lib"
+          python3 -m unittest discover -s tools -p test_check_android_elf.py -v
+          for spec in 'arm64-v8a:aarch64' 'x86_64:x86_64'; do
+            abi="${spec%:*}"
+            arch="${spec#*:}"
+            runtime="$sdk/swift-$arch/android"
+            ndk_lib="$llvm/sysroot/usr/lib/$arch-linux-android"
+            test -d "$runtime" && test -d "$ndk_lib/26"
+            mapfile -t products < <(find "$scratch/build/$abi" -type f -name libPuzzleMechanicsC.so)
+            test "${#products[@]}" = 1
+            python3 tools/check_android_elf.py --readelf "$llvm/bin/llvm-readelf" \
+              --abi "$abi" --runtime-dir "$runtime" --runtime-dir "$ndk_lib" \
+              --platform-dir "$ndk_lib/26" "${products[0]}" \
+              "$scratch/probe/$abi/libpuzzle_mechanics_jni.so"
+          done
