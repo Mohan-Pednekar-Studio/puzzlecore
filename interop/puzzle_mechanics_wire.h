@@ -37,6 +37,14 @@ int32_t puzzle_wire_v1_handle(const uint8_t *request,
                               uint32_t response_capacity,
                               uint32_t *response_bytes);
 
+/* Distinct local-practice schema using the identical bounded buffer contract.
+ * Existing puzzle_wire_v1_handle remains unchanged. */
+int32_t practice_wire_v1_handle(const uint8_t *request,
+                                uint32_t request_bytes,
+                                uint8_t *response,
+                                uint32_t response_capacity,
+                                uint32_t *response_bytes);
+
 #ifdef __cplusplus
 }
 #endif

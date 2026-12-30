@@ -20,6 +20,29 @@ public func puzzleWireV1Handle(
     _ responseCapacity: UInt32,
     _ responseBytes: UnsafeMutablePointer<UInt32>?
 ) -> Int32 {
+    handleWire(request, requestBytes, response, responseCapacity, responseBytes,
+               maximumRequestBytes: PuzzleWire.maximumRequestBytes, handler: PuzzleWire.handle)
+}
+
+/// Separate ABI symbol: old board requests remain byte-for-byte compatible.
+@_cdecl("practice_wire_v1_handle")
+public func practiceWireV1Handle(
+    _ request: UnsafePointer<UInt8>?,
+    _ requestBytes: UInt32,
+    _ response: UnsafeMutablePointer<UInt8>?,
+    _ responseCapacity: UInt32,
+    _ responseBytes: UnsafeMutablePointer<UInt32>?
+) -> Int32 {
+    handleWire(request, requestBytes, response, responseCapacity, responseBytes,
+               maximumRequestBytes: PracticeWire.maximumRequestBytes, handler: PracticeWire.handle)
+}
+
+private func handleWire(
+    _ request: UnsafePointer<UInt8>?, _ requestBytes: UInt32,
+    _ response: UnsafeMutablePointer<UInt8>?, _ responseCapacity: UInt32,
+    _ responseBytes: UnsafeMutablePointer<UInt32>?,
+    maximumRequestBytes: Int, handler: (Data) -> Data
+) -> Int32 {
     guard let responseBytes else { return WireABIStatus.invalidArguments.rawValue }
     responseBytes.pointee = 0
     guard responseCapacity == 0 || response != nil else {
@@ -27,10 +50,10 @@ public func puzzleWireV1Handle(
     }
 
     let data: Data
-    if requestBytes > UInt32(PuzzleWire.maximumRequestBytes) {
+    if requestBytes > UInt32(maximumRequestBytes) {
         // The oversized request never dereferences the caller's pointer or
         // allocates according to its untrusted size; use the same wire error.
-        data = Data(repeating: 0, count: PuzzleWire.maximumRequestBytes + 1)
+        data = Data(repeating: 0, count: maximumRequestBytes + 1)
     } else if requestBytes == 0 {
         data = Data()
     } else {
@@ -38,7 +61,7 @@ public func puzzleWireV1Handle(
         // Copy before writing any response; no borrowed input survives the call.
         data = Data(bytes: request, count: Int(requestBytes))
     }
-    let payload = PuzzleWire.handle(data)
+    let payload = handler(data)
     guard payload.count <= maximumResponseBytes else {
         return WireABIStatus.responseTooLarge.rawValue
     }
