@@ -68,3 +68,28 @@ lifetime, package-size and real-device parity are actually tested.
 The new standalone tests check exact legacy and calibrated round trips,
 full unsigned-seed precision, acceptable sizes and malformed/oversized inputs.
 No app, player data, provider IDs, signing, network or payment code is changed.
+
+
+## Native C link probe (source-only, separate product)
+
+`PuzzleMechanicsC` is an optional dynamic SwiftPM product that depends only on
+`PuzzleMechanics` (not the consumer resource/policy package). Its C header is
+`interop/puzzle_mechanics_wire.h`. It exports one versioned synchronous
+function, `puzzle_wire_v1_handle`, using fixed-width lengths and caller-owned,
+disjoint buffers. Inputs over 4096 bytes are rejected without reading the
+pointer; responses are bounded to 64 KiB. An undersized output remains
+untouched and receives only the required count; use the fixed capacity in
+a caller to avoid generating twice. The JSON schema/error codes are exactly
+those in `PuzzleWire`; the ABI codes describe transport only. The response is
+not NUL-terminated, and there is no foreign allocation to release.
+
+The CI probe builds the dynamic product and links an actual C11 executable.
+It checks complete byte-for-byte generate/replay equality, full UInt64 seed,
+capacity negotiation, no partial/extra output, null arguments and a huge
+request length. Existing Swift tests remain the semantic board proof.
+The older Swift 6.0 compatibility toolchain uses `@_cdecl`, as documented
+in [Swift Android build guidance](https://docs.swift.org/latest/documentation/swiftandroid/buildingforandroid/);
+Swift 6.3 adds the supported [`@c` attribute](https://www.swift.org/blog/swift-6.3-released/).
+Do not call this an Android library or ship it until the matching Android
+SDK builds both ABIs and a thin checked JNI byte-array wrapper is tested on
+a real device/emulator. No consumer depends on this product yet.

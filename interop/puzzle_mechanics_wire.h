@@ -1,0 +1,44 @@
+#ifndef PUZZLE_MECHANICS_WIRE_H
+#define PUZZLE_MECHANICS_WIRE_H
+
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#define PUZZLE_WIRE_V1_MAX_REQUEST_BYTES 4096u
+#define PUZZLE_WIRE_V1_MAX_RESPONSE_BYTES 65536u
+
+enum puzzle_wire_v1_status {
+    PUZZLE_WIRE_V1_OK = 0,
+    PUZZLE_WIRE_V1_INVALID_ARGUMENTS = 1,
+    PUZZLE_WIRE_V1_INSUFFICIENT_CAPACITY = 2,
+    PUZZLE_WIRE_V1_RESPONSE_TOO_LARGE = 3
+};
+
+/*
+ * Synchronous UTF-8 JSON in/out. Run generation off the UI thread.
+ * The caller owns all three memory regions, which must be valid and disjoint
+ * for the duration of the call. Request may be null only when empty or over
+ * the request limit (oversized data is not read). Response may be null only
+ * with capacity zero. response_bytes must be non-null and suitably aligned.
+ *
+ * OK: response_bytes bytes were written, with no NUL terminator. Protocol
+ * errors are normal JSON responses with OK (not ABI errors).
+ * INSUFFICIENT_CAPACITY: response_bytes is the required length, output
+ * untouched. Use MAX_RESPONSE_BYTES to avoid generating twice.
+ * INVALID_ARGUMENTS/RESPONSE_TOO_LARGE: count is zero if supplied, no output.
+ * No native object, mutable handle or allocation crosses this boundary.
+ */
+int32_t puzzle_wire_v1_handle(const uint8_t *request,
+                              uint32_t request_bytes,
+                              uint8_t *response,
+                              uint32_t response_capacity,
+                              uint32_t *response_bytes);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif

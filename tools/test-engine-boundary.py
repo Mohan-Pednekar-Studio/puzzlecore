@@ -59,6 +59,25 @@ class BoundaryTests(unittest.TestCase):
         (consumer / "Rules.swift").write_text("enum Rules {}")
         self.assertTrue(any("Duplicate source across targets" in e for e in self.check()[0]))
 
+    def test_native_adapter_cannot_import_or_reference_consumer(self):
+        adapter = self.root / "PuzzleMechanicsC"
+        adapter.mkdir()
+        (adapter / "WireABI.swift").write_text("import Foundation\nimport PuzzleMechanics\nfunc bridge() {}")
+        self.manifest["nativeAdapterSources"] = ["WireABI.swift"]
+        # Materialize the existing split so the adapter is a distinct target.
+        mech = self.root / "PuzzleMechanics"
+        consumer = self.root / "PuzzleCore"
+        mech.mkdir(); consumer.mkdir()
+        (mech / "Rules.swift").write_text("enum Rules {}")
+        (consumer / "Model.swift").write_text("struct Model {}")
+        (consumer / "Product.swift").write_text("struct Product {}")
+        self.assertEqual(self.check(), ([], set()))
+        (adapter / "WireABI.swift").write_text("import PuzzleCore\nfunc bridge(_ p: Product) {}")
+        self.assertTrue(any("Native adapter product/platform import" in e for e in self.check()[0]))
+        self.assertTrue(any("Native adapter consumer coupling" in e for e in self.check()[0]))
+        (adapter / "other.swift").write_text("func surprise() {}")
+        self.assertIn("Native adapter inventory mismatch", self.check()[0])
+
     def test_known_allowance_cannot_include_product(self):
         self.manifest["approvedCandidateEdges"]["Product.swift"] = "not valid"
         self.assertTrue(any("mixed contracts" in e for e in self.check()[0]))
