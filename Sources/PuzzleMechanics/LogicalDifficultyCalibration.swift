@@ -114,6 +114,25 @@ public enum LogicalDifficultyCalibration {
         return result(.outsideProofBudget, operations: max(0, operationLimit) - budget)
     }
 
+    /// Internal qualification of an unregistered candidate using the identical
+    /// common ladder and arithmetic deduction bounds as ordinary magic squares.
+    static func assessPandiagonal(clues: [Int], solution: [Int], operationLimit: Int = maxOperations) -> Difficulty? {
+        guard let model = Model(pandiagonalClues: clues, solution: solution) else { return nil }
+        var budget = max(0, operationLimit)
+        let initial = masks(n: model.n, grid: model.start)
+        for strategy in strategies {
+            var work = initial, trace = Trace()
+            switch solve(&work, model: model, combined: strategy.combined,
+                         trialCombined: strategy.trialCombined, depth: strategy.depth,
+                         budget: &budget, trace: &trace) {
+            case .solved: return strategy.band
+            case .stalled: continue
+            case .contradiction, .exhausted: return nil
+            }
+        }
+        return nil
+    }
+
     /// Exclusive shadow proof. Singular is deliberately not a Difficulty
     /// case. Every ordinary strategy must conclusively stall; an exhausted
     /// ordinary proof cannot be reinterpreted as harder reasoning.
@@ -218,6 +237,15 @@ public enum LogicalDifficultyCalibration {
         let directRule: Rule
         let combinedRule: Rule
         let check: ([Int]) -> Bool
+
+        init?(pandiagonalClues clues: [Int], solution: [Int]) {
+            guard PandiagonalSquare.valid(solution), clues.count == 16,
+                  zip(clues, solution).allSatisfy({ $0 == 0 || $0 == $1 }) else { return nil }
+            n = 16; start = clues; reference = solution; units = [Array(0..<16)]
+            directRule = Self.magicRule(lines: PandiagonalSquare.lines, target: 34, symbols: 16, unresolvedLimit: 1)
+            combinedRule = Self.magicRule(lines: PandiagonalSquare.lines, target: 34, symbols: 16, unresolvedLimit: 3)
+            check = PandiagonalSquare.valid
+        }
 
         init?(_ p: Puzzle) {
             let size = p.size
@@ -412,8 +440,11 @@ public enum LogicalDifficultyCalibration {
         }
 
         static func magicRule(size: Int, unresolvedLimit: Int) -> Rule {
-            let lines = MagicSquare.lines(size), target = MagicSquare.constant(size), symbols = size*size
-            return { masks in
+            magicRule(lines: MagicSquare.lines(size), target: MagicSquare.constant(size), symbols: size*size, unresolvedLimit: unresolvedLimit)
+        }
+
+        static func magicRule(lines: [[Int]], target: Int, symbols: Int, unresolvedLimit: Int) -> Rule {
+            { masks in
                 for line in lines {
                     let open = line.filter { masks[$0].nonzeroBitCount > 1 }
                     let fixed = line.filter { masks[$0].nonzeroBitCount == 1 }.map { masks[$0].trailingZeroBitCount }
