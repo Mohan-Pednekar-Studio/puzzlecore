@@ -30,6 +30,7 @@
     "PuzzleGenerator.swift",
     "PuzzleWire.swift",
     "Queens.swift",
+    "RelaySowing.swift",
     "SeededRandom.swift",
     "ShapeFit.swift",
     "SlidingTiles.swift",
