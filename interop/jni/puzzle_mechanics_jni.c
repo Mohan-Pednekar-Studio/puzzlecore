@@ -18,10 +18,9 @@ static jbyteArray throw_java(JNIEnv *env, const char *class_name, const char *me
  * allocation escapes the call. It is safe to use independent calls from
  * consumer-owned background workers.
  */
-JNIEXPORT jbyteArray JNICALL
-Java_com_mohanpednekar_puzzlemechanics_PuzzleMechanicsNative_handle(
-    JNIEnv *env, jclass clazz, jbyteArray request) {
-    (void)clazz;
+typedef int32_t (*WireHandler)(const uint8_t *, uint32_t, uint8_t *, uint32_t, uint32_t *);
+
+static jbyteArray handle_wire(JNIEnv *env, jbyteArray request, WireHandler handler) {
     if (request == NULL)
         return throw_java(env, "java/lang/NullPointerException", "Puzzle wire request");
 
@@ -40,7 +39,7 @@ Java_com_mohanpednekar_puzzlemechanics_PuzzleMechanicsNative_handle(
         return throw_java(env, "java/lang/OutOfMemoryError", "Puzzle wire response");
 
     uint32_t count = 0;
-    int32_t status = puzzle_wire_v1_handle(input, (uint32_t)length, output,
+    int32_t status = handler(input, (uint32_t)length, output,
         PUZZLE_WIRE_V1_MAX_RESPONSE_BYTES, &count);
     if (status != PUZZLE_WIRE_V1_OK || count == 0 || count > PUZZLE_WIRE_V1_MAX_RESPONSE_BYTES) {
         free(output);
@@ -57,4 +56,18 @@ Java_com_mohanpednekar_puzzlemechanics_PuzzleMechanicsNative_handle(
     free(output);
     if ((*env)->ExceptionCheck(env)) return NULL;
     return response;
+}
+
+JNIEXPORT jbyteArray JNICALL
+Java_com_mohanpednekar_puzzlemechanics_PuzzleMechanicsNative_handle(
+    JNIEnv *env, jclass clazz, jbyteArray request) {
+    (void)clazz;
+    return handle_wire(env, request, puzzle_wire_v1_handle);
+}
+
+JNIEXPORT jbyteArray JNICALL
+Java_com_mohanpednekar_puzzlemechanics_PuzzleMechanicsNative_handlePractice(
+    JNIEnv *env, jclass clazz, jbyteArray request) {
+    (void)clazz;
+    return handle_wire(env, request, practice_wire_v1_handle);
 }

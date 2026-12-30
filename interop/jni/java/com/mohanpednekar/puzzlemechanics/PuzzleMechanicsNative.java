@@ -15,4 +15,7 @@ public final class PuzzleMechanicsNative {
 
     /** Returns the exact response bytes; protocol errors remain JSON responses. */
     public static native byte[] handle(byte[] request);
+
+    /** Local practice schema, independent of the legacy board contract. */
+    public static native byte[] handlePractice(byte[] request);
 }
