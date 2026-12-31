@@ -8,7 +8,7 @@ public enum PracticeWireV2 {
     public static let schemaVersion = 2
     public static let maximumRequestBytes = 4096
     public enum Family: String, Codable, CaseIterable, Sendable {
-        case magicSquare, knightsTour, relaySowing, millPlacement, sudoku, latinSquare, binaryPuzzle
+        case magicSquare, knightsTour, relaySowing, millPlacement, sudoku, latinSquare, binaryPuzzle, futoshiki
         // Exposed on-demand transport bands, not a claim that other engine
         // calibration or future expensive/prewarmed bands are impossible.
         public var supportedDifficulties: [Difficulty] {
@@ -18,6 +18,9 @@ public enum PracticeWireV2 {
             }
             case .binaryPuzzle: [.beginner, .medium].filter {
                 CalibratedPuzzleGenerator.supports($0, for: .takuzu)
+            }
+            case .futoshiki: [.beginner, .easy].filter {
+                CalibratedPuzzleGenerator.supports($0, for: .futoshiki)
             }
             case .latinSquare: [.beginner, .easy].filter {
                 CalibratedPuzzleGenerator.supports($0, for: .latinSquare)
@@ -34,7 +37,7 @@ public enum PracticeWireV2 {
         }
         public var recipeVersion: Int {
             switch self {
-            case .magicSquare, .knightsTour, .sudoku, .latinSquare, .binaryPuzzle: 2
+            case .magicSquare, .knightsTour, .sudoku, .latinSquare, .binaryPuzzle, .futoshiki: 2
             case .relaySowing: RelaySowingPracticeGenerator.recipeVersion
             case .millPlacement: MillPlacementGenerator.recipeVersion
             }
@@ -72,6 +75,8 @@ public enum PracticeWireV2 {
         /// Sudoku only: stable engine box index per row-major cell. Other
         /// numeric families omit this metadata, preserving their wire bytes.
         public let regions: [Int]?
+        /// Futoshiki only: existing directed adjacent-cell clues, not answers.
+        public let inequalities: [Inequality]?
         public let conflicts: [Int]
         public let solved: Bool
     }
@@ -129,6 +134,8 @@ public enum PracticeWireV2 {
             return numeric(request, seed: seed, kind: .sudoku)
         case .binaryPuzzle:
             return binary(request, seed: seed)
+        case .futoshiki:
+            return numeric(request, seed: seed, kind: .futoshiki)
         case .latinSquare:
             return numeric(request, seed: seed, kind: .latinSquare)
         case .magicSquare, .knightsTour:
@@ -180,6 +187,12 @@ public enum PracticeWireV2 {
                       entries.allSatisfy({ $0.map { (1...size).contains($0) } ?? true })
                 else { return .rejected(.invalidInput) }
             }
+            if kind == .futoshiki {
+                let sizes = futoshikiSizes(request.difficulty)
+                guard let size = sizes.first(where: { $0 * $0 == entries.count }),
+                      entries.allSatisfy({ $0.map { (1...size).contains($0) } ?? true })
+                else { return .rejected(.invalidInput) }
+            }
             puzzle = CalibratedPuzzleGenerator.replay(kind: kind, difficulty: request.difficulty, seed: seed)
         }
         guard let puzzle, puzzle.kind == kind, puzzle.difficulty == request.difficulty,
@@ -191,6 +204,14 @@ public enum PracticeWireV2 {
         if kind == .latinSquare {
             guard (5...8).contains(puzzle.size), puzzle.layout == nil, puzzle.inequalities.isEmpty,
                   puzzle.symbols == Array(1...puzzle.size) else { return .rejected(.unavailable) }
+        }
+        if kind == .futoshiki {
+            guard futoshikiSizes(request.difficulty).contains(puzzle.size),
+                  puzzle.layout == nil, puzzle.cages == nil,
+                  puzzle.rowClues.isEmpty, puzzle.columnClues.isEmpty,
+                  puzzle.symbols == Array(1...puzzle.size),
+                  validFutoshikiSigns(puzzle.inequalities, size: puzzle.size)
+            else { return .rejected(.unavailable) }
         }
         let entries = request.entries ?? puzzle.startEntries
         guard entries.count == puzzle.cellCount,
@@ -204,8 +225,33 @@ public enum PracticeWireV2 {
         let regions: [Int]? = kind == .sudoku
             ? (0..<puzzle.cellCount).map { Sudoku.box($0 / puzzle.size, $0 % puzzle.size) } : nil
         return .accepted(request, seed: puzzle.seed, numeric: .init(size: puzzle.size, symbols: puzzle.symbols,
-            target: target, givens: puzzle.givens, regions: regions, conflicts: Rules.conflicts(in: puzzle, entries: entries).sorted(),
+            target: target, givens: puzzle.givens, regions: regions,
+            inequalities: kind == .futoshiki ? puzzle.inequalities : nil, conflicts: Rules.conflicts(in: puzzle, entries: entries).sorted(),
             solved: entries == puzzle.solution.map(Optional.some)))
+    }
+
+    // These are the existing calibrated legacy source sizes, not new
+    // puzzle variants. Only the two bounded on-demand bands are admitted.
+    private static func futoshikiSizes(_ difficulty: Difficulty) -> [Int] {
+        switch difficulty {
+        case .beginner: [4, 5]
+        case .easy: [5, 6, 7]
+        default: []
+        }
+    }
+
+    private static func validFutoshikiSigns(_ signs: [Inequality], size: Int) -> Bool {
+        let count = size * size
+        guard !signs.isEmpty, signs.count <= 2 * size * (size - 1) else { return false }
+        var pairs = Set<Int>()
+        for sign in signs {
+            let a = sign.less, b = sign.greater
+            guard (0..<count).contains(a), (0..<count).contains(b),
+                  abs(a / size - b / size) + abs(a % size - b % size) == 1,
+                  pairs.insert(min(a, b) * count + max(a, b)).inserted
+            else { return false }
+        }
+        return true
     }
 
     /// Binary zero is a real symbol, not an empty cell. Keep this route's
@@ -237,7 +283,7 @@ public enum PracticeWireV2 {
               entries.allSatisfy({ $0.map { $0 == 0 || $0 == 1 } ?? true })
         else { return .rejected(.invalidInput) }
         return .accepted(request, seed: puzzle.seed, numeric: .init(size: puzzle.size, symbols: puzzle.symbols,
-            target: nil, givens: puzzle.givens, regions: nil,
+            target: nil, givens: puzzle.givens, regions: nil, inequalities: nil,
             conflicts: Rules.conflicts(in: puzzle, entries: entries).sorted(),
             solved: entries == puzzle.solution.map(Optional.some)))
     }

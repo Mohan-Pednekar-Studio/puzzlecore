@@ -214,6 +214,60 @@ int main(int argc,char **argv) {
       PUZZLE_WIRE_V1_MAX_RESPONSE_BYTES,&m)==PUZZLE_WIRE_V1_OK &&
       contains(b,m,"\"error\":\"invalidInput\"") && !contains(b,m,"\"numeric\""));
     puts("Binary Puzzle V2 C ABI: two actual calibrated bands, answer-free replay, shape and buffer proof passed.");
+    // Additive Futoshiki uses both actual on-demand calibrated bands;
+    // only engine-owned directional signs are added. Replay only visible inputs.
+    const char *futoshiki_bands[]={"beginner","easy"};
+    for(size_t i=0;i<sizeof futoshiki_bands/sizeof futoshiki_bands[0];i++){
+        char futoshiki[4096];
+        int futoshiki_len=0;
+        int found=0;
+        // Deterministic bounded roots, not asserted pre-measured witnesses.
+        for(unsigned root=1;root<=8;root++){
+            futoshiki_len=snprintf(futoshiki,sizeof futoshiki,
+                "{\"schemaVersion\":2,\"operation\":\"generate\",\"family\":\"futoshiki\",\"recipeVersion\":2,\"difficulty\":\"%s\",\"seed\":\"%u\"}",
+                futoshiki_bands[i],root);
+            assert(futoshiki_len>0 && (size_t)futoshiki_len<sizeof futoshiki);
+            memset(a,0xA5,sizeof a);memset(b,0xA5,sizeof b);
+            assert(practice_wire_v2_handle((const uint8_t*)futoshiki,(uint32_t)futoshiki_len,a,
+              PUZZLE_WIRE_V1_MAX_RESPONSE_BYTES,&n)==PUZZLE_WIRE_V1_OK);
+            if(contains(a,n,"\"error\":\"unavailable\""))continue;
+            found=1;break;
+        }
+        assert(found);
+        assert(n>0 && n<=PUZZLE_WIRE_V1_MAX_RESPONSE_BYTES && a[n]==0xA5);
+        assert(contains(a,n,"\"family\":\"futoshiki\"") && contains(a,n,"\"numeric\":") && contains(a,n,"\"inequalities\":[{") && contains(a,n,"\"less\":") && contains(a,n,"\"greater\":") &&
+          !contains(a,n,"\"solution\"") && !contains(a,n,"\"target\"") && !contains(a,n,"\"regions\"") &&
+          !contains(a,n,"\"error\""));
+        seed=find_text(a,n,"\"seed\":\"");givens=find_text(a,n,"\"givens\":");
+        assert(seed!=NULL && givens!=NULL && givens<a+n && *givens=='[');
+        seed_end=memchr(seed,'"',(size_t)(a+n-seed));
+        givens_end=memchr(givens,']',(size_t)(a+n-givens));
+        assert(seed_end!=NULL && seed_end>seed && seed_end-seed<=20 && givens_end!=NULL);
+        evaluation_length=snprintf(evaluate,sizeof evaluate,
+          "{\"schemaVersion\":2,\"operation\":\"evaluate\",\"family\":\"futoshiki\",\"recipeVersion\":2,\"difficulty\":\"%s\",\"seed\":\"%.*s\",\"entries\":%.*s}",
+          futoshiki_bands[i],(int)(seed_end-seed),(const char*)seed,(int)(givens_end-givens+1),(const char*)givens);
+        assert(evaluation_length>0 && (size_t)evaluation_length<sizeof evaluate);
+        assert(practice_wire_v2_handle((const uint8_t*)evaluate,(uint32_t)evaluation_length,b,
+          PUZZLE_WIRE_V1_MAX_RESPONSE_BYTES,&m)==PUZZLE_WIRE_V1_OK);
+        assert(n==m && memcmp(a,b,n)==0 && b[m]==0xA5);
+        guarded=0x7f;
+        assert(practice_wire_v2_handle((const uint8_t*)futoshiki,(uint32_t)futoshiki_len,&guarded,1,&m)
+          ==PUZZLE_WIRE_V1_INSUFFICIENT_CAPACITY && m==n && guarded==0x7f);
+        assert(practice_wire_v1_handle((const uint8_t*)futoshiki,(uint32_t)futoshiki_len,b,
+          PUZZLE_WIRE_V1_MAX_RESPONSE_BYTES,&m)==PUZZLE_WIRE_V1_OK && contains(b,m,"\"error\":\"invalidRequest\""));
+        if(argc==2){
+            char sidecar[4096];
+            int length=snprintf(sidecar,sizeof sidecar,"%s.futoshiki.%s",argv[1],futoshiki_bands[i]);
+            assert(length>0 && (size_t)length<sizeof sidecar);
+            FILE *fixture=fopen(sidecar,"wb");
+            assert(fixture!=NULL);assert(fwrite(a,1,n,fixture)==n);assert(fclose(fixture)==0);
+        }
+    }
+    const char *bad_futoshiki="{\"schemaVersion\":2,\"operation\":\"evaluate\",\"family\":\"futoshiki\",\"recipeVersion\":2,\"difficulty\":\"beginner\",\"seed\":\"314\",\"entries\":[1]}";
+    assert(practice_wire_v2_handle((const uint8_t*)bad_futoshiki,(uint32_t)strlen(bad_futoshiki),b,
+      PUZZLE_WIRE_V1_MAX_RESPONSE_BYTES,&m)==PUZZLE_WIRE_V1_OK &&
+      contains(b,m,"\"error\":\"invalidInput\"") && !contains(b,m,"\"numeric\""));
+    puts("Futoshiki V2 C ABI: two actual calibrated bands, answer-free replay, shape and buffer proof passed.");
     puts("Sudoku V2 C ABI: actual answer-free 9x9 geometry, accepted-seed replay, shape and buffer proof passed.");
     puts("Practice v2 C ABI: actual answer-free generation, deterministic bytes, buffers and mutual version rejection passed.");
     puts("Practice C ABI: exact deterministic bytes, UInt64, bounded response and schema separation passed.");

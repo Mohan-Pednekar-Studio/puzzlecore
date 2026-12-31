@@ -106,3 +106,26 @@ separate from prior positive-number routes. The rule evaluator and unique
 completion are unchanged; the shared C/JNI entry points retain their
 existing request/response bounds and ABI. No consumer pin or release is
 included.
+
+## Schema 2 input-only Futoshiki
+
+The existing V2 endpoint also accepts family `futoshiki` with recipe 2,
+routing to the existing neutral Latin-square rules with strict adjacent
+inequalities. Only calibrated beginner and easy on-demand bands are admitted.
+Beginner uses 4×4 or 5×5 boards; Easy uses 5×5, 6×6 or 7×7 boards.
+The bounded generator may return unavailable and must run off the UI thread.
+
+The numeric payload adds `inequalities` only for Futoshiki, an ordered array
+of engine-owned objects `{"less": i, "greater": j}` with zero-based,
+orthogonally adjacent row-major indexes. The clue means cell i is smaller
+than cell j. Both indexes must be in bounds; each undirected adjacent
+pair occurs at most once. No caller-supplied inequality or answer is accepted.
+The other fields are size, symbols 1...size, givens, actual conflict indexes
+and solved; target and regions are absent. Evaluation uses the accepted seed
+and exact band, a complete nullable input vector with unchanged locked clues,
+and the existing engine's rule evaluator and unique completion.
+
+Prior V1 and V2 routes omit the optional inequality field and keep their
+existing inputs and response shape. The shared C/JNI signatures, bounds,
+ownership and schema version remain unchanged. No consumer pin or rollout
+is included.
