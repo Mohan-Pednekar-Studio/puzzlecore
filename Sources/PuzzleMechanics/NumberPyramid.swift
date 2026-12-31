@@ -8,8 +8,10 @@ public struct NumberPyramidPuzzle: Equatable, Sendable {
     public let recipeVersion: Int
     public let difficulty: Difficulty
     public let givens: [Int?]
+    /// The one board the givens allow, for hints.
+    public let solution: [Int]
 
-    /// Actual rule satisfaction, without exposing a reference solution.
+    /// Actual rule satisfaction, independent of the stored solution.
     public func isSolved(_ entries: [Int?]) -> Bool {
         guard entries.count == givens.count,
               entries.allSatisfy({ ($0 ?? 0) > 0 && ($0 ?? 0) <= NumberPyramidGenerator.maximumValue }),
@@ -64,7 +66,8 @@ public enum NumberPyramidGenerator {
             }
             guard reasoningDepth(given) == depth else { continue }
             return .init(seed: seed, recipeVersion: recipeVersion, difficulty: difficulty,
-                         givens: (0..<cellCount).map { given.contains($0) ? solution[$0] : nil })
+                         givens: (0..<cellCount).map { given.contains($0) ? solution[$0] : nil },
+                         solution: solution)
         }
         return nil
     }

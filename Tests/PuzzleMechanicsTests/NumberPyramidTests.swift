@@ -32,6 +32,7 @@ final class NumberPyramidTests: XCTestCase {
             for seed in UInt64(1)...40 {
                 let puzzle = try XCTUnwrap(NumberPyramidGenerator.generate(difficulty: difficulty, seed: seed), "\(difficulty) \(seed)")
                 XCTAssertEqual(puzzle.givens.count, 15)
+                XCTAssertTrue(puzzle.isSolved(puzzle.solution.map(Optional.some)))
                 XCTAssertEqual(puzzle.givens.compactMap { $0 }.count, 5)
                 XCTAssertEqual(finishesByPlainSums(puzzle.givens), difficulty == .beginner)
                 XCTAssertEqual(puzzle, NumberPyramidGenerator.replay(recipeVersion: 1, difficulty: difficulty, seed: seed))
