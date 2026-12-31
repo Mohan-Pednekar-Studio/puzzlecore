@@ -78,3 +78,31 @@ changed clues fail closed. Row and column conflicts and completion are the
 existing neutral mechanics. All earlier V1 and V2 routes keep their existing
 fields, recipes and ABI. The C/JNI smoke tests prove both admitted Latin
 bands through the actual shared V2 entry point.
+
+## Schema 2 input-only Binary Puzzle
+
+The existing V2 endpoint also accepts `family: "binaryPuzzle"` with recipe 2,
+routing to the classical neutral 0/1 grid rules already implemented by the
+calibrated engine. Each complete row and column must have equal counts of
+the two symbols, never more than two consecutive identical symbols, and
+all complete rows and all complete columns must respectively be distinct.
+
+Only the genuinely calibrated **beginner** and **medium** on-demand bands
+are exposed here; Easy has no existing calibration, and Hard/Expert are
+not admitted by this wire route. Beginner can return 6×6 or 8×8; Medium
+can return 10×10 or 12×12. Generation can return unavailable; the same
+bounded existing search must run off the UI thread. Evaluation never
+advances the accepted seed. It takes exactly 36 or 64 nullable entries
+for Beginner and 100 or 144 for Medium, rejecting wrong counts and any
+non-null value outside 0 or 1 before replay. Zero is a genuine symbol,
+not an empty cell; only null represents an unfilled square. Locked clues
+(including zero clues) cannot be changed. Wrong recovered board identity
+or geometry fails closed.
+
+The existing numeric payload contains size, symbols [0,1], givens,
+actual rule conflict indexes and solved; no region, target, solution,
+product metadata or solver output is exposed. Binary input bounds are
+separate from prior positive-number routes. The rule evaluator and unique
+completion are unchanged; the shared C/JNI entry points retain their
+existing request/response bounds and ABI. No consumer pin or release is
+included.

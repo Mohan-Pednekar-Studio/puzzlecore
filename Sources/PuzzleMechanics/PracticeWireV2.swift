@@ -8,13 +8,16 @@ public enum PracticeWireV2 {
     public static let schemaVersion = 2
     public static let maximumRequestBytes = 4096
     public enum Family: String, Codable, CaseIterable, Sendable {
-        case magicSquare, knightsTour, relaySowing, millPlacement, sudoku, latinSquare
+        case magicSquare, knightsTour, relaySowing, millPlacement, sudoku, latinSquare, binaryPuzzle
         // Exposed on-demand transport bands, not a claim that other engine
         // calibration or future expensive/prewarmed bands are impossible.
         public var supportedDifficulties: [Difficulty] {
             switch self {
             case .sudoku: [.beginner, .easy, .medium].filter {
                 CalibratedPuzzleGenerator.supports($0, for: .sudoku)
+            }
+            case .binaryPuzzle: [.beginner, .medium].filter {
+                CalibratedPuzzleGenerator.supports($0, for: .takuzu)
             }
             case .latinSquare: [.beginner, .easy].filter {
                 CalibratedPuzzleGenerator.supports($0, for: .latinSquare)
@@ -31,7 +34,7 @@ public enum PracticeWireV2 {
         }
         public var recipeVersion: Int {
             switch self {
-            case .magicSquare, .knightsTour, .sudoku, .latinSquare: 2
+            case .magicSquare, .knightsTour, .sudoku, .latinSquare, .binaryPuzzle: 2
             case .relaySowing: RelaySowingPracticeGenerator.recipeVersion
             case .millPlacement: MillPlacementGenerator.recipeVersion
             }
@@ -124,6 +127,8 @@ public enum PracticeWireV2 {
         switch request.family {
         case .sudoku:
             return numeric(request, seed: seed, kind: .sudoku)
+        case .binaryPuzzle:
+            return binary(request, seed: seed)
         case .latinSquare:
             return numeric(request, seed: seed, kind: .latinSquare)
         case .magicSquare, .knightsTour:
@@ -200,6 +205,40 @@ public enum PracticeWireV2 {
             ? (0..<puzzle.cellCount).map { Sudoku.box($0 / puzzle.size, $0 % puzzle.size) } : nil
         return .accepted(request, seed: puzzle.seed, numeric: .init(size: puzzle.size, symbols: puzzle.symbols,
             target: target, givens: puzzle.givens, regions: regions, conflicts: Rules.conflicts(in: puzzle, entries: entries).sorted(),
+            solved: entries == puzzle.solution.map(Optional.some)))
+    }
+
+    /// Binary zero is a real symbol, not an empty cell. Keep this route's
+    /// distinct bounded shapes and 0/1 domain separate from the earlier
+    /// 1...100 numeric admission, preserving every previous response.
+    private static func binary(_ request: Request, seed: UInt64) -> Response {
+        guard request.inputs == nil else { return .rejected(.invalidInput) }
+        // Actual calibrated sources: Beginner legacy 6/8, Medium legacy 10/12.
+        let sizes: [Int] = request.difficulty == .beginner ? [6, 8] : [10, 12]
+        let puzzle: Puzzle?
+        switch request.operation {
+        case .generate:
+            puzzle = CalibratedPuzzleGenerator.generate(kind: .takuzu, difficulty: request.difficulty, seed: seed)
+        case .evaluate:
+            guard let entries = request.entries,
+                  sizes.contains(where: { $0 * $0 == entries.count }),
+                  entries.allSatisfy({ $0.map { $0 == 0 || $0 == 1 } ?? true })
+            else { return .rejected(.invalidInput) }
+            puzzle = CalibratedPuzzleGenerator.replay(kind: .takuzu, difficulty: request.difficulty, seed: seed)
+        }
+        guard let puzzle, puzzle.kind == .takuzu, puzzle.difficulty == request.difficulty,
+              request.operation == .generate || puzzle.seed == seed,
+              sizes.contains(puzzle.size), puzzle.layout == nil, puzzle.inequalities.isEmpty,
+              puzzle.rowClues.isEmpty, puzzle.columnClues.isEmpty, puzzle.cages == nil,
+              puzzle.symbols == [0, 1] else { return .rejected(.unavailable) }
+        let entries = request.entries ?? puzzle.startEntries
+        guard entries.count == puzzle.cellCount,
+              zip(puzzle.givens, entries).allSatisfy({ $0 == nil || $0 == $1 }),
+              entries.allSatisfy({ $0.map { $0 == 0 || $0 == 1 } ?? true })
+        else { return .rejected(.invalidInput) }
+        return .accepted(request, seed: puzzle.seed, numeric: .init(size: puzzle.size, symbols: puzzle.symbols,
+            target: nil, givens: puzzle.givens, regions: nil,
+            conflicts: Rules.conflicts(in: puzzle, entries: entries).sorted(),
             solved: entries == puzzle.solution.map(Optional.some)))
     }
 

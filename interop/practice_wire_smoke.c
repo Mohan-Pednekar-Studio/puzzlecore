@@ -168,6 +168,52 @@ int main(int argc,char **argv) {
       PUZZLE_WIRE_V1_MAX_RESPONSE_BYTES,&m)==PUZZLE_WIRE_V1_OK &&
       contains(b,m,"\"error\":\"invalidInput\"") && !contains(b,m,"\"numeric\""));
     puts("Latin Square V2 C ABI: two actual calibrated bands, answer-free replay, shape and buffer proof passed.");
+    // Additive Binary Puzzle uses both actual on-demand calibrated bands;
+    // no answer, target or region is exposed. Replay only visible inputs.
+    const char *binary_bands[]={"beginner","medium"};
+    for(size_t i=0;i<sizeof binary_bands/sizeof binary_bands[0];i++){
+        char binary[4096];
+        int binary_len=snprintf(binary,sizeof binary,
+            "{\"schemaVersion\":2,\"operation\":\"generate\",\"family\":\"binaryPuzzle\",\"recipeVersion\":2,\"difficulty\":\"%s\",\"seed\":\"314\"}",
+            binary_bands[i]);
+        assert(binary_len>0 && (size_t)binary_len<sizeof binary);
+        memset(a,0xA5,sizeof a);memset(b,0xA5,sizeof b);
+        assert(practice_wire_v2_handle((const uint8_t*)binary,(uint32_t)binary_len,a,
+          PUZZLE_WIRE_V1_MAX_RESPONSE_BYTES,&n)==PUZZLE_WIRE_V1_OK);
+        assert(n>0 && n<=PUZZLE_WIRE_V1_MAX_RESPONSE_BYTES && a[n]==0xA5);
+        assert(contains(a,n,"\"family\":\"binaryPuzzle\"") && contains(a,n,"\"numeric\":") && contains(a,n,"\"symbols\":[0,1]") &&
+          !contains(a,n,"\"solution\"") && !contains(a,n,"\"target\"") && !contains(a,n,"\"regions\"") &&
+          !contains(a,n,"\"error\""));
+        seed=find_text(a,n,"\"seed\":\"");givens=find_text(a,n,"\"givens\":");
+        assert(seed!=NULL && givens!=NULL && givens<a+n && *givens=='[');
+        seed_end=memchr(seed,'"',(size_t)(a+n-seed));
+        givens_end=memchr(givens,']',(size_t)(a+n-givens));
+        assert(seed_end!=NULL && seed_end>seed && seed_end-seed<=20 && givens_end!=NULL);
+        evaluation_length=snprintf(evaluate,sizeof evaluate,
+          "{\"schemaVersion\":2,\"operation\":\"evaluate\",\"family\":\"binaryPuzzle\",\"recipeVersion\":2,\"difficulty\":\"%s\",\"seed\":\"%.*s\",\"entries\":%.*s}",
+          binary_bands[i],(int)(seed_end-seed),(const char*)seed,(int)(givens_end-givens+1),(const char*)givens);
+        assert(evaluation_length>0 && (size_t)evaluation_length<sizeof evaluate);
+        assert(practice_wire_v2_handle((const uint8_t*)evaluate,(uint32_t)evaluation_length,b,
+          PUZZLE_WIRE_V1_MAX_RESPONSE_BYTES,&m)==PUZZLE_WIRE_V1_OK);
+        assert(n==m && memcmp(a,b,n)==0 && b[m]==0xA5);
+        guarded=0x7f;
+        assert(practice_wire_v2_handle((const uint8_t*)binary,(uint32_t)binary_len,&guarded,1,&m)
+          ==PUZZLE_WIRE_V1_INSUFFICIENT_CAPACITY && m==n && guarded==0x7f);
+        assert(practice_wire_v1_handle((const uint8_t*)binary,(uint32_t)binary_len,b,
+          PUZZLE_WIRE_V1_MAX_RESPONSE_BYTES,&m)==PUZZLE_WIRE_V1_OK && contains(b,m,"\"error\":\"invalidRequest\""));
+        if(argc==2){
+            char sidecar[4096];
+            int length=snprintf(sidecar,sizeof sidecar,"%s.binary.%s",argv[1],binary_bands[i]);
+            assert(length>0 && (size_t)length<sizeof sidecar);
+            FILE *fixture=fopen(sidecar,"wb");
+            assert(fixture!=NULL);assert(fwrite(a,1,n,fixture)==n);assert(fclose(fixture)==0);
+        }
+    }
+    const char *bad_binary="{\"schemaVersion\":2,\"operation\":\"evaluate\",\"family\":\"binaryPuzzle\",\"recipeVersion\":2,\"difficulty\":\"beginner\",\"seed\":\"314\",\"entries\":[1]}";
+    assert(practice_wire_v2_handle((const uint8_t*)bad_binary,(uint32_t)strlen(bad_binary),b,
+      PUZZLE_WIRE_V1_MAX_RESPONSE_BYTES,&m)==PUZZLE_WIRE_V1_OK &&
+      contains(b,m,"\"error\":\"invalidInput\"") && !contains(b,m,"\"numeric\""));
+    puts("Binary Puzzle V2 C ABI: two actual calibrated bands, answer-free replay, shape and buffer proof passed.");
     puts("Sudoku V2 C ABI: actual answer-free 9x9 geometry, accepted-seed replay, shape and buffer proof passed.");
     puts("Practice v2 C ABI: actual answer-free generation, deterministic bytes, buffers and mutual version rejection passed.");
     puts("Practice C ABI: exact deterministic bytes, UInt64, bounded response and schema separation passed.");
