@@ -100,6 +100,31 @@ public final class NativePracticeSmoke {
         String latinDenied=json(PuzzleMechanicsNative.handlePracticeV2(badLatin));
         check(latinDenied.contains("\"error\":\"invalidInput\"")&&!latinDenied.contains("\"numeric\""),"wrong Latin cardinality rejected");
         System.out.println("Latin Square V2 JNI smoke: two real bands, C byte parity, replay and shape rejection passed.");
+        for(String band : new String[]{"beginner","medium"}) {
+            byte[] binary=("{\"schemaVersion\":2,\"operation\":\"generate\",\"family\":\"binaryPuzzle\",\"recipeVersion\":2,"
+                +"\"difficulty\":\""+band+"\",\"seed\":\"314\"}").getBytes(StandardCharsets.UTF_8);
+            byte[] binaryBoard=PuzzleMechanicsNative.handlePracticeV2(binary);
+            check(Arrays.equals(binaryBoard,Files.readAllBytes(Paths.get(args[0]+".binary."+band))),"Binary V2 C byte parity "+band);
+            String binaryShown=json(binaryBoard);
+            check(binaryShown.contains("\"family\":\"binaryPuzzle\"")&&binaryShown.contains("\"numeric\":")&&binaryShown.contains("\"symbols\":[0,1]")&&
+                !binaryShown.contains("\"solution\"")&&!binaryShown.contains("\"target\"")&&!binaryShown.contains("\"regions\"")&&!binaryShown.contains("\"error\""),
+                "actual answer-free Binary Puzzle");
+            int ls=binaryShown.indexOf("\"seed\":\""), lg=binaryShown.indexOf("\"givens\":[");
+            check(ls>=0&&lg>=0,"actual accepted seed and visible givens");
+            ls+="\"seed\":\"".length();lg+="\"givens\":".length();
+            int lse=binaryShown.indexOf('"',ls),lge=binaryShown.indexOf(']',lg);
+            check(lse>ls&&lge>lg,"bounded replay fields");
+            byte[] replay=("{\"schemaVersion\":2,\"operation\":\"evaluate\",\"family\":\"binaryPuzzle\",\"recipeVersion\":2,"
+                +"\"difficulty\":\""+band+"\",\"seed\":\""+binaryShown.substring(ls,lse)+"\",\"entries\":"
+                +binaryShown.substring(lg,lge+1)+"}").getBytes(StandardCharsets.UTF_8);
+            check(Arrays.equals(binaryBoard,PuzzleMechanicsNative.handlePracticeV2(replay)),"Binary accepted-seed replay "+band);
+            check(json(PuzzleMechanicsNative.handlePractice(binary)).contains("\"error\":\"invalidRequest\""),"V1 rejects Binary V2");
+        }
+        byte[] badBinary=("{\"schemaVersion\":2,\"operation\":\"evaluate\",\"family\":\"binaryPuzzle\",\"recipeVersion\":2,"
+            +"\"difficulty\":\"beginner\",\"seed\":\"314\",\"entries\":[1]}").getBytes(StandardCharsets.UTF_8);
+        String binaryDenied=json(PuzzleMechanicsNative.handlePracticeV2(badBinary));
+        check(binaryDenied.contains("\"error\":\"invalidInput\"")&&!binaryDenied.contains("\"numeric\""),"wrong Binary cardinality rejected");
+        System.out.println("Binary Puzzle V2 JNI smoke: two real bands, C byte parity, replay and shape rejection passed.");
         System.out.println("Sudoku V2 JNI smoke: actual answer-free C parity, exact entry replay and shape rejection passed.");
         System.out.println("Practice v2 JNI smoke: actual answer-free bytes match direct C, mutual schema rejection and bounded ownership passed.");
         System.out.println("Practice JNI smoke: direct C byte parity, independent buffer, legacy separation and bounded errors passed.");
