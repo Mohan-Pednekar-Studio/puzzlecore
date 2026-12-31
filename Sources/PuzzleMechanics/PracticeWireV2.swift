@@ -8,13 +8,16 @@ public enum PracticeWireV2 {
     public static let schemaVersion = 2
     public static let maximumRequestBytes = 4096
     public enum Family: String, Codable, CaseIterable, Sendable {
-        case magicSquare, knightsTour, relaySowing, millPlacement, sudoku
+        case magicSquare, knightsTour, relaySowing, millPlacement, sudoku, latinSquare
         // Exposed on-demand transport bands, not a claim that other engine
         // calibration or future expensive/prewarmed bands are impossible.
         public var supportedDifficulties: [Difficulty] {
             switch self {
             case .sudoku: [.beginner, .easy, .medium].filter {
                 CalibratedPuzzleGenerator.supports($0, for: .sudoku)
+            }
+            case .latinSquare: [.beginner, .easy].filter {
+                CalibratedPuzzleGenerator.supports($0, for: .latinSquare)
             }
             case .magicSquare: [.beginner, .easy].filter {
                 CalibratedPuzzleGenerator.supports($0, for: .magicSquare)
@@ -28,7 +31,7 @@ public enum PracticeWireV2 {
         }
         public var recipeVersion: Int {
             switch self {
-            case .magicSquare, .knightsTour, .sudoku: 2
+            case .magicSquare, .knightsTour, .sudoku, .latinSquare: 2
             case .relaySowing: RelaySowingPracticeGenerator.recipeVersion
             case .millPlacement: MillPlacementGenerator.recipeVersion
             }
@@ -121,6 +124,8 @@ public enum PracticeWireV2 {
         switch request.family {
         case .sudoku:
             return numeric(request, seed: seed, kind: .sudoku)
+        case .latinSquare:
+            return numeric(request, seed: seed, kind: .latinSquare)
         case .magicSquare, .knightsTour:
             return numeric(request, seed: seed, kind: request.family == .magicSquare ? .magicSquare : .knightsTour)
         case .relaySowing:
@@ -162,6 +167,14 @@ public enum PracticeWireV2 {
                       entries.allSatisfy({ $0.map { (1...Sudoku.size).contains($0) } ?? true })
                 else { return .rejected(.invalidInput) }
             }
+            // Latin Square uses only the calibrated existing n×n numeric
+            // family. Bound the exact permitted cardinalities and symbols
+            // before running the generator; the accepted board decides its n.
+            if kind == .latinSquare {
+                guard let size = (5...8).first(where: { $0 * $0 == entries.count }),
+                      entries.allSatisfy({ $0.map { (1...size).contains($0) } ?? true })
+                else { return .rejected(.invalidInput) }
+            }
             puzzle = CalibratedPuzzleGenerator.replay(kind: kind, difficulty: request.difficulty, seed: seed)
         }
         guard let puzzle, puzzle.kind == kind, puzzle.difficulty == request.difficulty,
@@ -169,6 +182,10 @@ public enum PracticeWireV2 {
         // Do not silently admit a miniature or variant board through this route.
         if kind == .sudoku {
             guard puzzle.size == Sudoku.size, puzzle.layout == nil else { return .rejected(.unavailable) }
+        }
+        if kind == .latinSquare {
+            guard (5...8).contains(puzzle.size), puzzle.layout == nil, puzzle.inequalities.isEmpty,
+                  puzzle.symbols == Array(1...puzzle.size) else { return .rejected(.unavailable) }
         }
         let entries = request.entries ?? puzzle.startEntries
         guard entries.count == puzzle.cellCount,

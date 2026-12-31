@@ -122,6 +122,52 @@ int main(int argc,char **argv) {
         assert(fwrite(a,1,n,fixture)==n);
         assert(fclose(fixture)==0);
     }
+    // Additive Latin Square uses both actual on-demand calibrated bands;
+    // no answer, target or region is exposed. Replay only visible inputs.
+    const char *latin_bands[]={"beginner","easy"};
+    for(size_t i=0;i<sizeof latin_bands/sizeof latin_bands[0];i++){
+        char latin[4096];
+        int latin_len=snprintf(latin,sizeof latin,
+            "{\"schemaVersion\":2,\"operation\":\"generate\",\"family\":\"latinSquare\",\"recipeVersion\":2,\"difficulty\":\"%s\",\"seed\":\"42\"}",
+            latin_bands[i]);
+        assert(latin_len>0 && (size_t)latin_len<sizeof latin);
+        memset(a,0xA5,sizeof a);memset(b,0xA5,sizeof b);
+        assert(practice_wire_v2_handle((const uint8_t*)latin,(uint32_t)latin_len,a,
+          PUZZLE_WIRE_V1_MAX_RESPONSE_BYTES,&n)==PUZZLE_WIRE_V1_OK);
+        assert(n>0 && n<=PUZZLE_WIRE_V1_MAX_RESPONSE_BYTES && a[n]==0xA5);
+        assert(contains(a,n,"\"family\":\"latinSquare\"") && contains(a,n,"\"numeric\":") &&
+          !contains(a,n,"\"solution\"") && !contains(a,n,"\"target\"") && !contains(a,n,"\"regions\"") &&
+          !contains(a,n,"\"error\""));
+        seed=find_text(a,n,"\"seed\":\"");givens=find_text(a,n,"\"givens\":");
+        assert(seed!=NULL && givens!=NULL && givens<a+n && *givens=='[');
+        seed_end=memchr(seed,'"',(size_t)(a+n-seed));
+        givens_end=memchr(givens,']',(size_t)(a+n-givens));
+        assert(seed_end!=NULL && seed_end>seed && seed_end-seed<=20 && givens_end!=NULL);
+        evaluation_length=snprintf(evaluate,sizeof evaluate,
+          "{\"schemaVersion\":2,\"operation\":\"evaluate\",\"family\":\"latinSquare\",\"recipeVersion\":2,\"difficulty\":\"%s\",\"seed\":\"%.*s\",\"entries\":%.*s}",
+          latin_bands[i],(int)(seed_end-seed),(const char*)seed,(int)(givens_end-givens+1),(const char*)givens);
+        assert(evaluation_length>0 && (size_t)evaluation_length<sizeof evaluate);
+        assert(practice_wire_v2_handle((const uint8_t*)evaluate,(uint32_t)evaluation_length,b,
+          PUZZLE_WIRE_V1_MAX_RESPONSE_BYTES,&m)==PUZZLE_WIRE_V1_OK);
+        assert(n==m && memcmp(a,b,n)==0 && b[m]==0xA5);
+        guarded=0x7f;
+        assert(practice_wire_v2_handle((const uint8_t*)latin,(uint32_t)latin_len,&guarded,1,&m)
+          ==PUZZLE_WIRE_V1_INSUFFICIENT_CAPACITY && m==n && guarded==0x7f);
+        assert(practice_wire_v1_handle((const uint8_t*)latin,(uint32_t)latin_len,b,
+          PUZZLE_WIRE_V1_MAX_RESPONSE_BYTES,&m)==PUZZLE_WIRE_V1_OK && contains(b,m,"\"error\":\"invalidRequest\""));
+        if(argc==2){
+            char sidecar[4096];
+            int length=snprintf(sidecar,sizeof sidecar,"%s.latin.%s",argv[1],latin_bands[i]);
+            assert(length>0 && (size_t)length<sizeof sidecar);
+            FILE *fixture=fopen(sidecar,"wb");
+            assert(fixture!=NULL);assert(fwrite(a,1,n,fixture)==n);assert(fclose(fixture)==0);
+        }
+    }
+    const char *bad_latin="{\"schemaVersion\":2,\"operation\":\"evaluate\",\"family\":\"latinSquare\",\"recipeVersion\":2,\"difficulty\":\"beginner\",\"seed\":\"42\",\"entries\":[1]}";
+    assert(practice_wire_v2_handle((const uint8_t*)bad_latin,(uint32_t)strlen(bad_latin),b,
+      PUZZLE_WIRE_V1_MAX_RESPONSE_BYTES,&m)==PUZZLE_WIRE_V1_OK &&
+      contains(b,m,"\"error\":\"invalidInput\"") && !contains(b,m,"\"numeric\""));
+    puts("Latin Square V2 C ABI: two actual calibrated bands, answer-free replay, shape and buffer proof passed.");
     puts("Sudoku V2 C ABI: actual answer-free 9x9 geometry, accepted-seed replay, shape and buffer proof passed.");
     puts("Practice v2 C ABI: actual answer-free generation, deterministic bytes, buffers and mutual version rejection passed.");
     puts("Practice C ABI: exact deterministic bytes, UInt64, bounded response and schema separation passed.");

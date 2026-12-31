@@ -58,3 +58,23 @@ seed and given-entry replay, guard buffers and malformed shape rejection.
 The legacy generation/PracticeWire V1 contracts and other V2 family/recipe
 semantics are unchanged. No consumer pin, game release or device claim
 is made by this engine addition.
+
+## Schema 2 input-only numeric Latin Square
+
+The existing V2 C/JNI endpoint also accepts `family: "latinSquare"` with
+`recipeVersion: 2`. It is the classical row/column Latin Square already in the
+neutral calibrated generator, not a new puzzle or an alternative tactical
+route. The admitted on-demand bands are **beginner** and **easy** only.
+Generation returns the exact accepted seed and actual square size (5–8), the
+palette `1...size`, givens, rule conflict indexes and a solved boolean. There
+are no region or target fields, no solution, and no product/provider fields.
+
+Evaluation requires the same accepted seed, recipe and band and a complete
+row-major input vector including unchanged clues. Before invoking replay,
+only 25, 36, 49 or 64 cells and the corresponding bounded symbols are
+accepted. The regenerated puzzle determines the exact board identity and
+size; arbitrary or mismatched inputs, unsupported bands, extra fields and
+changed clues fail closed. Row and column conflicts and completion are the
+existing neutral mechanics. All earlier V1 and V2 routes keep their existing
+fields, recipes and ABI. The C/JNI smoke tests prove both admitted Latin
+bands through the actual shared V2 entry point.
