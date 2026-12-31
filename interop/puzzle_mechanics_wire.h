@@ -45,6 +45,15 @@ int32_t practice_wire_v1_handle(const uint8_t *request,
                                 uint32_t response_capacity,
                                 uint32_t *response_bytes);
 
+/* Additional numeric/tactical practice schema v2, same 4096-byte request
+ * and 65536-byte response bounds, status values and ownership contract.
+ * Both existing v1 symbols and the separate v1 schema remain intact. */
+int32_t practice_wire_v2_handle(const uint8_t *request,
+                                uint32_t request_bytes,
+                                uint8_t *response,
+                                uint32_t response_capacity,
+                                uint32_t *response_bytes);
+
 #ifdef __cplusplus
 }
 #endif
