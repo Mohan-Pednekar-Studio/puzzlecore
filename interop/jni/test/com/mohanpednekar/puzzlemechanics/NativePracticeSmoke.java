@@ -52,6 +52,30 @@ public final class NativePracticeSmoke {
             PuzzleMechanicsNative.handlePracticeV2(null);
             throw new AssertionError("v2 null accepted");
         } catch (NullPointerException expected) {}
+        // Same new C fixture through the unchanged JNI symbol, then replay
+        // only the actual accepted seed and initial entry vector.
+        byte[] sudoku=("{\"schemaVersion\":2,\"operation\":\"generate\",\"family\":\"sudoku\",\"recipeVersion\":2,"
+            +"\"difficulty\":\"beginner\",\"seed\":\"1\"}").getBytes(StandardCharsets.UTF_8);
+        byte[] sudokuBoard=PuzzleMechanicsNative.handlePracticeV2(sudoku);
+        check(Arrays.equals(sudokuBoard,Files.readAllBytes(Paths.get(args[0]+".sudoku"))),"Sudoku V2 direct C byte parity");
+        String shown=json(sudokuBoard);
+        check(shown.contains("\"family\":\"sudoku\"")&&shown.contains("\"size\":9")&&shown.contains("\"regions\":[")&&
+            !shown.contains("\"solution\"")&&!shown.contains("\"error\""),"actual answer-free Sudoku geometry");
+        int seedStart=shown.indexOf("\"seed\":\"");
+        int givensStart=shown.indexOf("\"givens\":[");
+        check(seedStart>=0&&givensStart>=0,"actual accepted seed and givens");
+        seedStart+="\"seed\":\"".length();givensStart+="\"givens\":".length();
+        int seedEnd=shown.indexOf('"',seedStart),givensEnd=shown.indexOf(']',givensStart);
+        check(seedEnd>seedStart&&givensEnd>givensStart,"bounded replay fields");
+        byte[] evaluate=("{\"schemaVersion\":2,\"operation\":\"evaluate\",\"family\":\"sudoku\",\"recipeVersion\":2,"
+            +"\"difficulty\":\"beginner\",\"seed\":\""+shown.substring(seedStart,seedEnd)+"\",\"entries\":"
+            +shown.substring(givensStart,givensEnd+1)+"}").getBytes(StandardCharsets.UTF_8);
+        check(Arrays.equals(sudokuBoard,PuzzleMechanicsNative.handlePracticeV2(evaluate)),"Sudoku accepted-seed entry replay");
+        byte[] malformed=("{\"schemaVersion\":2,\"operation\":\"evaluate\",\"family\":\"sudoku\",\"recipeVersion\":2,"
+            +"\"difficulty\":\"beginner\",\"seed\":\"1\",\"entries\":[1]}").getBytes(StandardCharsets.UTF_8);
+        String denied=json(PuzzleMechanicsNative.handlePracticeV2(malformed));
+        check(denied.contains("\"error\":\"invalidInput\"")&&!denied.contains("\"numeric\""),"wrong Sudoku entry count rejected");
+        System.out.println("Sudoku V2 JNI smoke: actual answer-free C parity, exact entry replay and shape rejection passed.");
         System.out.println("Practice v2 JNI smoke: actual answer-free bytes match direct C, mutual schema rejection and bounded ownership passed.");
         System.out.println("Practice JNI smoke: direct C byte parity, independent buffer, legacy separation and bounded errors passed.");
     }

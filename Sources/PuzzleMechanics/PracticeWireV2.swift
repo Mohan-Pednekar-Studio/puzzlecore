@@ -8,11 +8,14 @@ public enum PracticeWireV2 {
     public static let schemaVersion = 2
     public static let maximumRequestBytes = 4096
     public enum Family: String, Codable, CaseIterable, Sendable {
-        case magicSquare, knightsTour, relaySowing, millPlacement
+        case magicSquare, knightsTour, relaySowing, millPlacement, sudoku
         // Exposed on-demand transport bands, not a claim that other engine
         // calibration or future expensive/prewarmed bands are impossible.
         public var supportedDifficulties: [Difficulty] {
             switch self {
+            case .sudoku: [.beginner, .easy, .medium].filter {
+                CalibratedPuzzleGenerator.supports($0, for: .sudoku)
+            }
             case .magicSquare: [.beginner, .easy].filter {
                 CalibratedPuzzleGenerator.supports($0, for: .magicSquare)
             }
@@ -25,7 +28,7 @@ public enum PracticeWireV2 {
         }
         public var recipeVersion: Int {
             switch self {
-            case .magicSquare, .knightsTour: 2
+            case .magicSquare, .knightsTour, .sudoku: 2
             case .relaySowing: RelaySowingPracticeGenerator.recipeVersion
             case .millPlacement: MillPlacementGenerator.recipeVersion
             }
@@ -60,6 +63,9 @@ public enum PracticeWireV2 {
         public let symbols: [Int]
         public let target: Int?
         public let givens: [Int?]
+        /// Sudoku only: stable engine box index per row-major cell. Other
+        /// numeric families omit this metadata, preserving their wire bytes.
+        public let regions: [Int]?
         public let conflicts: [Int]
         public let solved: Bool
     }
@@ -113,6 +119,8 @@ public enum PracticeWireV2 {
             return .rejected(.invalidInput)
         }
         switch request.family {
+        case .sudoku:
+            return numeric(request, seed: seed, kind: .sudoku)
         case .magicSquare, .knightsTour:
             return numeric(request, seed: seed, kind: request.family == .magicSquare ? .magicSquare : .knightsTour)
         case .relaySowing:
@@ -147,10 +155,21 @@ public enum PracticeWireV2 {
             guard let entries = request.entries, !entries.isEmpty, entries.count <= 100,
                   entries.allSatisfy({ $0.map { (1...100).contains($0) } ?? true })
             else { return .rejected(.invalidInput) }
+            // Sudoku V2 is specifically the existing calibrated 9×9 family.
+            // Reject wrong cardinality/digits before invoking any generator.
+            if kind == .sudoku {
+                guard entries.count == Sudoku.size * Sudoku.size,
+                      entries.allSatisfy({ $0.map { (1...Sudoku.size).contains($0) } ?? true })
+                else { return .rejected(.invalidInput) }
+            }
             puzzle = CalibratedPuzzleGenerator.replay(kind: kind, difficulty: request.difficulty, seed: seed)
         }
         guard let puzzle, puzzle.kind == kind, puzzle.difficulty == request.difficulty,
               request.operation == .generate || puzzle.seed == seed else { return .rejected(.unavailable) }
+        // Do not silently admit a miniature or variant board through this route.
+        if kind == .sudoku {
+            guard puzzle.size == Sudoku.size, puzzle.layout == nil else { return .rejected(.unavailable) }
+        }
         let entries = request.entries ?? puzzle.startEntries
         guard entries.count == puzzle.cellCount,
               zip(puzzle.givens, entries).allSatisfy({ $0 == nil || $0 == $1 }),
@@ -160,8 +179,10 @@ public enum PracticeWireV2 {
         // is used internally only for exact completion, as native practice
         // already does; no answer is exported anywhere in the response.
         let target = kind == .magicSquare ? puzzle.size * (puzzle.cellCount + 1) / 2 : nil
+        let regions: [Int]? = kind == .sudoku
+            ? (0..<puzzle.cellCount).map { Sudoku.box($0 / puzzle.size, $0 % puzzle.size) } : nil
         return .accepted(request, seed: puzzle.seed, numeric: .init(size: puzzle.size, symbols: puzzle.symbols,
-            target: target, givens: puzzle.givens, conflicts: Rules.conflicts(in: puzzle, entries: entries).sorted(),
+            target: target, givens: puzzle.givens, regions: regions, conflicts: Rules.conflicts(in: puzzle, entries: entries).sorted(),
             solved: entries == puzzle.solution.map(Optional.some)))
     }
 

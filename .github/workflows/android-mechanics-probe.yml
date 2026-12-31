@@ -9,6 +9,9 @@ on:
       - 'tools/android-abi-probe.sh'
       - 'tools/check_android_elf.py'
       - 'tools/test_check_android_elf.py'
+      - 'Sources/PuzzleMechanics/PracticeWireV2.swift'
+      - 'interop/practice_wire_smoke.c'
+      - 'interop/jni/test/com/mohanpednekar/puzzlemechanics/NativePracticeSmoke.java'
   workflow_dispatch:
 
 permissions:

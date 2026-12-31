@@ -24,3 +24,37 @@ competitive authority is included. The response has exactly one family
 payload or an error. Consumers should store only the accepted recipe and
 input history, not server-derived completion. All generation should be
 off the UI thread. The additive C symbol `practice_wire_v1_handle` and Java `handlePractice` expose this contract through the same bounded, caller-owned buffers. The existing board symbol and method remain unchanged. The host C/JNI tests check direct fixture parity, exact unsigned seeds, schema separation and bounded errors; Android cross-link verifies both exported symbol pairs. Device execution and app packaging are still separate future proofs.
+
+
+## Schema 2 input-only numeric Sudoku
+
+The existing separate `practice_wire_v2_handle` / Java `handlePracticeV2`
+contract adds the neutral `sudoku` family, recipe 2. Only the existing
+proof-calibrated Beginner, Easy and Medium bands are admitted. Hard and
+Expert are unsupported; the on-demand generator remains bounded to its
+existing 32-candidate search and may return unavailable. The exact accepted
+seed must be used for evaluation/replay, which never advances a seed.
+
+The route is the existing classic 9×9 generator, not the independent
+4×4 miniature, jigsaw Sudoku or a newly calibrated recipe. Evaluation
+requires exactly 81 nullable entries; non-null entries must be integers
+1 through 9, and supplied inputs cannot contain tactical moves. Shape and
+digit bounds are checked before replay; locked clues and accepted puzzle
+identity are then verified against the real generator. The numeric response
+contains size 9, symbols 1 through 9, givens, conflicts, solved and a
+Sudoku-only optional region vector: 81 row-major cells mapped to the
+existing engine's 3×3 box indices 0 through 8. The optional region field is
+omitted for all other numeric families, retaining their existing response
+bytes. Sudoku has no target field. No answer, player state, provider data
+or competitive result is exported. The unchanged rule evaluator supplies
+conflicts and the existing unique solution is used internally only for
+exact completion. No consumer-side solver is required.
+
+Swift tests compare the real calibrated generation/replay and rule conflicts
+across all admitted bands, including locked clues, terminal solve and
+wrong shapes/unsupported bands. Existing C and JNI smoke use the same
+bounded symbols to test actual Sudoku direct-C byte parity, exact accepted
+seed and given-entry replay, guard buffers and malformed shape rejection.
+The legacy generation/PracticeWire V1 contracts and other V2 family/recipe
+semantics are unchanged. No consumer pin, game release or device claim
+is made by this engine addition.
