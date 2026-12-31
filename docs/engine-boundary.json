@@ -27,6 +27,7 @@
     "MoveDifficultyProof.swift",
     "Moves.swift",
     "Nonogram.swift",
+    "NumberPyramid.swift",
     "PandiagonalSquare.swift",
     "PegSolitaire.swift",
     "PracticeWire.swift",
