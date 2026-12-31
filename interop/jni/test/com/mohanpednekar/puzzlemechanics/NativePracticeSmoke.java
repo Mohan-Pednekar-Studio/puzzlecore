@@ -75,6 +75,31 @@ public final class NativePracticeSmoke {
             +"\"difficulty\":\"beginner\",\"seed\":\"1\",\"entries\":[1]}").getBytes(StandardCharsets.UTF_8);
         String denied=json(PuzzleMechanicsNative.handlePracticeV2(malformed));
         check(denied.contains("\"error\":\"invalidInput\"")&&!denied.contains("\"numeric\""),"wrong Sudoku entry count rejected");
+        for(String band : new String[]{"beginner","easy"}) {
+            byte[] latin=("{\"schemaVersion\":2,\"operation\":\"generate\",\"family\":\"latinSquare\",\"recipeVersion\":2,"
+                +"\"difficulty\":\""+band+"\",\"seed\":\"42\"}").getBytes(StandardCharsets.UTF_8);
+            byte[] latinBoard=PuzzleMechanicsNative.handlePracticeV2(latin);
+            check(Arrays.equals(latinBoard,Files.readAllBytes(Paths.get(args[0]+".latin."+band))),"Latin V2 C byte parity "+band);
+            String latinShown=json(latinBoard);
+            check(latinShown.contains("\"family\":\"latinSquare\"")&&latinShown.contains("\"numeric\":")&&
+                !latinShown.contains("\"solution\"")&&!latinShown.contains("\"target\"")&&!latinShown.contains("\"regions\"")&&!latinShown.contains("\"error\""),
+                "actual answer-free Latin Square");
+            int ls=latinShown.indexOf("\"seed\":\""), lg=latinShown.indexOf("\"givens\":[");
+            check(ls>=0&&lg>=0,"actual accepted seed and visible givens");
+            ls+="\"seed\":\"".length();lg+="\"givens\":".length();
+            int lse=latinShown.indexOf('"',ls),lge=latinShown.indexOf(']',lg);
+            check(lse>ls&&lge>lg,"bounded replay fields");
+            byte[] replay=("{\"schemaVersion\":2,\"operation\":\"evaluate\",\"family\":\"latinSquare\",\"recipeVersion\":2,"
+                +"\"difficulty\":\""+band+"\",\"seed\":\""+latinShown.substring(ls,lse)+"\",\"entries\":"
+                +latinShown.substring(lg,lge+1)+"}").getBytes(StandardCharsets.UTF_8);
+            check(Arrays.equals(latinBoard,PuzzleMechanicsNative.handlePracticeV2(replay)),"Latin accepted-seed replay "+band);
+            check(json(PuzzleMechanicsNative.handlePractice(latin)).contains("\"error\":\"invalidRequest\""),"V1 rejects Latin V2");
+        }
+        byte[] badLatin=("{\"schemaVersion\":2,\"operation\":\"evaluate\",\"family\":\"latinSquare\",\"recipeVersion\":2,"
+            +"\"difficulty\":\"beginner\",\"seed\":\"42\",\"entries\":[1]}").getBytes(StandardCharsets.UTF_8);
+        String latinDenied=json(PuzzleMechanicsNative.handlePracticeV2(badLatin));
+        check(latinDenied.contains("\"error\":\"invalidInput\"")&&!latinDenied.contains("\"numeric\""),"wrong Latin cardinality rejected");
+        System.out.println("Latin Square V2 JNI smoke: two real bands, C byte parity, replay and shape rejection passed.");
         System.out.println("Sudoku V2 JNI smoke: actual answer-free C parity, exact entry replay and shape rejection passed.");
         System.out.println("Practice v2 JNI smoke: actual answer-free bytes match direct C, mutual schema rejection and bounded ownership passed.");
         System.out.println("Practice JNI smoke: direct C byte parity, independent buffer, legacy separation and bounded errors passed.");
