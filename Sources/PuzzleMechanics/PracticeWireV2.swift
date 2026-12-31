@@ -34,8 +34,8 @@ public enum PracticeWireV2 {
             case .knightsTour: [.beginner, .easy, .medium, .hard].filter {
                 CalibratedPuzzleGenerator.supports($0, for: .knightsTour)
             }
-            case .relaySowing: RelaySowingPracticeGenerator.supportedDifficulties
-            case .millPlacement: MillPlacementGenerator.supportedDifficulties
+            case .relaySowing: [.beginner, .easy].filter(RelaySowingPracticeGenerator.supportedDifficulties.contains)
+            case .millPlacement: [.beginner, .easy].filter(MillPlacementGenerator.supportedDifficulties.contains)
             }
         }
         public var recipeVersion: Int {

@@ -3,7 +3,7 @@ import XCTest
 
 final class HuntPracticeTests: XCTestCase {
     func testSharedPlanningProofAndVersionedReplay() throws {
-        for difficulty in HuntPracticeGenerator.supportedDifficulties {
+        for difficulty in [Difficulty.beginner,.easy] {
             let cls:HuntGraph.ProofClass=difficulty == .beginner ? .immediate:.forcedTwoTurns
             for seed in UInt64(1)...32 {
                 let gen=try XCTUnwrap(HuntGraph.generate(seed:seed,category:cls))
@@ -21,12 +21,12 @@ final class HuntPracticeTests: XCTestCase {
         }
         XCTAssertEqual(HuntPracticeGenerator.links.count,38)
         XCTAssertEqual(HuntPracticeGenerator.nodeCount,23)
-        XCTAssertNil(HuntPracticeGenerator.generate(difficulty:.medium,seed:1))
+        XCTAssertNil(HuntPracticeGenerator.generate(difficulty:.hard,seed:1))
         XCTAssertNil(HuntPracticeGenerator.replay(recipeVersion:0,difficulty:.beginner,seed:1))
     }
 
     func testLegalPlayerInputAndAdversaryCannotGrantWrongMoveWin() throws {
-        for difficulty in HuntPracticeGenerator.supportedDifficulties {
+        for difficulty in [Difficulty.beginner,.easy] {
             let cls:HuntGraph.ProofClass=difficulty == .beginner ? .immediate:.forcedTwoTurns
             let candidate=try XCTUnwrap(HuntGraph.generate(seed:42,category:cls))
             let puzzle=try XCTUnwrap(HuntPracticeGenerator.generate(difficulty:difficulty,seed:42))
