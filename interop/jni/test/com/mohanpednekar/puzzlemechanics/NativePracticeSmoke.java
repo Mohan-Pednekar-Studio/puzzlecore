@@ -125,6 +125,36 @@ public final class NativePracticeSmoke {
         String binaryDenied=json(PuzzleMechanicsNative.handlePracticeV2(badBinary));
         check(binaryDenied.contains("\"error\":\"invalidInput\"")&&!binaryDenied.contains("\"numeric\""),"wrong Binary cardinality rejected");
         System.out.println("Binary Puzzle V2 JNI smoke: two real bands, C byte parity, replay and shape rejection passed.");
+        for(String band : new String[]{"beginner","easy"}) {
+            byte[] futoshiki=null, futoshikiBoard=null;
+            for(int root=1;root<=8;root++){
+                futoshiki=("{\"schemaVersion\":2,\"operation\":\"generate\",\"family\":\"futoshiki\",\"recipeVersion\":2,"
+                    +"\"difficulty\":\""+band+"\",\"seed\":\""+root+"\"}").getBytes(StandardCharsets.UTF_8);
+                futoshikiBoard=PuzzleMechanicsNative.handlePracticeV2(futoshiki);
+                if(!json(futoshikiBoard).contains("\"error\":\"unavailable\""))break;
+            }
+            check(futoshikiBoard!=null&&!json(futoshikiBoard).contains("\"error\""),"Bounded Futoshiki witness "+band);
+            check(Arrays.equals(futoshikiBoard,Files.readAllBytes(Paths.get(args[0]+".futoshiki."+band))),"Futoshiki V2 C byte parity "+band);
+            String futoshikiShown=json(futoshikiBoard);
+            check(futoshikiShown.contains("\"family\":\"futoshiki\"")&&futoshikiShown.contains("\"numeric\":")&&futoshikiShown.contains("\"inequalities\":[{")&&futoshikiShown.contains("\"less\":")&&futoshikiShown.contains("\"greater\":")&&
+                !futoshikiShown.contains("\"solution\"")&&!futoshikiShown.contains("\"target\"")&&!futoshikiShown.contains("\"regions\"")&&!futoshikiShown.contains("\"error\""),
+                "actual answer-free Futoshiki");
+            int ls=futoshikiShown.indexOf("\"seed\":\""), lg=futoshikiShown.indexOf("\"givens\":[");
+            check(ls>=0&&lg>=0,"actual accepted seed and visible givens");
+            ls+="\"seed\":\"".length();lg+="\"givens\":".length();
+            int lse=futoshikiShown.indexOf('"',ls),lge=futoshikiShown.indexOf(']',lg);
+            check(lse>ls&&lge>lg,"bounded replay fields");
+            byte[] replay=("{\"schemaVersion\":2,\"operation\":\"evaluate\",\"family\":\"futoshiki\",\"recipeVersion\":2,"
+                +"\"difficulty\":\""+band+"\",\"seed\":\""+futoshikiShown.substring(ls,lse)+"\",\"entries\":"
+                +futoshikiShown.substring(lg,lge+1)+"}").getBytes(StandardCharsets.UTF_8);
+            check(Arrays.equals(futoshikiBoard,PuzzleMechanicsNative.handlePracticeV2(replay)),"Futoshiki accepted-seed replay "+band);
+            check(json(PuzzleMechanicsNative.handlePractice(futoshiki)).contains("\"error\":\"invalidRequest\""),"V1 rejects Futoshiki V2");
+        }
+        byte[] badFutoshiki=("{\"schemaVersion\":2,\"operation\":\"evaluate\",\"family\":\"futoshiki\",\"recipeVersion\":2,"
+            +"\"difficulty\":\"beginner\",\"seed\":\"314\",\"entries\":[1]}").getBytes(StandardCharsets.UTF_8);
+        String futoshikiDenied=json(PuzzleMechanicsNative.handlePracticeV2(badFutoshiki));
+        check(futoshikiDenied.contains("\"error\":\"invalidInput\"")&&!futoshikiDenied.contains("\"numeric\""),"wrong Futoshiki cardinality rejected");
+        System.out.println("Futoshiki V2 JNI smoke: two real bands, C byte parity, replay and shape rejection passed.");
         System.out.println("Sudoku V2 JNI smoke: actual answer-free C parity, exact entry replay and shape rejection passed.");
         System.out.println("Practice v2 JNI smoke: actual answer-free bytes match direct C, mutual schema rejection and bounded ownership passed.");
         System.out.println("Practice JNI smoke: direct C byte parity, independent buffer, legacy separation and bounded errors passed.");
