@@ -36,6 +36,7 @@ final class PracticeWireV2Tests: XCTestCase {
                 let puzzle = try XCTUnwrap(CalibratedPuzzleGenerator.replay(kind: kind, difficulty: band, seed: seed))
                 XCTAssertEqual(visible.givens, puzzle.givens)
                 XCTAssertEqual(visible.symbols, puzzle.symbols)
+                XCTAssertNil(visible.regions, "Existing numeric families must omit Sudoku-only metadata")
                 XCTAssertEqual(visible.target, family == .magicSquare ? puzzle.size * (puzzle.cellCount + 1) / 2 : nil)
                 XCTAssertFalse(visible.solved)
                 XCTAssertEqual(try noAnswer(request(family, band, seed, .evaluate, entries: puzzle.startEntries)), generated)

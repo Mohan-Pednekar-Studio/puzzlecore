@@ -13,6 +13,15 @@ static int contains(const uint8_t *data,uint32_t n,const char *text) {
     return 0;
 }
 
+// Find bounded canonical JSON tokens for the smoke replay. No rule
+// implementation or answer extraction is needed by the C consumer.
+static const uint8_t *find_text(const uint8_t *data,uint32_t n,const char *text) {
+    const size_t m=strlen(text);
+    if(m>n)return NULL;
+    for(size_t i=0;i<=n-m;i++)if(memcmp(data+i,text,m)==0)return data+i+m;
+    return NULL;
+}
+
 int main(int argc,char **argv) {
     const char *request="{\"schemaVersion\":1,\"operation\":\"generate\",\"family\":\"huntGraph\",\"recipeVersion\":1,\"difficulty\":\"beginner\",\"seed\":\"18446744073709551615\"}";
     uint32_t n=0,m=0;
@@ -74,6 +83,46 @@ int main(int argc,char **argv) {
         assert(fwrite(a,1,n,fixture)==n);
         assert(fclose(fixture)==0);
     }
+    // Additive Sudoku V2: the actual 9×9 board returns only givens and
+    // region geometry. Replay exact accepted seed and initial entries.
+    const char *sudoku="{\"schemaVersion\":2,\"operation\":\"generate\",\"family\":\"sudoku\",\"recipeVersion\":2,\"difficulty\":\"beginner\",\"seed\":\"1\"}";
+    memset(a,0xA5,sizeof a);memset(b,0xA5,sizeof b);
+    assert(practice_wire_v2_handle((const uint8_t*)sudoku,(uint32_t)strlen(sudoku),a,
+      PUZZLE_WIRE_V1_MAX_RESPONSE_BYTES,&n)==PUZZLE_WIRE_V1_OK);
+    assert(n>0 && n<=PUZZLE_WIRE_V1_MAX_RESPONSE_BYTES && a[n]==0xA5);
+    assert(contains(a,n,"\"family\":\"sudoku\"") && contains(a,n,"\"size\":9") &&
+      contains(a,n,"\"regions\":[") && !contains(a,n,"\"solution\"") && !contains(a,n,"\"error\""));
+    const uint8_t *seed=find_text(a,n,"\"seed\":\"");
+    const uint8_t *givens=find_text(a,n,"\"givens\":");
+    assert(seed!=NULL && givens!=NULL && givens<a+n && *givens=='[');
+    const uint8_t *seed_end=memchr(seed,'"',(size_t)(a+n-seed));
+    const uint8_t *givens_end=memchr(givens,']',(size_t)(a+n-givens));
+    assert(seed_end!=NULL && seed_end>seed && seed_end-seed<=20 && givens_end!=NULL);
+    char evaluate[4096];
+    int evaluation_length=snprintf(evaluate,sizeof evaluate,
+      "{\"schemaVersion\":2,\"operation\":\"evaluate\",\"family\":\"sudoku\",\"recipeVersion\":2,\"difficulty\":\"beginner\",\"seed\":\"%.*s\",\"entries\":%.*s}",
+      (int)(seed_end-seed),(const char*)seed,(int)(givens_end-givens+1),(const char*)givens);
+    assert(evaluation_length>0 && (size_t)evaluation_length<sizeof evaluate);
+    assert(practice_wire_v2_handle((const uint8_t*)evaluate,(uint32_t)evaluation_length,b,
+      PUZZLE_WIRE_V1_MAX_RESPONSE_BYTES,&m)==PUZZLE_WIRE_V1_OK);
+    assert(n==m && memcmp(a,b,n)==0 && b[m]==0xA5);
+    guarded=0x7f;
+    assert(practice_wire_v2_handle((const uint8_t*)sudoku,(uint32_t)strlen(sudoku),&guarded,1,&m)
+      ==PUZZLE_WIRE_V1_INSUFFICIENT_CAPACITY && m==n && guarded==0x7f);
+    const char *bad_sudoku="{\"schemaVersion\":2,\"operation\":\"evaluate\",\"family\":\"sudoku\",\"recipeVersion\":2,\"difficulty\":\"beginner\",\"seed\":\"1\",\"entries\":[1]}";
+    assert(practice_wire_v2_handle((const uint8_t*)bad_sudoku,(uint32_t)strlen(bad_sudoku),b,
+      PUZZLE_WIRE_V1_MAX_RESPONSE_BYTES,&m)==PUZZLE_WIRE_V1_OK &&
+      contains(b,m,"\"error\":\"invalidInput\"") && !contains(b,m,"\"numeric\""));
+    if(argc==2){
+        char sidecar[4096];
+        int length=snprintf(sidecar,sizeof sidecar,"%s.sudoku",argv[1]);
+        assert(length>0 && (size_t)length<sizeof sidecar);
+        FILE *fixture=fopen(sidecar,"wb");
+        assert(fixture!=NULL);
+        assert(fwrite(a,1,n,fixture)==n);
+        assert(fclose(fixture)==0);
+    }
+    puts("Sudoku V2 C ABI: actual answer-free 9x9 geometry, accepted-seed replay, shape and buffer proof passed.");
     puts("Practice v2 C ABI: actual answer-free generation, deterministic bytes, buffers and mutual version rejection passed.");
     puts("Practice C ABI: exact deterministic bytes, UInt64, bounded response and schema separation passed.");
     return 0;
