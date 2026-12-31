@@ -8,7 +8,7 @@ public enum PracticeWireV2 {
     public static let schemaVersion = 2
     public static let maximumRequestBytes = 4096
     public enum Family: String, Codable, CaseIterable, Sendable {
-        case magicSquare, knightsTour, relaySowing, millPlacement, sudoku, latinSquare, binaryPuzzle, futoshiki
+        case magicSquare, knightsTour, relaySowing, millPlacement, sudoku, latinSquare, binaryPuzzle, futoshiki, skyscrapers
         // Exposed on-demand transport bands, not a claim that other engine
         // calibration or future expensive/prewarmed bands are impossible.
         public var supportedDifficulties: [Difficulty] {
@@ -18,6 +18,9 @@ public enum PracticeWireV2 {
             }
             case .binaryPuzzle: [.beginner, .medium].filter {
                 CalibratedPuzzleGenerator.supports($0, for: .takuzu)
+            }
+            case .skyscrapers: [.beginner, .easy].filter {
+                CalibratedPuzzleGenerator.supports($0, for: .skyscrapers)
             }
             case .futoshiki: [.beginner, .easy].filter {
                 CalibratedPuzzleGenerator.supports($0, for: .futoshiki)
@@ -37,7 +40,7 @@ public enum PracticeWireV2 {
         }
         public var recipeVersion: Int {
             switch self {
-            case .magicSquare, .knightsTour, .sudoku, .latinSquare, .binaryPuzzle, .futoshiki: 2
+            case .magicSquare, .knightsTour, .sudoku, .latinSquare, .binaryPuzzle, .futoshiki, .skyscrapers: 2
             case .relaySowing: RelaySowingPracticeGenerator.recipeVersion
             case .millPlacement: MillPlacementGenerator.recipeVersion
             }
@@ -77,6 +80,10 @@ public enum PracticeWireV2 {
         public let regions: [Int]?
         /// Futoshiki only: existing directed adjacent-cell clues, not answers.
         public let inequalities: [Inequality]?
+        /// Skyscrapers only: [left,right] per row and [top,bottom] per
+        /// column. Zero means no clue. Both arrays are engine-owned.
+        public let rowClues: [[Int]]?
+        public let columnClues: [[Int]]?
         public let conflicts: [Int]
         public let solved: Bool
     }
@@ -136,6 +143,8 @@ public enum PracticeWireV2 {
             return binary(request, seed: seed)
         case .futoshiki:
             return numeric(request, seed: seed, kind: .futoshiki)
+        case .skyscrapers:
+            return numeric(request, seed: seed, kind: .skyscrapers)
         case .latinSquare:
             return numeric(request, seed: seed, kind: .latinSquare)
         case .magicSquare, .knightsTour:
@@ -193,6 +202,11 @@ public enum PracticeWireV2 {
                       entries.allSatisfy({ $0.map { (1...size).contains($0) } ?? true })
                 else { return .rejected(.invalidInput) }
             }
+            if kind == .skyscrapers {
+                guard let size = skyscraperSizes.first(where: { $0 * $0 == entries.count }),
+                      entries.allSatisfy({ $0.map { (1...size).contains($0) } ?? true })
+                else { return .rejected(.invalidInput) }
+            }
             puzzle = CalibratedPuzzleGenerator.replay(kind: kind, difficulty: request.difficulty, seed: seed)
         }
         guard let puzzle, puzzle.kind == kind, puzzle.difficulty == request.difficulty,
@@ -213,6 +227,12 @@ public enum PracticeWireV2 {
                   validFutoshikiSigns(puzzle.inequalities, size: puzzle.size)
             else { return .rejected(.unavailable) }
         }
+        if kind == .skyscrapers {
+            guard skyscraperSizes.contains(puzzle.size), puzzle.layout == nil, puzzle.cages == nil,
+                  puzzle.inequalities.isEmpty, puzzle.symbols == Array(1...puzzle.size),
+                  validSkyscraperClues(puzzle.rowClues, puzzle.columnClues, size: puzzle.size)
+            else { return .rejected(.unavailable) }
+        }
         let entries = request.entries ?? puzzle.startEntries
         guard entries.count == puzzle.cellCount,
               zip(puzzle.givens, entries).allSatisfy({ $0 == nil || $0 == $1 }),
@@ -226,8 +246,23 @@ public enum PracticeWireV2 {
             ? (0..<puzzle.cellCount).map { Sudoku.box($0 / puzzle.size, $0 % puzzle.size) } : nil
         return .accepted(request, seed: puzzle.seed, numeric: .init(size: puzzle.size, symbols: puzzle.symbols,
             target: target, givens: puzzle.givens, regions: regions,
-            inequalities: kind == .futoshiki ? puzzle.inequalities : nil, conflicts: Rules.conflicts(in: puzzle, entries: entries).sorted(),
+            inequalities: kind == .futoshiki ? puzzle.inequalities : nil,
+            rowClues: kind == .skyscrapers ? puzzle.rowClues : nil,
+            columnClues: kind == .skyscrapers ? puzzle.columnClues : nil,
+            conflicts: Rules.conflicts(in: puzzle, entries: entries).sorted(),
             solved: entries == puzzle.solution.map(Optional.some)))
+    }
+
+    // Both exposed Skyscrapers bands use legacy Beginner/Easy (4x4),
+    // Hard (6x6) and Expert (7x7), not a synthetic 5x5 variant.
+    private static let skyscraperSizes = [4, 6, 7]
+
+    private static func validSkyscraperClues(_ rows: [[Int]], _ columns: [[Int]], size: Int) -> Bool {
+        guard rows.count == size, columns.count == size else { return false }
+        let clues = rows + columns
+        return clues.allSatisfy { pair in
+            pair.count == 2 && pair.allSatisfy { (0...size).contains($0) }
+        } && clues.joined().contains(where: { $0 > 0 })
     }
 
     // These are the existing calibrated legacy source sizes, not new
@@ -284,7 +319,7 @@ public enum PracticeWireV2 {
         else { return .rejected(.invalidInput) }
         return .accepted(request, seed: puzzle.seed, numeric: .init(size: puzzle.size, symbols: puzzle.symbols,
             target: nil, givens: puzzle.givens, regions: nil, inequalities: nil,
-            conflicts: Rules.conflicts(in: puzzle, entries: entries).sorted(),
+            rowClues: nil, columnClues: nil, conflicts: Rules.conflicts(in: puzzle, entries: entries).sorted(),
             solved: entries == puzzle.solution.map(Optional.some)))
     }
 

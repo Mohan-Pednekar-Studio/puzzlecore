@@ -155,6 +155,36 @@ public final class NativePracticeSmoke {
         String futoshikiDenied=json(PuzzleMechanicsNative.handlePracticeV2(badFutoshiki));
         check(futoshikiDenied.contains("\"error\":\"invalidInput\"")&&!futoshikiDenied.contains("\"numeric\""),"wrong Futoshiki cardinality rejected");
         System.out.println("Futoshiki V2 JNI smoke: two real bands, C byte parity, replay and shape rejection passed.");
+        String[] skyBands={"beginner","easy","easy","easy"};
+        int[] skyRoots={1,1,23,26}, skySizes={4,4,6,7};
+        for(int i=0;i<skyBands.length;i++) {
+            String band=skyBands[i];
+            byte[] skyscrapers=("{\"schemaVersion\":2,\"operation\":\"generate\",\"family\":\"skyscrapers\",\"recipeVersion\":2,"
+                    +"\"difficulty\":\""+band+"\",\"seed\":\""+skyRoots[i]+"\"}").getBytes(StandardCharsets.UTF_8);
+            byte[] skyscrapersBoard=PuzzleMechanicsNative.handlePracticeV2(skyscrapers);
+            check(skyscrapersBoard!=null&&!json(skyscrapersBoard).contains("\"error\""),"Bounded Skyscrapers witness "+band);
+            check(Arrays.equals(skyscrapersBoard,Files.readAllBytes(Paths.get(args[0]+".skyscrapers."+band+"."+skyRoots[i]))),"Skyscrapers V2 C byte parity "+band);
+            String skyscrapersShown=json(skyscrapersBoard);
+            check(skyscrapersShown.contains("\"size\":"+skySizes[i]),"Observed Skyscrapers geometry "+band);
+            check(skyscrapersShown.contains("\"family\":\"skyscrapers\"")&&skyscrapersShown.contains("\"numeric\":")&&skyscrapersShown.contains("\"rowClues\":[[")&&skyscrapersShown.contains("\"columnClues\":[[")&&!skyscrapersShown.contains("\"inequalities\"")&&
+                !skyscrapersShown.contains("\"solution\"")&&!skyscrapersShown.contains("\"target\"")&&!skyscrapersShown.contains("\"regions\"")&&!skyscrapersShown.contains("\"error\""),
+                "actual answer-free Skyscrapers");
+            int ls=skyscrapersShown.indexOf("\"seed\":\""), lg=skyscrapersShown.indexOf("\"givens\":[");
+            check(ls>=0&&lg>=0,"actual accepted seed and visible givens");
+            ls+="\"seed\":\"".length();lg+="\"givens\":".length();
+            int lse=skyscrapersShown.indexOf('"',ls),lge=skyscrapersShown.indexOf(']',lg);
+            check(lse>ls&&lge>lg,"bounded replay fields");
+            byte[] replay=("{\"schemaVersion\":2,\"operation\":\"evaluate\",\"family\":\"skyscrapers\",\"recipeVersion\":2,"
+                +"\"difficulty\":\""+band+"\",\"seed\":\""+skyscrapersShown.substring(ls,lse)+"\",\"entries\":"
+                +skyscrapersShown.substring(lg,lge+1)+"}").getBytes(StandardCharsets.UTF_8);
+            check(Arrays.equals(skyscrapersBoard,PuzzleMechanicsNative.handlePracticeV2(replay)),"Skyscrapers accepted-seed replay "+band);
+            check(json(PuzzleMechanicsNative.handlePractice(skyscrapers)).contains("\"error\":\"invalidRequest\""),"V1 rejects Skyscrapers V2");
+        }
+        byte[] badSkyscrapers=("{\"schemaVersion\":2,\"operation\":\"evaluate\",\"family\":\"skyscrapers\",\"recipeVersion\":2,"
+            +"\"difficulty\":\"beginner\",\"seed\":\"314\",\"entries\":[1]}").getBytes(StandardCharsets.UTF_8);
+        String skyscrapersDenied=json(PuzzleMechanicsNative.handlePracticeV2(badSkyscrapers));
+        check(skyscrapersDenied.contains("\"error\":\"invalidInput\"")&&!skyscrapersDenied.contains("\"numeric\""),"wrong Skyscrapers cardinality rejected");
+        System.out.println("Skyscrapers V2 JNI smoke: two real bands, C byte parity, replay and shape rejection passed.");
         System.out.println("Sudoku V2 JNI smoke: actual answer-free C parity, exact entry replay and shape rejection passed.");
         System.out.println("Practice v2 JNI smoke: actual answer-free bytes match direct C, mutual schema rejection and bounded ownership passed.");
         System.out.println("Practice JNI smoke: direct C byte parity, independent buffer, legacy separation and bounded errors passed.");

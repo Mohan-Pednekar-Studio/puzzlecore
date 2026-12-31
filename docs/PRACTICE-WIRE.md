@@ -129,3 +129,24 @@ Prior V1 and V2 routes omit the optional inequality field and keep their
 existing inputs and response shape. The shared C/JNI signatures, bounds,
 ownership and schema version remain unchanged. No consumer pin or rollout
 is included.
+
+## Schema 2 input-only Skyscrapers
+
+Family `skyscrapers`, recipe 2, uses the existing neutral Latin-square
+visibility rules and calibrated Beginner and Easy bands. The existing source
+recipes bound the board to 4×4, 6×6 or 7×7 (no artificial 5×5 route).
+Actual measured witnesses include Beginner 4×4 and Easy 4×4, 6×6, 7×7;
+not every bounded size is promised in both bands.
+As with every on-demand calibrated family, generation may return unavailable
+and must execute off the UI thread.
+
+The optional numeric fields `rowClues` and `columnClues` are engine-owned
+ordered pairs, left/right per row and top/bottom per column. Each array
+contains exactly size pairs with integer clue values 0...size (zero means
+no clue); at least one actual clue is present. Digits are 1...size.
+Only complete nullable entries at the accepted seed and exact band are
+accepted on evaluation, locked givens remain immutable, and existing
+rule evaluation/unique completion are used. No caller clues, answer or
+other family metadata enter the request. Neither array appears on any
+previous V2 family; existing V1 ABI, both C/JNI signatures, bounds and
+ownership remain untouched. No consumer pin or app activation is included.
