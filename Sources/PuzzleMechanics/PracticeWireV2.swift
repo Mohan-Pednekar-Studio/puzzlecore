@@ -8,7 +8,7 @@ public enum PracticeWireV2 {
     public static let schemaVersion = 2
     public static let maximumRequestBytes = 4096
     public enum Family: String, Codable, CaseIterable, Sendable {
-        case magicSquare, knightsTour, relaySowing, millPlacement, sudoku, latinSquare, binaryPuzzle, futoshiki, skyscrapers
+        case magicSquare, knightsTour, relaySowing, millPlacement, sudoku, latinSquare, binaryPuzzle, futoshiki, skyscrapers, dots
         // Exposed on-demand transport bands, not a claim that other engine
         // calibration or future expensive/prewarmed bands are impossible.
         public var supportedDifficulties: [Difficulty] {
@@ -21,6 +21,9 @@ public enum PracticeWireV2 {
             }
             case .skyscrapers: [.beginner, .easy].filter {
                 CalibratedPuzzleGenerator.supports($0, for: .skyscrapers)
+            }
+            case .dots: [.beginner, .easy].filter {
+                CalibratedPuzzleGenerator.supports($0, for: .kropki)
             }
             case .futoshiki: [.beginner, .easy].filter {
                 CalibratedPuzzleGenerator.supports($0, for: .futoshiki)
@@ -40,7 +43,7 @@ public enum PracticeWireV2 {
         }
         public var recipeVersion: Int {
             switch self {
-            case .magicSquare, .knightsTour, .sudoku, .latinSquare, .binaryPuzzle, .futoshiki, .skyscrapers: 2
+            case .magicSquare, .knightsTour, .sudoku, .latinSquare, .binaryPuzzle, .futoshiki, .skyscrapers, .dots: 2
             case .relaySowing: RelaySowingPracticeGenerator.recipeVersion
             case .millPlacement: MillPlacementGenerator.recipeVersion
             }
@@ -84,6 +87,9 @@ public enum PracticeWireV2 {
         /// column. Zero means no clue. Both arrays are engine-owned.
         public let rowClues: [[Int]]?
         public let columnClues: [[Int]]?
+        /// Dots only: row-major public edge codes, right + 3 × down.
+        /// 0 absent, 1 consecutive, 2 double; absent interior edges are rules too.
+        public let dotLayout: [Int]?
         public let conflicts: [Int]
         public let solved: Bool
     }
@@ -145,6 +151,8 @@ public enum PracticeWireV2 {
             return numeric(request, seed: seed, kind: .futoshiki)
         case .skyscrapers:
             return numeric(request, seed: seed, kind: .skyscrapers)
+        case .dots:
+            return numeric(request, seed: seed, kind: .kropki)
         case .latinSquare:
             return numeric(request, seed: seed, kind: .latinSquare)
         case .magicSquare, .knightsTour:
@@ -207,6 +215,11 @@ public enum PracticeWireV2 {
                       entries.allSatisfy({ $0.map { (1...size).contains($0) } ?? true })
                 else { return .rejected(.invalidInput) }
             }
+            if kind == .kropki {
+                guard let size = dotsSizes(request.difficulty).first(where: { $0 * $0 == entries.count }),
+                      entries.allSatisfy({ $0.map { (1...size).contains($0) } ?? true })
+                else { return .rejected(.invalidInput) }
+            }
             puzzle = CalibratedPuzzleGenerator.replay(kind: kind, difficulty: request.difficulty, seed: seed)
         }
         guard let puzzle, puzzle.kind == kind, puzzle.difficulty == request.difficulty,
@@ -233,6 +246,14 @@ public enum PracticeWireV2 {
                   validSkyscraperClues(puzzle.rowClues, puzzle.columnClues, size: puzzle.size)
             else { return .rejected(.unavailable) }
         }
+        if kind == .kropki {
+            guard dotsSizes(request.difficulty).contains(puzzle.size),
+                  puzzle.cages == nil, puzzle.inequalities.isEmpty,
+                  puzzle.rowClues.isEmpty, puzzle.columnClues.isEmpty,
+                  puzzle.symbols == Array(1...puzzle.size),
+                  let layout = puzzle.layout, validDotLayout(layout, size: puzzle.size)
+            else { return .rejected(.unavailable) }
+        }
         let entries = request.entries ?? puzzle.startEntries
         guard entries.count == puzzle.cellCount,
               zip(puzzle.givens, entries).allSatisfy({ $0 == nil || $0 == $1 }),
@@ -249,8 +270,28 @@ public enum PracticeWireV2 {
             inequalities: kind == .futoshiki ? puzzle.inequalities : nil,
             rowClues: kind == .skyscrapers ? puzzle.rowClues : nil,
             columnClues: kind == .skyscrapers ? puzzle.columnClues : nil,
+            dotLayout: kind == .kropki ? puzzle.layout : nil,
             conflicts: Rules.conflicts(in: puzzle, entries: entries).sorted(),
             solved: entries == puzzle.solution.map(Optional.some)))
+    }
+
+    // Match only the sizes reachable by the existing calibrated legacy
+    // sources, not a new geometry selected by a consumer.
+    private static func dotsSizes(_ difficulty: Difficulty) -> [Int] {
+        switch difficulty {
+        case .beginner: [4, 5]
+        case .easy: [4, 5, 6, 7]
+        default: []
+        }
+    }
+
+    private static func validDotLayout(_ layout: [Int], size: Int) -> Bool {
+        guard layout.count == size * size else { return false }
+        return layout.enumerated().allSatisfy { i, code in
+            (0...8).contains(code) &&
+            (i % size != size - 1 || code % 3 == 0) &&
+            (i / size != size - 1 || code / 3 == 0)
+        }
     }
 
     // Both exposed Skyscrapers bands use legacy Beginner/Easy (4x4),
@@ -319,7 +360,7 @@ public enum PracticeWireV2 {
         else { return .rejected(.invalidInput) }
         return .accepted(request, seed: puzzle.seed, numeric: .init(size: puzzle.size, symbols: puzzle.symbols,
             target: nil, givens: puzzle.givens, regions: nil, inequalities: nil,
-            rowClues: nil, columnClues: nil, conflicts: Rules.conflicts(in: puzzle, entries: entries).sorted(),
+            rowClues: nil, columnClues: nil, dotLayout: nil, conflicts: Rules.conflicts(in: puzzle, entries: entries).sorted(),
             solved: entries == puzzle.solution.map(Optional.some)))
     }
 

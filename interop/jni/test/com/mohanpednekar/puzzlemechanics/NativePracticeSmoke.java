@@ -185,6 +185,36 @@ public final class NativePracticeSmoke {
         String skyscrapersDenied=json(PuzzleMechanicsNative.handlePracticeV2(badSkyscrapers));
         check(skyscrapersDenied.contains("\"error\":\"invalidInput\"")&&!skyscrapersDenied.contains("\"numeric\""),"wrong Skyscrapers cardinality rejected");
         System.out.println("Skyscrapers V2 JNI smoke: two real bands, C byte parity, replay and shape rejection passed.");
+        String[] dotsBands={"beginner","beginner","easy","easy","easy","easy"};
+        int[] dotsRoots={1,3,1,10,23,66}, dotsSizes={4,5,6,7,5,4};
+        for(int i=0;i<dotsBands.length;i++) {
+            String band=dotsBands[i];
+            byte[] dots=("{\"schemaVersion\":2,\"operation\":\"generate\",\"family\":\"dots\",\"recipeVersion\":2,"
+                    +"\"difficulty\":\""+band+"\",\"seed\":\""+dotsRoots[i]+"\"}").getBytes(StandardCharsets.UTF_8);
+            byte[] dotsBoard=PuzzleMechanicsNative.handlePracticeV2(dots);
+            check(dotsBoard!=null&&!json(dotsBoard).contains("\"error\""),"Bounded Dots witness "+band);
+            check(Arrays.equals(dotsBoard,Files.readAllBytes(Paths.get(args[0]+".dots."+band+"."+dotsRoots[i]))),"Dots V2 C byte parity "+band);
+            String dotsShown=json(dotsBoard);
+            check(dotsShown.contains("\"size\":"+dotsSizes[i]),"Observed Dots geometry "+band);
+            check(dotsShown.contains("\"family\":\"dots\"")&&dotsShown.contains("\"numeric\":")&&dotsShown.contains("\"dotLayout\":[")&&!dotsShown.contains("\"rowClues\"")&&!dotsShown.contains("\"columnClues\"")&&!dotsShown.contains("\"inequalities\"")&&
+                !dotsShown.contains("\"solution\"")&&!dotsShown.contains("\"target\"")&&!dotsShown.contains("\"regions\"")&&!dotsShown.contains("\"error\""),
+                "actual answer-free Dots");
+            int ls=dotsShown.indexOf("\"seed\":\""), lg=dotsShown.indexOf("\"givens\":[");
+            check(ls>=0&&lg>=0,"actual accepted seed and visible givens");
+            ls+="\"seed\":\"".length();lg+="\"givens\":".length();
+            int lse=dotsShown.indexOf('"',ls),lge=dotsShown.indexOf(']',lg);
+            check(lse>ls&&lge>lg,"bounded replay fields");
+            byte[] replay=("{\"schemaVersion\":2,\"operation\":\"evaluate\",\"family\":\"dots\",\"recipeVersion\":2,"
+                +"\"difficulty\":\""+band+"\",\"seed\":\""+dotsShown.substring(ls,lse)+"\",\"entries\":"
+                +dotsShown.substring(lg,lge+1)+"}").getBytes(StandardCharsets.UTF_8);
+            check(Arrays.equals(dotsBoard,PuzzleMechanicsNative.handlePracticeV2(replay)),"Dots accepted-seed replay "+band);
+            check(json(PuzzleMechanicsNative.handlePractice(dots)).contains("\"error\":\"invalidRequest\""),"V1 rejects Dots V2");
+        }
+        byte[] badDots=("{\"schemaVersion\":2,\"operation\":\"evaluate\",\"family\":\"dots\",\"recipeVersion\":2,"
+            +"\"difficulty\":\"beginner\",\"seed\":\"314\",\"entries\":[1]}").getBytes(StandardCharsets.UTF_8);
+        String dotsDenied=json(PuzzleMechanicsNative.handlePracticeV2(badDots));
+        check(dotsDenied.contains("\"error\":\"invalidInput\"")&&!dotsDenied.contains("\"numeric\""),"wrong Dots cardinality rejected");
+        System.out.println("Dots V2 JNI smoke: two real bands, C byte parity, replay and shape rejection passed.");
         System.out.println("Sudoku V2 JNI smoke: actual answer-free C parity, exact entry replay and shape rejection passed.");
         System.out.println("Practice v2 JNI smoke: actual answer-free bytes match direct C, mutual schema rejection and bounded ownership passed.");
         System.out.println("Practice JNI smoke: direct C byte parity, independent buffer, legacy separation and bounded errors passed.");

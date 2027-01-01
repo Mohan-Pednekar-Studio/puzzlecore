@@ -320,6 +320,58 @@ int main(int argc,char **argv) {
       PUZZLE_WIRE_V1_MAX_RESPONSE_BYTES,&m)==PUZZLE_WIRE_V1_OK &&
       contains(b,m,"\"error\":\"invalidInput\"") && !contains(b,m,"\"numeric\""));
     puts("Skyscrapers V2 C ABI: two actual calibrated bands, answer-free replay, shape and buffer proof passed.");
+    // Additive Dots uses both actual on-demand calibrated bands;
+    // only engine-owned adjacent-dot geometry are added. Replay only visible inputs.
+    const char *dots_bands[]={"beginner","beginner","easy","easy","easy","easy"};
+    const unsigned dots_roots[]={1,3,1,10,23,66};
+    const unsigned dots_sizes[]={4,5,6,7,5,4};
+    for(size_t i=0;i<sizeof dots_bands/sizeof dots_bands[0];i++){
+        char dots[4096];
+        // Both calibrated transport bands, using the measured fixed root.
+        int dots_len=snprintf(dots,sizeof dots,
+            "{\"schemaVersion\":2,\"operation\":\"generate\",\"family\":\"dots\",\"recipeVersion\":2,\"difficulty\":\"%s\",\"seed\":\"%u\"}",
+            dots_bands[i],dots_roots[i]);
+        assert(dots_len>0 && (size_t)dots_len<sizeof dots);
+        memset(a,0xA5,sizeof a);memset(b,0xA5,sizeof b);
+        assert(practice_wire_v2_handle((const uint8_t*)dots,(uint32_t)dots_len,a,
+          PUZZLE_WIRE_V1_MAX_RESPONSE_BYTES,&n)==PUZZLE_WIRE_V1_OK);
+        char size_field[40];
+        int size_length=snprintf(size_field,sizeof size_field,"\"size\":%u",dots_sizes[i]);
+        assert(size_length>0 && (size_t)size_length<sizeof size_field && contains(a,n,size_field));
+        assert(n>0 && n<=PUZZLE_WIRE_V1_MAX_RESPONSE_BYTES && a[n]==0xA5);
+        assert(contains(a,n,"\"family\":\"dots\"") && contains(a,n,"\"numeric\":") && contains(a,n,"\"dotLayout\":[") && !contains(a,n,"\"rowClues\"") && !contains(a,n,"\"columnClues\"") && !contains(a,n,"\"inequalities\"") &&
+          !contains(a,n,"\"solution\"") && !contains(a,n,"\"target\"") && !contains(a,n,"\"regions\"") &&
+          !contains(a,n,"\"error\""));
+        seed=find_text(a,n,"\"seed\":\"");givens=find_text(a,n,"\"givens\":");
+        assert(seed!=NULL && givens!=NULL && givens<a+n && *givens=='[');
+        seed_end=memchr(seed,'"',(size_t)(a+n-seed));
+        givens_end=memchr(givens,']',(size_t)(a+n-givens));
+        assert(seed_end!=NULL && seed_end>seed && seed_end-seed<=20 && givens_end!=NULL);
+        evaluation_length=snprintf(evaluate,sizeof evaluate,
+          "{\"schemaVersion\":2,\"operation\":\"evaluate\",\"family\":\"dots\",\"recipeVersion\":2,\"difficulty\":\"%s\",\"seed\":\"%.*s\",\"entries\":%.*s}",
+          dots_bands[i],(int)(seed_end-seed),(const char*)seed,(int)(givens_end-givens+1),(const char*)givens);
+        assert(evaluation_length>0 && (size_t)evaluation_length<sizeof evaluate);
+        assert(practice_wire_v2_handle((const uint8_t*)evaluate,(uint32_t)evaluation_length,b,
+          PUZZLE_WIRE_V1_MAX_RESPONSE_BYTES,&m)==PUZZLE_WIRE_V1_OK);
+        assert(n==m && memcmp(a,b,n)==0 && b[m]==0xA5);
+        guarded=0x7f;
+        assert(practice_wire_v2_handle((const uint8_t*)dots,(uint32_t)dots_len,&guarded,1,&m)
+          ==PUZZLE_WIRE_V1_INSUFFICIENT_CAPACITY && m==n && guarded==0x7f);
+        assert(practice_wire_v1_handle((const uint8_t*)dots,(uint32_t)dots_len,b,
+          PUZZLE_WIRE_V1_MAX_RESPONSE_BYTES,&m)==PUZZLE_WIRE_V1_OK && contains(b,m,"\"error\":\"invalidRequest\""));
+        if(argc==2){
+            char sidecar[4096];
+            int length=snprintf(sidecar,sizeof sidecar,"%s.dots.%s.%u",argv[1],dots_bands[i],dots_roots[i]);
+            assert(length>0 && (size_t)length<sizeof sidecar);
+            FILE *fixture=fopen(sidecar,"wb");
+            assert(fixture!=NULL);assert(fwrite(a,1,n,fixture)==n);assert(fclose(fixture)==0);
+        }
+    }
+    const char *bad_dots="{\"schemaVersion\":2,\"operation\":\"evaluate\",\"family\":\"dots\",\"recipeVersion\":2,\"difficulty\":\"beginner\",\"seed\":\"314\",\"entries\":[1]}";
+    assert(practice_wire_v2_handle((const uint8_t*)bad_dots,(uint32_t)strlen(bad_dots),b,
+      PUZZLE_WIRE_V1_MAX_RESPONSE_BYTES,&m)==PUZZLE_WIRE_V1_OK &&
+      contains(b,m,"\"error\":\"invalidInput\"") && !contains(b,m,"\"numeric\""));
+    puts("Dots V2 C ABI: two actual calibrated bands, answer-free replay, shape and buffer proof passed.");
     puts("Sudoku V2 C ABI: actual answer-free 9x9 geometry, accepted-seed replay, shape and buffer proof passed.");
     puts("Practice v2 C ABI: actual answer-free generation, deterministic bytes, buffers and mutual version rejection passed.");
     puts("Practice C ABI: exact deterministic bytes, UInt64, bounded response and schema separation passed.");
