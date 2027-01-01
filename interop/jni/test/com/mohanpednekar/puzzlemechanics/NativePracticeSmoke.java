@@ -309,8 +309,8 @@ public final class NativePracticeSmoke {
             String prefix="{\"schemaVersion\":2,\"family\":\""+family+"\",\"recipeVersion\":1,\"difficulty\":\""+band+"\",\"seed\":\"42\"";
             byte[] start=(prefix+",\"operation\":\"generate\"}").getBytes(StandardCharsets.UTF_8);
             byte[] board=PuzzleMechanicsNative.handlePracticeV2(start);
-            String shown=json(board);
-            check(shown.contains("\"leap\":")&&shown.contains("\"coordinateScale\":10000")&&shown.contains("\"status\":\"playing\"")&&!shown.contains("\"hint\"")&&!shown.contains("\"solution\"")&&!shown.contains("\"error\""),"Actual leap tactic "+family+" "+band);
+            String leapShown=json(board);
+            check(leapShown.contains("\"leap\":")&&leapShown.contains("\"coordinateScale\":10000")&&leapShown.contains("\"status\":\"playing\"")&&!leapShown.contains("\"hint\"")&&!leapShown.contains("\"solution\"")&&!leapShown.contains("\"error\""),"Actual leap tactic "+family+" "+band);
             check(Arrays.equals(board,Files.readAllBytes(Paths.get(args[0]+"."+family+"."+band+".42"))),"Leap tactic C/JNI byte parity");
             byte[] empty=(prefix+",\"operation\":\"evaluate\",\"moves\":[]}").getBytes(StandardCharsets.UTF_8);
             check(Arrays.equals(board,PuzzleMechanicsNative.handlePracticeV2(empty)),"Leap tactic empty history replay");
