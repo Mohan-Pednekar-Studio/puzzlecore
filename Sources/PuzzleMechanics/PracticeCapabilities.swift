@@ -58,11 +58,12 @@ public enum PracticeCapabilities {
                 version = LoopPracticeGenerator.recipeVersion
                 shape = .graphLinks; input = .links
             }
+            let extended = PracticeWireV2.Family(rawValue:family.rawValue).map { [route($0)] } ?? []
             return Family(id: family.rawValue, recipeVersion: version,
                           qualifiedBands: qualified.sorted(), renderer: shape,
                           routes: [WireRoute(schemaVersion: PracticeWire.schemaVersion,
                                             family: family.rawValue, recipeVersion: PracticeWire.recipeVersion,
-                                            bands: PracticeWire.supportedDifficulties.sorted(), input: input)])
+                                            bands: PracticeWire.supportedDifficulties.sorted(), input: input)] + extended)
         }
         let v2 = PracticeWireV2.Family.allCases.compactMap { family -> Family? in
             let qualified: [Difficulty], shape: Renderer
@@ -82,7 +83,7 @@ public enum PracticeCapabilities {
             case .ringMaze:
                 qualified = RingMazeGenerator.supportedDifficulties; shape = .ringPath
             case .magicSquare, .knightsTour, .sudoku, .latinSquare, .binaryPuzzle,
-                 .futoshiki, .skyscrapers, .dots, .jigsawSudoku, .sumCages, .cageMath, .nonogram, .queens, .lightUp, .loneNumbers, .pegSolitaire, .sowing, .storehouseSowing, .towerOfHanoi, .waterJugs, .slidingTiles:
+                 .futoshiki, .skyscrapers, .dots, .jigsawSudoku, .sumCages, .cageMath, .nonogram, .queens, .lightUp, .loneNumbers, .pegSolitaire, .sowing, .storehouseSowing, .towerOfHanoi, .waterJugs, .slidingTiles, .pandiagonal, .huntGraph:
                 return nil
             }
             return Family(id: family.rawValue, recipeVersion: family.recipeVersion,
@@ -123,16 +124,16 @@ public enum PracticeCapabilities {
         case .waterJugs: .waterJugs
         case .slidingTiles: .slidingTiles
         case .relaySowing, .millPlacement, .numberPyramid, .pretwa, .dashGuti,
-             .terhuchu, .tigerTrap, .seedCapture, .ringMaze: nil
+             .terhuchu, .tigerTrap, .seedCapture, .ringMaze, .pandiagonal, .huntGraph: nil
         }
     }
     private static func route(_ family: PracticeWireV2.Family) -> WireRoute {
         let input: Input
         switch family {
-        case .pretwa, .dashGuti, .terhuchu, .tigerTrap, .pegSolitaire, .sowing, .storehouseSowing, .towerOfHanoi, .waterJugs, .slidingTiles: input = .moves
+        case .huntGraph, .pretwa, .dashGuti, .terhuchu, .tigerTrap, .pegSolitaire, .sowing, .storehouseSowing, .towerOfHanoi, .waterJugs, .slidingTiles: input = .moves
         case .relaySowing, .millPlacement, .seedCapture, .ringMaze: input = .inputs
         case .magicSquare, .knightsTour, .sudoku, .latinSquare, .binaryPuzzle,
-             .futoshiki, .skyscrapers, .dots, .jigsawSudoku, .sumCages, .numberPyramid, .cageMath, .nonogram, .queens, .lightUp, .loneNumbers:
+             .futoshiki, .skyscrapers, .dots, .jigsawSudoku, .sumCages, .numberPyramid, .cageMath, .nonogram, .queens, .lightUp, .loneNumbers, .pandiagonal:
             input = .entries
         }
         return WireRoute(schemaVersion: PracticeWireV2.schemaVersion, family: family.rawValue,

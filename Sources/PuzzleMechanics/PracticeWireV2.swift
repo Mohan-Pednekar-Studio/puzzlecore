@@ -12,11 +12,13 @@ public enum PracticeWireV2 {
     private static let markGridMemo = AcceptedNumericPuzzleMemo(capacity: 8)
     private static let moveBoardMemo = AcceptedNumericPuzzleMemo(capacity: 8)
     public enum Family: String, Codable, CaseIterable, Sendable {
-        case magicSquare, knightsTour, relaySowing, millPlacement, sudoku, latinSquare, binaryPuzzle, futoshiki, skyscrapers, dots, jigsawSudoku, sumCages, numberPyramid, pretwa, dashGuti, terhuchu, tigerTrap, seedCapture, ringMaze, cageMath, nonogram, queens, lightUp, loneNumbers, pegSolitaire, sowing, storehouseSowing, towerOfHanoi, waterJugs, slidingTiles
+        case magicSquare, knightsTour, relaySowing, millPlacement, sudoku, latinSquare, binaryPuzzle, futoshiki, skyscrapers, dots, jigsawSudoku, sumCages, numberPyramid, pretwa, dashGuti, terhuchu, tigerTrap, seedCapture, ringMaze, cageMath, nonogram, queens, lightUp, loneNumbers, pegSolitaire, sowing, storehouseSowing, towerOfHanoi, waterJugs, slidingTiles, pandiagonal, huntGraph
         // Exposed on-demand transport bands, not a claim that other engine
         // calibration or future expensive/prewarmed bands are impossible.
         public var supportedDifficulties: [Difficulty] {
             switch self {
+            case .pandiagonal: PandiagonalPracticeGenerator.supportedDifficulties
+            case .huntGraph: HuntPracticeGenerator.supportedDifficulties
             case .pegSolitaire, .sowing, .storehouseSowing, .towerOfHanoi, .waterJugs, .slidingTiles:
                 moveBoardKind.map(CalibratedPuzzleGenerator.availableDifficulties(for:)) ?? []
             case .nonogram, .queens, .lightUp, .loneNumbers:
@@ -59,8 +61,8 @@ public enum PracticeWireV2 {
             case .knightsTour: [.beginner, .easy, .medium, .hard].filter {
                 CalibratedPuzzleGenerator.supports($0, for: .knightsTour)
             }
-            case .relaySowing: [.beginner, .easy].filter(RelaySowingPracticeGenerator.supportedDifficulties.contains)
-            case .millPlacement: [.beginner, .easy].filter(MillPlacementGenerator.supportedDifficulties.contains)
+            case .relaySowing: RelaySowingPracticeGenerator.supportedDifficulties
+            case .millPlacement: MillPlacementGenerator.supportedDifficulties
             }
         }
         fileprivate var moveBoardKind: PuzzleKind? {
@@ -91,10 +93,12 @@ public enum PracticeWireV2 {
             default: nil
             }
         }
-        fileprivate var acceptsMoves: Bool { leapGame != nil || self == .tigerTrap || moveBoardKind != nil }
+        fileprivate var acceptsMoves: Bool { leapGame != nil || self == .tigerTrap || self == .huntGraph || moveBoardKind != nil }
         public var recipeVersion: Int {
             switch self {
             case .magicSquare, .knightsTour, .sudoku, .latinSquare, .binaryPuzzle, .futoshiki, .skyscrapers, .dots, .jigsawSudoku, .sumCages, .cageMath, .nonogram, .queens, .lightUp, .loneNumbers, .pegSolitaire, .sowing, .storehouseSowing, .towerOfHanoi, .waterJugs, .slidingTiles: 2
+            case .pandiagonal: PandiagonalPracticeGenerator.recipeVersion
+            case .huntGraph: HuntPracticeGenerator.recipeVersion
             case .numberPyramid: NumberPyramidGenerator.recipeVersion
             case .pretwa, .dashGuti, .terhuchu: LeapGenerator.recipeVersion
             case .tigerTrap: TigerTrapGenerator.recipeVersion
@@ -265,6 +269,8 @@ public enum PracticeWireV2 {
         public let numeric: Numeric?
         public let markGrid: MarkGrid?
         public let moveBoard: MoveBoard?
+        public let square: PracticeWire.Square?
+        public let hunt: PracticeWire.Hunt?
         public let relay: Relay?
         public let mill: Mill?
         public let pyramid: Pyramid?
@@ -275,13 +281,13 @@ public enum PracticeWireV2 {
         public let error: Failure?
         fileprivate static func rejected(_ error: Failure) -> Self {
             .init(schemaVersion: PracticeWireV2.schemaVersion, family: nil, recipeVersion: nil,
-                  difficulty: nil, seed: nil, numeric: nil, markGrid: nil, moveBoard: nil, relay: nil, mill: nil, pyramid: nil, leap: nil, tiger: nil, seedCapture: nil, maze: nil, error: error)
+                  difficulty: nil, seed: nil, numeric: nil, markGrid: nil, moveBoard: nil, square: nil, hunt: nil, relay: nil, mill: nil, pyramid: nil, leap: nil, tiger: nil, seedCapture: nil, maze: nil, error: error)
         }
-        fileprivate static func accepted(_ request: Request, seed: UInt64, numeric: Numeric? = nil, markGrid: MarkGrid? = nil, moveBoard: MoveBoard? = nil,
+        fileprivate static func accepted(_ request: Request, seed: UInt64, numeric: Numeric? = nil, markGrid: MarkGrid? = nil, moveBoard: MoveBoard? = nil, square: PracticeWire.Square? = nil, hunt: PracticeWire.Hunt? = nil,
                                          relay: Relay? = nil, mill: Mill? = nil, pyramid: Pyramid? = nil, leap: Leap? = nil, tiger: Tiger? = nil, seedCapture: Seed? = nil, maze: Maze? = nil) -> Self {
             .init(schemaVersion: PracticeWireV2.schemaVersion, family: request.family,
                   recipeVersion: request.recipeVersion, difficulty: request.difficulty, seed: String(seed),
-                  numeric: numeric, markGrid: markGrid, moveBoard: moveBoard, relay: relay, mill: mill, pyramid: pyramid, leap: leap, tiger: tiger, seedCapture: seedCapture, maze: maze, error: nil)
+                  numeric: numeric, markGrid: markGrid, moveBoard: moveBoard, square: square, hunt: hunt, relay: relay, mill: mill, pyramid: pyramid, leap: leap, tiger: tiger, seedCapture: seedCapture, maze: maze, error: nil)
         }
     }
 
@@ -296,6 +302,14 @@ public enum PracticeWireV2 {
             return .rejected(.invalidInput)
         }
         switch request.family {
+        case .pandiagonal, .huntGraph:
+            guard request.inputs == nil else { return .rejected(.invalidInput) }
+            let family: PracticeWire.Family = request.family == .pandiagonal ? .pandiagonal : .huntGraph
+            let result = PracticeWire.execute(.init(family:family,operation:request.operation == .generate ? .generate : .evaluate,
+                recipeVersion:request.recipeVersion,difficulty:request.difficulty,seed:request.seed,entries:request.entries,
+                moves:request.moves?.map { .init(from:$0.from,to:$0.to) }),qualifiedBands:true)
+            if let error = result.error { return .rejected(Failure(rawValue:error.rawValue) ?? .unavailable) }
+            return .accepted(request,seed:seed,square:result.square,hunt:result.hunt)
         case .pegSolitaire, .sowing, .storehouseSowing, .towerOfHanoi, .waterJugs, .slidingTiles:
             guard let kind = request.family.moveBoardKind else { return .rejected(.invalidRequest) }
             return moveBoard(request, seed: seed, kind: kind)
@@ -922,7 +936,7 @@ public enum PracticeWireV2 {
     private static func tacticalInputs(_ request: Request, range: Range<Int>) -> [Int]? {
         guard request.entries == nil else { return nil }
         if request.operation == .generate { return [] }
-        let maximumTurns = request.difficulty == .beginner ? 1 : 2
+        let maximumTurns = request.difficulty == .beginner ? 1 : (request.difficulty == .medium ? 3 : 2)
         guard let inputs = request.inputs, inputs.count <= maximumTurns,
               inputs.allSatisfy(range.contains) else { return nil }
         return inputs

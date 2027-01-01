@@ -61,3 +61,12 @@ The neutral MoveRules and BoardOutcome enforce all moves, terminal states
 and limits; no winning move sequence is sent. Old response types omit
 moveBoard. Sliding Tiles remains a product-controlled preview unless the
 product manifest explicitly releases it on every supported platform.
+
+Five further already-qualified regional bands are available through V2:
+Pandiagonal medium/hard, Hunt Graph medium, Relay Sowing medium and Mill
+Placement medium. The older V1 public route retains exactly its original
+two-band acceptance; the shared private implementation accepts the existing
+qualified generator bands only when called by V2. Existing V2 tactical wire
+now allows the real third turn in Medium, rejects a fourth and uses the same
+deterministic defender/session. The capability inventory reports both wire
+routes against one family ID, never two puzzle implementations.

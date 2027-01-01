@@ -86,8 +86,8 @@ final class MorePracticeBandsTests: XCTestCase {
         XCTAssertEqual(PandiagonalPracticeGenerator.supportedDifficulties, [.beginner, .easy, .medium, .hard])
     }
 
-    func testNeutralWireKeepsItsTwoTacticalBands() {
-        XCTAssertEqual(PracticeWireV2.Family.relaySowing.supportedDifficulties, [.beginner, .easy])
-        XCTAssertEqual(PracticeWireV2.Family.millPlacement.supportedDifficulties, [.beginner, .easy])
+    func testNeutralWireAdmitsAllQualifiedTacticalBands() {
+        XCTAssertEqual(PracticeWireV2.Family.relaySowing.supportedDifficulties, [.beginner, .easy, .medium])
+        XCTAssertEqual(PracticeWireV2.Family.millPlacement.supportedDifficulties, [.beginner, .easy, .medium])
     }
 }
