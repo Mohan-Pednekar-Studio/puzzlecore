@@ -277,3 +277,65 @@ Unknown input geometry or caller-supplied clues, solution, and unadmitted
 bands fail closed. The internal bounded accepted-board memo avoids repeated
 calibration on moves without changing the deterministic engine or replay.
 No existing family, ABI or consumer pin is changed.
+
+## Explicit local Check v1 (Cage Math)
+
+A separate endpoint, `practice_check_v1_handle` in C,
+`PuzzleMechanicsNative.handlePracticeCheckV1(byte[])` in Java/Kotlin, and
+`PracticeCheckV1.handle(Data)` in Swift, uses the existing synchronous
+caller-owned 4096-byte request/65536-byte response ABI. It is not an action
+added to either PracticeWire v1 or v2; their existing request and response
+bytes, ABI symbols and operations remain unchanged.
+
+Only `cageMath` recipe 2 and its V2-admitted Beginner/Easy calibrated bands
+and dimensions are supported. The accepted decimal-string seed from V2
+generation/replay is required. Check validates the exact input length, allowed
+symbols, locked givens and accepted recipe using the same V2 replay admission.
+It compares **filled player entries** with the internally certified unique
+solution, not with rule-conflict positions. Blanks and locked givens are never
+counted as mistakes.
+
+For example, a Check request has exactly these fields (entries must be the
+actual accepted board's row-major input, including all locked givens):
+
+```json
+{"schemaVersion":1,"operation":"check","family":"cageMath","recipeVersion":2,"difficulty":"beginner","seed":"1","recordIdentity":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","entries":[null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null]}
+```
+
+The displayed input array above is illustrative; the engine rejects a missing
+or incorrect given. `recordIdentity` is the consumer's canonical 64-character
+lowercase hexadecimal durable record identity. A successful response contains
+only `{"schemaVersion":1,"wrongCount":N}`, never answer digits or error indices.
+
+A consumer that offers Remove must retain the exact preview tuple independently
+and request the separate `removeWrong` operation **only after explicit player
+confirmation**. The top-level request repeats the same snapshot fields
+(`family`, `recipeVersion`, `difficulty`, `seed`, `recordIdentity`,
+`entries`), changes `operation` to `removeWrong`, and adds `confirmed:true`
+and `preview`. The nested `preview` contains exactly these six snapshot fields
+and the observed integer `wrongCount`. The engine rejects a differing tuple
+or count, missing/false confirmation, unsupported family/shape, unknown fields,
+duplicate keys (including differently escaped equivalent keys), non-integer
+number tokens and malformed input. After replay and recomputation, the success
+response is exactly `{"entries":[...],"schemaVersion":1}`, containing only
+the submitted inputs with wrong player entries cleared to `null`. No solution
+values are supplied. Correct inputs and locked givens stay unchanged. A
+zero-count confirmed request returns the same inputs.
+
+The engine is pure and stateless. Neither a successful preview nor a Remove
+response writes or replaces a save. The consumer must retain the real preview,
+enforce the actual UI consent and scope, reject stale saves using atomic
+same-record comparison, and commit removal as one undoable edit; Keep is no
+write. The caller-supplied record identity is an equality fence, not a trusted
+proof of user consent, a cryptographic receipt, or a backend concurrency
+mechanism. This local practice-only interface is not suitable for authoritative
+competition or anti-cheating (an arbitrary client can make repeated queries).
+Exclude it from competitive routes. Untimed practice feedback and zero-cost
+disclosure are consumer UI responsibilities.
+
+Protocol rejections use the existing C success status with an error object
+containing only `schemaVersion` and `error`. Check errors are
+`requestTooLarge`, `invalidRequest`, `unsupportedSchema`,
+`invalidInputOrUnavailable`, or `staleOrUnconfirmedPreview`; no partial preview
+or removal data escapes on failure. Use a bounded off-UI-thread worker, just
+as for accepted V2 replay.

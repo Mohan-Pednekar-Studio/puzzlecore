@@ -21,4 +21,7 @@ public final class PuzzleMechanicsNative {
 
     /** Additional input-only practice schema v2; original v1 is unchanged. */
     public static native byte[] handlePracticeV2(byte[] request);
+
+    /** Local-only explicit Check; existing practice schemas are unchanged. */
+    public static native byte[] handlePracticeCheckV1(byte[] request);
 }

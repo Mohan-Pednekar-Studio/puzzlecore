@@ -448,6 +448,18 @@ public enum PracticeWireV2 {
             solved: entries == puzzle.solution.map(Optional.some)))
     }
 
+    /// Internal Check-only access to the very same certified accepted replay.
+    /// The old public evaluate path, request bytes and response stay unchanged.
+    static func cageMathPuzzleForCheck(difficulty: Difficulty, seed: String, entries: [Int?]) -> Puzzle? {
+        let admitted = execute(.init(family: .cageMath, operation: .evaluate,
+            recipeVersion: Family.cageMath.recipeVersion, difficulty: difficulty, seed: seed, entries: entries))
+        guard admitted.error == nil, admitted.numeric != nil, admitted.seed == seed,
+              let acceptedSeed = UInt64(seed) else { return nil }
+        // On WASI the cache is intentionally disabled, so replay deterministically.
+        return cageMathMemo.lookup(kind: .cageMath, band: difficulty, seed: acceptedSeed)
+            ?? CalibratedPuzzleGenerator.replay(kind: .cageMath, difficulty: difficulty, seed: acceptedSeed)
+    }
+
     // Existing calibrated Cage Math uses Latin rows/columns, not Sudoku boxes.
     private static func cageMathSizes(_ difficulty: Difficulty) -> [Int] {
         switch difficulty {

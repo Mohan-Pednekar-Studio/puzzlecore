@@ -17,6 +17,44 @@ public final class NativePracticeSmoke {
         check(data!=null && data.length>0 && data.length<=65536,"bounded response");
         return new String(data,StandardCharsets.UTF_8);
     }
+    private static void checkCageMath(String fixture) throws Exception {
+        String board=json(PuzzleMechanicsNative.handlePracticeV2(("{\"schemaVersion\":2,\"operation\":\"generate\","
+            +"\"family\":\"cageMath\",\"recipeVersion\":2,\"difficulty\":\"beginner\",\"seed\":\"1\"}").getBytes(StandardCharsets.UTF_8)));
+        int start=board.indexOf("\"givens\":[")+"\"givens\":".length(), end=board.indexOf(']',start);
+        check(start>0&&end>start,"public givens");
+        String initial=board.substring(start,end+1);int blank=initial.indexOf("null");check(blank>=0,"blank");
+        String prefix="\"family\":\"cageMath\",\"recipeVersion\":2,\"difficulty\":\"beginner\",\"seed\":\"1\","
+            +"\"recordIdentity\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"entries\":";
+        String wrongTuple=null;int correct=0,wrong=0;
+        for(int digit=1;digit<=4;digit++) {
+            String entries=initial.substring(0,blank)+digit+initial.substring(blank+4);
+            String tuple=prefix+entries;
+            byte[] input=("{\"schemaVersion\":1,\"operation\":\"check\","+tuple+"}").getBytes(StandardCharsets.UTF_8);
+            byte[] original=input.clone();
+            String response=json(PuzzleMechanicsNative.handlePracticeCheckV1(input));
+            check(Arrays.equals(input,original),"Check input unchanged");
+            if(response.equals("{\"schemaVersion\":1,\"wrongCount\":0}"))correct++;
+            else {
+                check(response.equals("{\"schemaVersion\":1,\"wrongCount\":1}"),"count only");
+                wrong++;if(wrongTuple==null)wrongTuple=tuple;
+            }
+        }
+        check(correct==1&&wrong==3,"true correctness count");
+        byte[] req=("{\"schemaVersion\":1,\"operation\":\"check\","+wrongTuple+"}").getBytes(StandardCharsets.UTF_8);
+        byte[] result=PuzzleMechanicsNative.handlePracticeCheckV1(req);
+        check(Arrays.equals(result,Files.readAllBytes(Paths.get(fixture+".check"))),"exact C Check byte parity");
+        result[0]^=1;check(Arrays.equals(PuzzleMechanicsNative.handlePracticeCheckV1(req),Files.readAllBytes(Paths.get(fixture+".check"))),"independent result");
+        String remove="{\"schemaVersion\":1,\"operation\":\"removeWrong\","+wrongTuple+",\"preview\":{"+wrongTuple+",\"wrongCount\":1},\"confirmed\":";
+        check(json(PuzzleMechanicsNative.handlePracticeCheckV1((remove+"false}").getBytes(StandardCharsets.UTF_8))).contains("\"error\":\"staleOrUnconfirmedPreview\""),"unconfirmed denied");
+        byte[] removed=PuzzleMechanicsNative.handlePracticeCheckV1((remove+"true}").getBytes(StandardCharsets.UTF_8));
+        check(Arrays.equals(removed,Files.readAllBytes(Paths.get(fixture+".remove"))),"exact C Remove byte parity");
+        check(json(removed).equals("{\"entries\":"+initial+",\"schemaVersion\":1}"),"same givens preserved");
+        check(json(PuzzleMechanicsNative.handlePracticeCheckV1(new byte[4097])).contains("\"requestTooLarge\""),"Check bounds");
+        try { PuzzleMechanicsNative.handlePracticeCheckV1(null);throw new AssertionError("null checked request accepted");}
+        catch(NullPointerException expected){}
+        check(json(PuzzleMechanicsNative.handlePracticeV2(req)).contains("\"error\""),"existing V2 rejects Check");
+        System.out.println("Cage Math true Check JNI: exact C parity, bounded ownership, confirmed removal.");
+    }
     public static void main(String[] args) throws Exception {
         check(args.length==1,"C fixture path");
         byte[] input=HUNT.clone();
@@ -275,6 +313,7 @@ public final class NativePracticeSmoke {
         String sumCagesDenied=json(PuzzleMechanicsNative.handlePracticeV2(badSumCages));
         check(sumCagesDenied.contains("\"error\":\"invalidInput\"")&&!sumCagesDenied.contains("\"numeric\""),"wrong Sum Cages cardinality rejected");
         System.out.println("Sum Cages V2 JNI smoke: two real bands, C byte parity, replay and shape rejection passed.");
+        checkCageMath(args[0]);
         String[] cageMathBands={"beginner","easy","easy","easy","easy"};
         int[] cageMathRoots={1,1,25,42,597};
         String[] cageMathAccepted={"1","1","748012510176087423","42","597"};

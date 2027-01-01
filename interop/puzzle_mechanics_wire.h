@@ -54,6 +54,14 @@ int32_t practice_wire_v2_handle(const uint8_t *request,
                                 uint32_t response_capacity,
                                 uint32_t *response_bytes);
 
+/* Separate local-only Check schema, same bounded buffers/status ownership.
+ * It is not an authoritative receipt, user confirmation, or record CAS. */
+int32_t practice_check_v1_handle(const uint8_t *request,
+                                 uint32_t request_bytes,
+                                 uint8_t *response,
+                                 uint32_t response_capacity,
+                                 uint32_t *response_bytes);
+
 #ifdef __cplusplus
 }
 #endif

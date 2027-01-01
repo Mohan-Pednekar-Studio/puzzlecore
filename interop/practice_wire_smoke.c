@@ -22,6 +22,67 @@ static const uint8_t *find_text(const uint8_t *data,uint32_t n,const char *text)
     return NULL;
 }
 
+// Inspect only the public given vector, then ask Check for every possible
+// value in its first blank. Exactly one is correct; no answer is persisted.
+static void check_cage_math(int argc, char **argv) {
+    const char *generate = "{\"schemaVersion\":2,\"operation\":\"generate\",\"family\":\"cageMath\",\"recipeVersion\":2,\"difficulty\":\"beginner\",\"seed\":\"1\"}";
+    const char *record = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    uint32_t n=0,m=0;
+    memset(a,0xA5,sizeof a);memset(b,0xA5,sizeof b);
+    assert(practice_wire_v2_handle((const uint8_t*)generate,(uint32_t)strlen(generate),a,65536,&n)==0);
+    const uint8_t *givens=find_text(a,n,"\"givens\":");
+    assert(givens && *givens=='[');
+    const uint8_t *end=memchr(givens,']',n-(size_t)(givens-a));
+    assert(end && end>=givens && (size_t)(end-givens+1)<512);
+    char initial[512] = {0}, entries[512] = {0};
+    memcpy(initial,givens,(size_t)(end-givens+1));
+    const char *blank=strstr(initial,"null");assert(blank);
+    const char *format = "\"family\":\"cageMath\",\"recipeVersion\":2,\"difficulty\":\"beginner\",\"seed\":\"1\",\"recordIdentity\":\"%s\",\"entries\":%s";
+    char tuple[1024], first_wrong[512]={0}, request[4096], expected[1024];int zero=0,wrong=0;
+    for (int digit=1;digit<=4;digit++) {
+        assert(snprintf(entries,sizeof entries,"%.*s%d%s",(int)(blank-initial),initial,digit,blank+4)>0);
+        assert(snprintf(tuple,sizeof tuple,format,record,entries)>0);
+        assert(snprintf(request,sizeof request,"{\"schemaVersion\":1,\"operation\":\"check\",%s}",tuple)>0);
+        memset(b,0xA5,sizeof b);
+        assert(practice_check_v1_handle((const uint8_t*)request,(uint32_t)strlen(request),b,65536,&m)==0 && b[m]==0xA5);
+        const char *right = "{\"schemaVersion\":1,\"wrongCount\":0}";
+        const char *incorrect = "{\"schemaVersion\":1,\"wrongCount\":1}";
+        if(m==strlen(right)&&memcmp(b,right,m)==0) zero++;
+        else {
+            assert(m==strlen(incorrect)&&memcmp(b,incorrect,m)==0);wrong++;
+            if(!first_wrong[0]) strcpy(first_wrong,entries);
+        }
+    }
+    assert(zero==1&&wrong==3);
+    assert(snprintf(tuple,sizeof tuple,format,record,first_wrong)>0);
+    assert(snprintf(request,sizeof request,"{\"operation\":\"check\",\"schemaVersion\":1,%s}",tuple)>0);
+    memset(b,0xA5,sizeof b);
+    assert(practice_check_v1_handle((const uint8_t*)request,(uint32_t)strlen(request),b,65536,&m)==0 && b[m]==0xA5);
+    uint8_t guard=0x7f; uint32_t needed=0;
+    assert(practice_check_v1_handle((const uint8_t*)request,(uint32_t)strlen(request),&guard,1,&needed)==PUZZLE_WIRE_V1_INSUFFICIENT_CAPACITY);
+    assert(guard==0x7f && needed==m);
+    assert(practice_wire_v2_handle((const uint8_t*)request,(uint32_t)strlen(request),a,65536,&needed)==0 && contains(a,needed,"\"error\""));
+    if(argc==2) {
+        char sidecar[4096];assert(snprintf(sidecar,sizeof sidecar,"%s.check",argv[1])>0);
+        FILE *f=fopen(sidecar,"wb");assert(f && fwrite(b,1,m,f)==m && fclose(f)==0);
+    }
+    assert(snprintf(request,sizeof request,"{\"schemaVersion\":1,\"operation\":\"removeWrong\",%s,\"confirmed\":false,\"preview\":{%s,\"wrongCount\":1}}",tuple,tuple)>0);
+    assert(practice_check_v1_handle((const uint8_t*)request,(uint32_t)strlen(request),b,65536,&m)==0 && contains(b,m,"\"error\":\"staleOrUnconfirmedPreview\""));
+    assert(snprintf(request,sizeof request,"{\"schemaVersion\":1,\"operation\":\"removeWrong\",%s,\"confirmed\":true,\"preview\":{%s,\"wrongCount\":1}}",tuple,tuple)>0);
+    assert(snprintf(expected,sizeof expected,"{\"entries\":%s,\"schemaVersion\":1}",initial)>0);
+    memset(b,0xA5,sizeof b);
+    assert(practice_check_v1_handle((const uint8_t*)request,(uint32_t)strlen(request),b,65536,&m)==0 && m==strlen(expected) && memcmp(b,expected,m)==0 && b[m]==0xA5);
+    if(argc==2) {
+        char sidecar[4096];assert(snprintf(sidecar,sizeof sidecar,"%s.remove",argv[1])>0);
+        FILE *f=fopen(sidecar,"wb");assert(f && fwrite(b,1,m,f)==m && fclose(f)==0);
+    }
+    assert(practice_check_v1_handle(NULL,UINT32_MAX,b,65536,&m)==0 && contains(b,m,"\"error\":\"requestTooLarge\""));
+    assert(practice_check_v1_handle(NULL,1,b,65536,&m)==PUZZLE_WIRE_V1_INVALID_ARGUMENTS && m==0);
+    const char *duplicate="{\"schemaVersion\":1,\"schemaVersion\":1}";
+    assert(practice_check_v1_handle((const uint8_t*)duplicate,(uint32_t)strlen(duplicate),b,65536,&m)==0 && contains(b,m,"\"error\":\"invalidRequest\""));
+    puts("Cage Math Check C ABI: one true digit, count-only preview, confirmed remove and exact ownership.");
+}
+
 int main(int argc,char **argv) {
     const char *request="{\"schemaVersion\":1,\"operation\":\"generate\",\"family\":\"huntGraph\",\"recipeVersion\":1,\"difficulty\":\"beginner\",\"seed\":\"18446744073709551615\"}";
     uint32_t n=0,m=0;
@@ -532,6 +593,7 @@ int main(int argc,char **argv) {
       PUZZLE_WIRE_V1_MAX_RESPONSE_BYTES,&m)==PUZZLE_WIRE_V1_OK &&
       contains(b,m,"\"error\":\"invalidInput\"") && !contains(b,m,"\"numeric\""));
     puts("Cage Math V2 C ABI: calibrated arithmetic cages, answer-free replay, shape and buffer proof passed.");
+    check_cage_math(argc,argv);
     const char *numberPyramid_bands[]={"beginner","easy"};
     const unsigned numberPyramid_roots[]={7,7};
     for(size_t i=0;i<sizeof numberPyramid_bands/sizeof numberPyramid_bands[0];i++){
