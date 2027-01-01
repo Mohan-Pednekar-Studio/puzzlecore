@@ -220,3 +220,17 @@ release host, Easy 9×9 root 25 median ten edits fell from 0.509s to
 0.000592s after generation, with 37 generate/replay/edit/error responses
 bytes identical. Initial generation remains unchanged in design; this is
 host timing rather than measured mobile latency.
+
+## Schema 2 input-only Number Pyramid
+
+Family `numberPyramid`, recipe 1, uses the existing five-row, fifteen-stone
+neutral additive pyramid, Beginner and Easy only. `pyramid` is a distinct
+optional response with `rows`, `maximumValue` (144), immutable apex-first
+`givens`, the ten engine-owned `[top,left,right]` sum triples, sorted
+`conflicts`, and `solved`. It is not a square grid or caller-supplied
+geometry. Each stone above the base equals the sum of its two supports.
+For evaluation use exactly 15 nullable entries (positive integers up to
+144) at the returned seed and exact band; immutable givens and real rule
+completion are enforced. The original deterministic generator may return
+unavailable. Old V1/V2 families omit `pyramid`, and no signature, bound,
+ownership, other recipe, consumer pin or app rollout changes.
