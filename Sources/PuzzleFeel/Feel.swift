@@ -4,6 +4,9 @@ import Foundation
 // platform API. App code names an event; `FeelPlayer` turns it into a vibration and a sound.
 // A game with moments of its own (flights, leagues) conforms its own enum to `FeelEvent`.
 
+/// `value` if it is finite and in `0...limit`, otherwise zero. The range check is false for NaN.
+private func within(_ value: Double, _ limit: Double) -> Double { (0...limit).contains(value) ? value : 0 }
+
 /// How much an event matters. Higher tiers win over lower ones and briefly shield themselves.
 public enum HapticTier: Int, Comparable, Sendable {
     case ambient, feedback, signal, celebration
@@ -20,11 +23,12 @@ public struct HapticPulse: Hashable, Sendable {
     public let sharpness: Double
     public let duration: TimeInterval
 
+    /// Values that aren't finite or are out of range become zero.
     public init(at time: TimeInterval, intensity: Double, sharpness: Double, duration: TimeInterval = 0) {
-        self.time = time
-        self.intensity = intensity
-        self.sharpness = sharpness
-        self.duration = duration
+        self.time = within(time, 5)
+        self.intensity = within(intensity, 1)
+        self.sharpness = within(sharpness, 1)
+        self.duration = within(duration, 5)
     }
 }
 
@@ -55,8 +59,8 @@ public struct HapticSpec: Hashable, Sendable {
         self.tier = tier
         self.pattern = pattern
         self.reducedPattern = reducedPattern ?? pattern
-        self.minimumInterval = minimumInterval
-        self.hold = hold
+        self.minimumInterval = within(minimumInterval, 60)
+        self.hold = within(hold, 60)
     }
 }
 
@@ -194,7 +198,10 @@ public enum BoardFeel: String, CaseIterable, FeelEvent {
 
 /// Keeps rapid taps from buzzing and small events from muddying a celebration.
 public struct FeelGate {
-    private var lastPlayed: [AnyHashable: TimeInterval] = [:]
+    /// When each recent event may repeat. Bounded: events with associated values can be endless.
+    private var quietUntil: [AnyHashable: TimeInterval] = [:]
+    static let capacity = 64
+    var rememberedEvents: Int { quietUntil.count }
     private var shieldTier: HapticTier?
     private var shieldUntil: TimeInterval = 0
 
@@ -204,8 +211,15 @@ public struct FeelGate {
         let spec = event.spec
         if let tier = shieldTier, now < shieldUntil, spec.tier < tier { return false }
         let key = AnyHashable(event)
-        if let last = lastPlayed[key], now - last < spec.minimumInterval { return false }
-        lastPlayed[key] = now
+        if let until = quietUntil[key], now < until { return false }
+        if quietUntil.count >= Self.capacity {
+            quietUntil = quietUntil.filter { $0.value > now }
+            // Still full: forget the one closest to repeating anyway.
+            if quietUntil.count >= Self.capacity, let next = quietUntil.min(by: { $0.value < $1.value }) {
+                quietUntil[next.key] = nil
+            }
+        }
+        quietUntil[key] = now + spec.minimumInterval
         if spec.hold > 0, shieldTier.map({ now >= shieldUntil || spec.tier >= $0 }) ?? true {
             shieldTier = spec.tier
             shieldUntil = now + spec.hold

@@ -1,5 +1,5 @@
 import Foundation
-import PuzzleFeel
+@testable import PuzzleFeel
 import XCTest
 
 final class FeelTests: XCTestCase {
@@ -51,6 +51,40 @@ final class FeelTests: XCTestCase {
     func testEveryBoardCueStaysAudible() {
         for event in BoardFeel.allCases {
             XCTAssertTrue(SoundSynth.wav(event.tones).dropFirst(44).contains { $0 != 0 }, event.rawValue)
+        }
+    }
+
+    private struct Numbered: FeelEvent {
+        let number: Int
+        var interval = 10.0
+        var spec: HapticSpec { HapticSpec(tier: .ambient, pattern: .selection, minimumInterval: interval) }
+        var tones: [SoundTone] { [] }
+    }
+
+    func testGateMemoryIsBoundedAndKeepsRepeatTimingAndShield() {
+        var gate = FeelGate()
+        XCTAssertTrue(gate.admit(BoardFeel.solved, at: 0))
+        for number in 0..<1000 {
+            XCTAssertTrue(gate.admit(Numbered(number: number, interval: 0.1), at: 1 + Double(number)))
+        }
+        XCTAssertLessThanOrEqual(gate.rememberedEvents, FeelGate.capacity)
+        XCTAssertTrue(gate.admit(Numbered(number: -1), at: 2000))
+        XCTAssertFalse(gate.admit(Numbered(number: -1), at: 2009))
+        XCTAssertTrue(gate.admit(Numbered(number: -1), at: 2010))
+
+        var shielded = FeelGate()
+        XCTAssertTrue(shielded.admit(BoardFeel.solved, at: 0))
+        for number in 0..<200 { XCTAssertFalse(shielded.admit(Numbered(number: number), at: 0.1)) }
+        XCTAssertFalse(shielded.admit(BoardFeel.select, at: 0.5))
+    }
+
+    func testInvalidSpecTimingBecomesZero() {
+        for value in [Double.nan, .infinity, -1] {
+            let spec = HapticSpec(tier: .ambient, pattern: .selection, minimumInterval: value, hold: value)
+            XCTAssertEqual(spec.minimumInterval, 0)
+            XCTAssertEqual(spec.hold, 0)
+            let pulse = HapticPulse(at: value, intensity: value, sharpness: value, duration: value)
+            XCTAssertEqual(pulse, HapticPulse(at: 0, intensity: 0, sharpness: 0))
         }
     }
 }
