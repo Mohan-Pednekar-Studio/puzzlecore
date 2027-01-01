@@ -20,3 +20,5 @@ See [the extraction and consumer contract](docs/CONSUMERS.md) and [Android adopt
 Publicly visible source; not open-source licensed. See [LICENSE](LICENSE).
 
 The compiled `PuzzleMechanics` library is the neutral algorithm boundary. `PuzzleCore` is transitional compatibility code, not a new shared product contract. Pin a reviewed engine revision only after native consumer parity is established.
+
+`PuzzleFeel` is the haptic and sound vocabulary and player the games share. The app keeps its own on/off switches and storage. It follows the [puzzle game rules](https://github.com/mohanpednekar/.github/blob/main/PUZZLE_GAME_RULES.md).
