@@ -19,6 +19,7 @@ jobs:
       - name: Install Python and host JDK for boundary checks
         run: apt-get update && apt-get install -y --no-install-recommends python3 openjdk-17-jdk-headless
       - run: python3 tools/check-engine-boundary.py && python3 tools/test-engine-boundary.py
+      - run: python3 tools/test_catalog_parity.py
       - run: swift build --target PuzzleMechanics -c release
       - name: Link and run the actual neutral C ABI from a C consumer
         run: |
