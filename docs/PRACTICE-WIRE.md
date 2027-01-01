@@ -169,3 +169,22 @@ symbols, accepted seed and engine rule evaluation remain authoritative.
 Other schema 2 routes omit this field. ABI bounds, signatures, ownership,
 schema 1, existing recipes and consumers are unchanged. Generate off
 the UI thread; generation may be unavailable. No app rollout is included.
+
+## Schema 2 input-only Jigsaw Sudoku
+
+Family `jigsawSudoku`, recipe 2, is the existing neutral irregular-region
+number puzzle, not a picture-piece jigsaw. It exposes only calibrated
+Beginner and Easy transport bands. Existing recipes bound Beginner to
+6×6 and Easy to 6×6, 7×7 or 8×8. Actual witnesses include Beginner roots
+1 and 3 (6×6), Easy roots 1, 9 and 37 (6×6, 7×7, 8×8); Easy root 3
+advances to accepted seed 5875619267695600149. Generate off the UI thread;
+generation may return unavailable.
+
+The existing optional `numeric.regions` field now also carries exactly
+size² row-major engine-owned irregular-region IDs in 0..<size. The size
+regions are connected, each has exactly size cells, and symbols 1...size
+must occur once in every row, column and region. No caller geometry or
+solution is accepted; evaluate only complete nullable entries at the
+accepted seed and exact band, with immutable givens. Existing Sudoku box
+IDs and all other schema 2 responses remain unchanged. No ABI signature,
+ownership, bound, recipe, consumer pin or app rollout changes.
