@@ -2,9 +2,10 @@ import Foundation
 
 /// Neutral capture-by-leaping on a graph of straight and circular lines. The
 /// two sides move alike. A stone steps to an adjacent empty point, or leaps an
-/// adjacent enemy stone to the empty point beyond it on the same line. A leap
-/// that is available must be taken, and the leaping stone keeps leaping while it
-/// can. A side wins when the other is down to `losingCount` stones or cannot move.
+/// adjacent enemy stone to the empty point beyond it on the same line. A game
+/// says whether an available leap must be taken and whether the leaping stone
+/// keeps leaping. A side wins when the other is down to `losingCount` stones or
+/// cannot move.
 package struct LeapCapture: Sendable {
     package struct Line: Sendable {
         let points: [Int]
@@ -28,10 +29,12 @@ package struct LeapCapture: Sendable {
 
     let nodeCount: Int
     let losingCount: Int
+    let compulsory: Bool
+    let chains: Bool
     let adjacent: [[Int]]
     private let leaps: [[Hop]]
 
-    init(nodeCount: Int, losingCount: Int, lines: [Line]) {
+    init(nodeCount: Int, losingCount: Int, compulsory: Bool, chains: Bool, lines: [Line]) {
         var near = [Set<Int>](repeating: [], count: nodeCount)
         var jumps = [Set<Hop>](repeating: [], count: nodeCount)
         for line in lines {
@@ -48,6 +51,8 @@ package struct LeapCapture: Sendable {
         }
         self.nodeCount = nodeCount
         self.losingCount = losingCount
+        self.compulsory = compulsory
+        self.chains = chains
         adjacent = near.map { $0.sorted() }
         leaps = jumps.map { $0.sorted { ($0.to, $0.over ?? 0) < ($1.to, $1.over ?? 0) } }
     }
@@ -74,9 +79,9 @@ package struct LeapCapture: Sendable {
     func openings(_ board: Board) -> [Hop] {
         let stones = Self.points(board.mover)
         let leaping = stones.flatMap { captures(board, from: $0) }
-        if !leaping.isEmpty { return leaping }
+        if compulsory && !leaping.isEmpty { return leaping }
         let occupied = board.mover | board.other
-        return stones.flatMap { from in
+        return leaping + stones.flatMap { from in
             adjacent[from].filter { occupied & Self.bit($0) == 0 }.map { Hop(from: from, to: $0, over: nil) }
         }
     }
@@ -86,18 +91,25 @@ package struct LeapCapture: Sendable {
               other: hop.over.map { board.other & ~Self.bit($0) } ?? board.other)
     }
 
-    /// Every complete turn, one per distinct resulting board.
-    func turns(_ board: Board) -> [Turn] {
+    /// Whether the turn goes on after `hop`, which left `board`.
+    func continues(_ board: Board, after hop: Hop) -> Bool {
+        chains && hop.over != nil && !captures(board, from: hop.to).isEmpty
+    }
+
+    /// Every complete turn, one per distinct resulting board. `active` limits
+    /// them to the rest of a turn whose stone must keep leaping.
+    func turns(_ board: Board, active: Int? = nil) -> [Turn] {
         var seen = Set<Board>(), result = [Turn]()
         func extend(_ current: Board, _ hops: [Hop]) {
-            let more = hops.last.map { $0.over == nil ? [] : captures(current, from: $0.to) } ?? []
-            if more.isEmpty {
-                if seen.insert(current).inserted { result.append(.init(hops: hops, board: current)) }
-                return
+            if let last = hops.last, continues(current, after: last) {
+                for hop in captures(current, from: last.to) { extend(apply(current, hop), hops + [hop]) }
+            } else if seen.insert(current).inserted {
+                result.append(.init(hops: hops, board: current))
             }
-            for hop in more { extend(apply(current, hop), hops + [hop]) }
         }
-        for hop in openings(board) { extend(apply(board, hop), [hop]) }
+        for hop in active.map({ captures(board, from: $0) }) ?? openings(board) {
+            extend(apply(board, hop), [hop])
+        }
         return result
     }
 
@@ -133,7 +145,7 @@ package struct LeapCapture: Sendable {
     /// The number of own turns a puzzle needs, when exactly one turn reaches the
     /// win in that many and none reaches it in fewer. A direct win needs a real
     /// choice between two turns, a deeper one between three.
-    func winningDepth(_ board: Board, limit: Int = 3, budget: Int = 200_000) -> Int? {
+    func winningDepth(_ board: Board, limit: Int = 3, budget: Int = 40_000) -> Int? {
         let choices = turns(board)
         guard choices.count > 1 else { return nil }
         var remaining = budget
