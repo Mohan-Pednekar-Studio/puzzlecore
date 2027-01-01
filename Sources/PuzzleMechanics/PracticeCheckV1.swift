@@ -30,7 +30,7 @@ public enum PracticeCheckV1 {
                   case .string(let identity)? = object["recordIdentity"], identity.utf8.count == 64,
                   identity.utf8.allSatisfy({ (48...57).contains($0) || (97...102).contains($0) }),
                   case .array(let values)? = object["entries"],
-                  let size = (difficulty == .beginner ? [4] : [4,5,6]).first(where: { $0 * $0 == values.count })
+                  let size = PracticeWireV2.cageMathSizes(difficulty).first(where: { $0 * $0 == values.count })
             else { return nil }
             var entries: [Int?] = []
             for value in values {

@@ -24,7 +24,7 @@ final class PracticeWireV2FutoshikiTests: XCTestCase {
     }
 
     func testActualCalibratedSignsReplayAndCompletion() throws {
-        XCTAssertEqual(Wire.Family.futoshiki.supportedDifficulties, [.beginner, .easy])
+        XCTAssertEqual(Wire.Family.futoshiki.supportedDifficulties, [.beginner, .easy, .medium, .hard])
         XCTAssertEqual(Wire.Family.futoshiki.recipeVersion, CalibratedPuzzleGenerator.version)
         for band in [Difficulty.beginner, .easy] {
             var witness: Wire.Response?
@@ -88,7 +88,7 @@ final class PracticeWireV2FutoshikiTests: XCTestCase {
     }
 
     func testInvalidShapesSymbolsAndCallerCluesFailClosed() throws {
-        for band in [Difficulty.medium, .hard, .expert] {
+        for band in [Difficulty.expert] {
             XCTAssertEqual(Wire.execute(request(band, 1)).error, .unsupportedDifficulty)
         }
         for (band, count) in [(Difficulty.beginner,36),(.beginner,49),(.easy,16),(.easy,64)] {

@@ -61,3 +61,13 @@ The neutral MoveRules and BoardOutcome enforce all moves, terminal states
 and limits; no winning move sequence is sent. Old response types omit
 moveBoard. Sliding Tiles remains a product-controlled preview unless the
 product manifest explicitly releases it on every supported platform.
+
+The existing numeric routes now admit the additional eighteen qualified bands
+for Magic Square, Knight's Tour, Binary Puzzle, Futoshiki, Skyscrapers, Cage
+Math, Sum Cages, Jigsaw Sudoku and Dots. No generator or seed changes; rare
+expert Knight's Tour still requires an accepted prewarmed recipe when the
+bounded generator misses. Older accepted inputs, shape bounds and response
+schemas are preserved. For new higher Cage Math bands, real four-or-more-cell
+cages are allowed within the bounded board size; the same size guard is used
+by its count-only Check contract. Native replay memoizes only immutable
+accepted puzzles and never player entries or outcomes.

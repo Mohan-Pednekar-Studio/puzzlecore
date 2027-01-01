@@ -20,7 +20,7 @@ final class PracticeWireV2JigsawSudokuTests: XCTestCase {
     }
 
     func testCalibratedIrregularRegionsAndRealRules() throws {
-        XCTAssertEqual(Wire.Family.jigsawSudoku.supportedDifficulties, [.beginner, .easy])
+        XCTAssertEqual(Wire.Family.jigsawSudoku.supportedDifficulties, [.beginner, .easy, .medium, .hard])
         var regionWitnesses = 0
         for band in [Difficulty.beginner, .easy] {
             let roots: [UInt64] = band == .beginner ? [1, 3] : [1, 3, 9, 37]
@@ -78,7 +78,7 @@ final class PracticeWireV2JigsawSudokuTests: XCTestCase {
     }
 
     func testShapeAdmissionAndCallerGeometryFailClosed() throws {
-        XCTAssertEqual(Wire.execute(request(.medium, 1)).error, .unsupportedDifficulty)
+        XCTAssertEqual(Wire.execute(request(.expert, 1)).error, .unsupportedDifficulty)
         XCTAssertEqual(Wire.execute(request(.beginner, 1, .evaluate, entries: Array(repeating: nil, count: 49))).error, .invalidInput)
         let raw = Data(#"{"schemaVersion":2,"family":"jigsawSudoku","operation":"generate","recipeVersion":2,"difficulty":"beginner","seed":"1","regions":[0]}"#.utf8)
         XCTAssertEqual(try JSONDecoder().decode(Wire.Response.self, from: Wire.handle(raw)).error, .invalidRequest)
