@@ -66,10 +66,12 @@ probe() {
   grep -Eq '[[:space:]]practice_wire_v1_handle$' "$destination/swift-symbols.txt"
   grep -Eq '[[:space:]]practice_wire_v2_handle$' "$destination/swift-symbols.txt"
   grep -Eq '[[:space:]]practice_check_v1_handle$' "$destination/swift-symbols.txt"
+  grep -Eq '[[:space:]]practice_capabilities_v1_read$' "$destination/swift-symbols.txt"
   grep -Eq '[[:space:]]Java_com_mohanpednekar_puzzlemechanics_PuzzleMechanicsNative_handle$' "$destination/jni-symbols.txt"
   grep -Eq '[[:space:]]Java_com_mohanpednekar_puzzlemechanics_PuzzleMechanicsNative_handlePractice$' "$destination/jni-symbols.txt"
   grep -Eq '[[:space:]]Java_com_mohanpednekar_puzzlemechanics_PuzzleMechanicsNative_handlePracticeV2$' "$destination/jni-symbols.txt"
   grep -Eq '[[:space:]]Java_com_mohanpednekar_puzzlemechanics_PuzzleMechanicsNative_handlePracticeCheckV1$' "$destination/jni-symbols.txt"
+  grep -Eq '[[:space:]]Java_com_mohanpednekar_puzzlemechanics_PuzzleMechanicsNative_readPracticeCapabilitiesV1$' "$destination/jni-symbols.txt"
   grep -F '(NEEDED)' <<< "$dynamic" | grep -F '[libPuzzleMechanicsC.so]'
   echo "Android $abi: linked neutral Swift C ABI and JNI exported symbols verified (not executed)"
 }

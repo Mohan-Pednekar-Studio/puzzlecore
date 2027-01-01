@@ -19,10 +19,12 @@ mechanical presentation primitive; it does not certify any UI.
 
 `encodedJSON()` returns deterministic sorted-key UTF-8 data with schemaVersion
 and canonical-ID-sorted families. There are no seeds, boards, answers, player
-data or product IDs. This initial Swift API does not alter the existing C/JNI
-symbols, old board response schemas, or game packages. Next add a distinct
-bounded read-only catalog export for other platforms and a consumer parity
-checker driven by this data, not a duplicated per-platform list.
+data or product IDs. The request-free C ABI `practice_capabilities_v1_read(response, capacity, count)`
+and JNI `PuzzleMechanicsNative.readPracticeCapabilitiesV1()` expose these exact
+bytes with caller-owned/independently returned buffers, the existing 64 KiB
+response bound, capacity negotiation and no partial writes. Existing C/JNI
+symbols and old board response schemas remain intact. The next web bridge and
+consumer parity checker must read this same data, not duplicate a platform list.
 
 Existing scope and safety:
 - V1's existing two-band/recipe-1 admission remains exactly the same, now

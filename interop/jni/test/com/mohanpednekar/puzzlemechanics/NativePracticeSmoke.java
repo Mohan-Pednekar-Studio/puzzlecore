@@ -57,6 +57,12 @@ public final class NativePracticeSmoke {
     }
     public static void main(String[] args) throws Exception {
         check(args.length==1,"C fixture path");
+        byte[] catalog=PuzzleMechanicsNative.readPracticeCapabilitiesV1();
+        byte[] directCatalog=Files.readAllBytes(Paths.get(args[0]+".capabilities"));
+        check(Arrays.equals(catalog,directCatalog),"capability C/JNI byte parity");
+        check(json(catalog).contains("\"families\"")&&!json(catalog).contains("\"solution\":"),"metadata only");
+        catalog[0]^=1;
+        check(Arrays.equals(PuzzleMechanicsNative.readPracticeCapabilitiesV1(),directCatalog),"independent catalog result ownership");
         byte[] input=HUNT.clone();
         byte[] given=PuzzleMechanicsNative.handlePractice(input);
         check(Arrays.equals(given,Files.readAllBytes(Paths.get(args[0]))),"direct C byte parity");

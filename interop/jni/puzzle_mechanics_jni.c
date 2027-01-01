@@ -20,6 +20,24 @@ static jbyteArray throw_java(JNIEnv *env, const char *class_name, const char *me
  */
 typedef int32_t (*WireHandler)(const uint8_t *, uint32_t, uint8_t *, uint32_t, uint32_t *);
 
+static jbyteArray finish_response(JNIEnv *env, uint8_t *output, uint32_t count, int32_t status) {
+    if (status != PUZZLE_WIRE_V1_OK || count == 0 || count > PUZZLE_WIRE_V1_MAX_RESPONSE_BYTES) {
+        free(output);
+        return throw_java(env, "java/lang/IllegalStateException", "Puzzle wire ABI failure");
+    }
+
+    jbyteArray response = (*env)->NewByteArray(env, (jsize)count);
+    if (response == NULL) {
+        free(output);
+        if ((*env)->ExceptionCheck(env)) return NULL;
+        return throw_java(env, "java/lang/OutOfMemoryError", "Puzzle wire Java response");
+    }
+    (*env)->SetByteArrayRegion(env, response, 0, (jsize)count, (const jbyte *)output);
+    free(output);
+    if ((*env)->ExceptionCheck(env)) return NULL;
+    return response;
+}
+
 static jbyteArray handle_wire(JNIEnv *env, jbyteArray request, WireHandler handler) {
     if (request == NULL)
         return throw_java(env, "java/lang/NullPointerException", "Puzzle wire request");
@@ -41,21 +59,7 @@ static jbyteArray handle_wire(JNIEnv *env, jbyteArray request, WireHandler handl
     uint32_t count = 0;
     int32_t status = handler(input, (uint32_t)length, output,
         PUZZLE_WIRE_V1_MAX_RESPONSE_BYTES, &count);
-    if (status != PUZZLE_WIRE_V1_OK || count == 0 || count > PUZZLE_WIRE_V1_MAX_RESPONSE_BYTES) {
-        free(output);
-        return throw_java(env, "java/lang/IllegalStateException", "Puzzle wire ABI failure");
-    }
-
-    jbyteArray response = (*env)->NewByteArray(env, (jsize)count);
-    if (response == NULL) {
-        free(output);
-        if ((*env)->ExceptionCheck(env)) return NULL;
-        return throw_java(env, "java/lang/OutOfMemoryError", "Puzzle wire Java response");
-    }
-    (*env)->SetByteArrayRegion(env, response, 0, (jsize)count, (const jbyte *)output);
-    free(output);
-    if ((*env)->ExceptionCheck(env)) return NULL;
-    return response;
+    return finish_response(env, output, count, status);
 }
 
 JNIEXPORT jbyteArray JNICALL
@@ -85,4 +89,16 @@ Java_com_mohanpednekar_puzzlemechanics_PuzzleMechanicsNative_handlePracticeCheck
     JNIEnv *env, jclass clazz, jbyteArray request) {
     (void)clazz;
     return handle_wire(env, request, practice_check_v1_handle);
+}
+
+JNIEXPORT jbyteArray JNICALL
+Java_com_mohanpednekar_puzzlemechanics_PuzzleMechanicsNative_readPracticeCapabilitiesV1(
+    JNIEnv *env, jclass clazz) {
+    (void)clazz;
+    uint8_t *output = malloc(PUZZLE_WIRE_V1_MAX_RESPONSE_BYTES);
+    if (output == NULL)
+        return throw_java(env, "java/lang/OutOfMemoryError", "Puzzle catalog response");
+    uint32_t count = 0;
+    int32_t status = practice_capabilities_v1_read(output, PUZZLE_WIRE_V1_MAX_RESPONSE_BYTES, &count);
+    return finish_response(env, output, count, status);
 }
