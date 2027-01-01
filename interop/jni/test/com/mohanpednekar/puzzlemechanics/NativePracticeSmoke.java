@@ -275,6 +275,41 @@ public final class NativePracticeSmoke {
         String sumCagesDenied=json(PuzzleMechanicsNative.handlePracticeV2(badSumCages));
         check(sumCagesDenied.contains("\"error\":\"invalidInput\"")&&!sumCagesDenied.contains("\"numeric\""),"wrong Sum Cages cardinality rejected");
         System.out.println("Sum Cages V2 JNI smoke: two real bands, C byte parity, replay and shape rejection passed.");
+        String[] cageMathBands={"beginner","easy","easy","easy","easy"};
+        int[] cageMathRoots={1,1,25,42,597};
+        String[] cageMathAccepted={"1","1","748012510176087423","42","597"};
+        for(int i=0;i<cageMathBands.length;i++) {
+            String band=cageMathBands[i];
+            byte[] cageMath=("{\"schemaVersion\":2,\"operation\":\"generate\",\"family\":\"cageMath\",\"recipeVersion\":2,"
+                    +"\"difficulty\":\""+band+"\",\"seed\":\""+cageMathRoots[i]+"\"}").getBytes(StandardCharsets.UTF_8);
+            byte[] cageMathBoard=PuzzleMechanicsNative.handlePracticeV2(cageMath);
+            check(cageMathBoard!=null&&!json(cageMathBoard).contains("\"error\""),"Bounded Cage Math witness "+band);
+            check(Arrays.equals(cageMathBoard,Files.readAllBytes(Paths.get(args[0]+".cageMath."+band+"."+cageMathRoots[i]))),"Cage Math V2 C byte parity "+band);
+            String cageMathShown=json(cageMathBoard);
+            check(cageMathShown.contains("\"family\":\"cageMath\"")&&cageMathShown.contains("\"numeric\":")&&!cageMathShown.contains("\"regions\"")&&!cageMathShown.contains("\"rowClues\"")&&!cageMathShown.contains("\"columnClues\"")&&!cageMathShown.contains("\"inequalities\"")&&
+                !cageMathShown.contains("\"solution\"")&&cageMathShown.contains("\"cages\":[")&&cageMathShown.contains("\"target\":")&&cageMathShown.contains("\"operation\":\"add\"")&&!cageMathShown.contains("\"dotLayout\"")&&!cageMathShown.contains("\"error\""),
+                "actual answer-free Cage Math");
+            int ls=cageMathShown.indexOf("\"seed\":\""), lg=cageMathShown.indexOf("\"givens\":[");
+            check(ls>=0&&lg>=0,"actual accepted seed and visible givens");
+            ls+="\"seed\":\"".length();lg+="\"givens\":".length();
+            int lse=cageMathShown.indexOf('"',ls),lge=cageMathShown.indexOf(']',lg);
+            check(lse>ls&&lge>lg,"bounded replay fields");
+            check(cageMathShown.substring(ls,lse).equals(cageMathAccepted[i]),"Cage Math expected accepted seed");
+            byte[] replay=("{\"schemaVersion\":2,\"operation\":\"evaluate\",\"family\":\"cageMath\",\"recipeVersion\":2,"
+                +"\"difficulty\":\""+band+"\",\"seed\":\""+cageMathShown.substring(ls,lse)+"\",\"entries\":"
+                +cageMathShown.substring(lg,lge+1)+"}").getBytes(StandardCharsets.UTF_8);
+            check(Arrays.equals(cageMathBoard,PuzzleMechanicsNative.handlePracticeV2(replay)),"Cage Math accepted-seed replay "+band);
+            if(cageMathRoots[i]==25) {
+                byte[] wrongRoot=new String(replay,StandardCharsets.UTF_8).replace("\"seed\":\"748012510176087423\"","\"seed\":\"25\"").getBytes(StandardCharsets.UTF_8);
+                check(json(PuzzleMechanicsNative.handlePracticeV2(wrongRoot)).contains("\"error\":\"unavailable\""),"Unaccepted root cannot replay");
+            }
+            check(json(PuzzleMechanicsNative.handlePractice(cageMath)).contains("\"error\":\"invalidRequest\""),"V1 rejects Cage Math V2");
+        }
+        byte[] badCageMath=("{\"schemaVersion\":2,\"operation\":\"evaluate\",\"family\":\"cageMath\",\"recipeVersion\":2,"
+            +"\"difficulty\":\"beginner\",\"seed\":\"314\",\"entries\":[1]}").getBytes(StandardCharsets.UTF_8);
+        String cageMathDenied=json(PuzzleMechanicsNative.handlePracticeV2(badCageMath));
+        check(cageMathDenied.contains("\"error\":\"invalidInput\"")&&!cageMathDenied.contains("\"numeric\""),"wrong Cage Math cardinality rejected");
+        System.out.println("Cage Math V2 JNI smoke: two real bands, C byte parity, replay and shape rejection passed.");
         String[] numberPyramidBands={"beginner","easy"};
         int[] numberPyramidRoots={7,7};
         for(int i=0;i<numberPyramidBands.length;i++) {

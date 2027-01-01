@@ -8,8 +8,9 @@ public enum PracticeWireV2 {
     public static let schemaVersion = 2
     public static let maximumRequestBytes = 4096
     private static let sumCagesMemo = AcceptedNumericPuzzleMemo(capacity: 8)
+    private static let cageMathMemo = AcceptedNumericPuzzleMemo(capacity: 8)
     public enum Family: String, Codable, CaseIterable, Sendable {
-        case magicSquare, knightsTour, relaySowing, millPlacement, sudoku, latinSquare, binaryPuzzle, futoshiki, skyscrapers, dots, jigsawSudoku, sumCages, numberPyramid, pretwa, dashGuti, terhuchu, tigerTrap, seedCapture, ringMaze
+        case magicSquare, knightsTour, relaySowing, millPlacement, sudoku, latinSquare, binaryPuzzle, futoshiki, skyscrapers, dots, jigsawSudoku, sumCages, numberPyramid, pretwa, dashGuti, terhuchu, tigerTrap, seedCapture, ringMaze, cageMath
         // Exposed on-demand transport bands, not a claim that other engine
         // calibration or future expensive/prewarmed bands are impossible.
         public var supportedDifficulties: [Difficulty] {
@@ -28,6 +29,9 @@ public enum PracticeWireV2 {
             case .tigerTrap: TigerTrapGenerator.supportedDifficulties
             case .seedCapture: SeedCaptureGenerator.supportedDifficulties
             case .ringMaze: RingMazeGenerator.supportedDifficulties
+            case .cageMath: [.beginner, .easy].filter {
+                CalibratedPuzzleGenerator.supports($0, for: .cageMath)
+            }
             case .sumCages: [.beginner, .easy].filter {
                 CalibratedPuzzleGenerator.supports($0, for: .sumCages)
             }
@@ -64,7 +68,7 @@ public enum PracticeWireV2 {
         fileprivate var acceptsMoves: Bool { leapGame != nil || self == .tigerTrap }
         public var recipeVersion: Int {
             switch self {
-            case .magicSquare, .knightsTour, .sudoku, .latinSquare, .binaryPuzzle, .futoshiki, .skyscrapers, .dots, .jigsawSudoku, .sumCages: 2
+            case .magicSquare, .knightsTour, .sudoku, .latinSquare, .binaryPuzzle, .futoshiki, .skyscrapers, .dots, .jigsawSudoku, .sumCages, .cageMath: 2
             case .numberPyramid: NumberPyramidGenerator.recipeVersion
             case .pretwa, .dashGuti, .terhuchu: LeapGenerator.recipeVersion
             case .tigerTrap: TigerTrapGenerator.recipeVersion
@@ -122,7 +126,7 @@ public enum PracticeWireV2 {
         /// Dots only: row-major public edge codes, right + 3 × down.
         /// 0 absent, 1 consecutive, 2 double; absent interior edges are rules too.
         public let dotLayout: [Int]?
-        /// Sum Cages only: engine-owned connected public cage cells and totals.
+        /// Sum Cages and Cage Math: engine-owned connected public cages and arithmetic clues.
         public let cages: [Cage]?
         public let conflicts: [Int]
         public let solved: Bool
@@ -242,6 +246,8 @@ public enum PracticeWireV2 {
             return numeric(request, seed: seed, kind: .skyscrapers)
         case .sumCages:
             return numeric(request, seed: seed, kind: .sumCages)
+        case .cageMath:
+            return numeric(request, seed: seed, kind: .cageMath)
         case .numberPyramid:
             return numberPyramid(request, seed: seed)
         case .pretwa, .dashGuti, .terhuchu:
@@ -319,6 +325,11 @@ public enum PracticeWireV2 {
                       entries.allSatisfy({ $0.map { (1...size).contains($0) } ?? true })
                 else { return .rejected(.invalidInput) }
             }
+            if kind == .cageMath {
+                guard let size = cageMathSizes(request.difficulty).first(where: { $0 * $0 == entries.count }),
+                      entries.allSatisfy({ $0.map { (1...size).contains($0) } ?? true })
+                else { return .rejected(.invalidInput) }
+            }
             if kind == .sumCages {
                 guard let size = sumCagesSizes(request.difficulty).first(where: { $0 * $0 == entries.count }),
                       entries.allSatisfy({ $0.map { (1...size).contains($0) } ?? true })
@@ -335,6 +346,8 @@ public enum PracticeWireV2 {
                 else { return .rejected(.invalidInput) }
             }
             if kind == .sumCages, let memoized = sumCagesMemo.lookup(kind: kind, band: request.difficulty, seed: seed) {
+                puzzle = memoized
+            } else if kind == .cageMath, let memoized = cageMathMemo.lookup(kind: kind, band: request.difficulty, seed: seed) {
                 puzzle = memoized
             } else {
                 puzzle = CalibratedPuzzleGenerator.replay(kind: kind, difficulty: request.difficulty, seed: seed)
@@ -375,6 +388,15 @@ public enum PracticeWireV2 {
             // data is internal, immutable and bounded; every evaluation
             // still validates entries and runs the real rules below.
             sumCagesMemo.remember(puzzle)
+        }
+        if kind == .cageMath {
+            guard cageMathSizes(request.difficulty).contains(puzzle.size),
+                  puzzle.layout == nil, puzzle.inequalities.isEmpty,
+                  puzzle.rowClues.isEmpty, puzzle.columnClues.isEmpty,
+                  puzzle.symbols == Array(1...puzzle.size),
+                  let cages = puzzle.cages, validCageMath(cages, size: puzzle.size)
+            else { return .rejected(.unavailable) }
+            cageMathMemo.remember(puzzle)
         }
         if kind == .jigsawSudoku {
             guard jigsawSizes(request.difficulty).contains(puzzle.size),
@@ -421,9 +443,33 @@ public enum PracticeWireV2 {
             rowClues: kind == .skyscrapers ? puzzle.rowClues : nil,
             columnClues: kind == .skyscrapers ? puzzle.columnClues : nil,
             dotLayout: kind == .kropki ? puzzle.layout : nil,
-            cages: kind == .sumCages ? puzzle.cages : nil,
+            cages: kind == .sumCages || kind == .cageMath ? puzzle.cages : nil,
             conflicts: Rules.conflicts(in: puzzle, entries: entries).sorted(),
             solved: entries == puzzle.solution.map(Optional.some)))
+    }
+
+    // Existing calibrated Cage Math uses Latin rows/columns, not Sudoku boxes.
+    private static func cageMathSizes(_ difficulty: Difficulty) -> [Int] {
+        switch difficulty {
+        case .beginner: [4]
+        case .easy: [4, 5, 6]
+        default: []
+        }
+    }
+
+    private static func validCageMath(_ cages: [Cage], size: Int) -> Bool {
+        guard !cages.isEmpty, cages.count <= size * size,
+              SumCages.coversGrid(n: size, cages: cages) else { return false }
+        return cages.allSatisfy { cage in
+            let count = cage.cells.count
+            guard (1...3).contains(count) else { return false }
+            switch cage.operation {
+            case .add: return (count...count * size).contains(cage.target)
+            case .multiply: return count >= 2 && (1...(count == 2 ? size * size : size * size * size)).contains(cage.target)
+            case .subtract: return count == 2 && (1..<size).contains(cage.target)
+            case .divide: return count == 2 && (2...size).contains(cage.target)
+            }
+        }
     }
 
     // Calibrated Sum Cages uses six-by-six and nine-by-nine legacy sources.
