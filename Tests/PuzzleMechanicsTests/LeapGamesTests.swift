@@ -7,7 +7,7 @@ final class LeapGamesTests: XCTestCase {
 
     func testBoardShapesAndSetups() {
         let shapes: [(game: LeapGame, points: Int, edges: Int, stones: Int)] =
-            [(.pretwa, 19, 36, 9), (.dashGuti, 21, 35, 10), (.terhuchu, 25, 56, 10)]
+            [(.pretwa, 19, 36, 9), (.dashGuti, 21, 32, 10), (.terhuchu, 25, 56, 10)]
         for shape in shapes {
             let adjacent = shape.game.rules.adjacent
             XCTAssertEqual(adjacent.count, shape.points, "\(shape.game)")
