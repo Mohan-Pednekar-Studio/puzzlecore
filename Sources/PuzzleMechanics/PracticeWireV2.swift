@@ -7,6 +7,7 @@ import Foundation
 public enum PracticeWireV2 {
     public static let schemaVersion = 2
     public static let maximumRequestBytes = 4096
+    private static let sumCagesMemo = AcceptedNumericPuzzleMemo(capacity: 8)
     public enum Family: String, Codable, CaseIterable, Sendable {
         case magicSquare, knightsTour, relaySowing, millPlacement, sudoku, latinSquare, binaryPuzzle, futoshiki, skyscrapers, dots, jigsawSudoku, sumCages
         // Exposed on-demand transport bands, not a claim that other engine
@@ -242,7 +243,11 @@ public enum PracticeWireV2 {
                       entries.allSatisfy({ $0.map { (1...size).contains($0) } ?? true })
                 else { return .rejected(.invalidInput) }
             }
-            puzzle = CalibratedPuzzleGenerator.replay(kind: kind, difficulty: request.difficulty, seed: seed)
+            if kind == .sumCages, let memoized = sumCagesMemo.lookup(kind: kind, band: request.difficulty, seed: seed) {
+                puzzle = memoized
+            } else {
+                puzzle = CalibratedPuzzleGenerator.replay(kind: kind, difficulty: request.difficulty, seed: seed)
+            }
         }
         guard let puzzle, puzzle.kind == kind, puzzle.difficulty == request.difficulty,
               request.operation == .generate || puzzle.seed == seed else { return .rejected(.unavailable) }
@@ -275,6 +280,10 @@ public enum PracticeWireV2 {
                   puzzle.symbols == Array(1...puzzle.size),
                   let cages = puzzle.cages, validSumCages(cages, size: puzzle.size)
             else { return .rejected(.unavailable) }
+            // The accepted seed is the only replay identity. Cached puzzle
+            // data is internal, immutable and bounded; every evaluation
+            // still validates entries and runs the real rules below.
+            sumCagesMemo.remember(puzzle)
         }
         if kind == .jigsawSudoku {
             guard jigsawSizes(request.difficulty).contains(puzzle.size),
