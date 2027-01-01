@@ -150,3 +150,22 @@ rule evaluation/unique completion are used. No caller clues, answer or
 other family metadata enter the request. Neither array appears on any
 previous V2 family; existing V1 ABI, both C/JNI signatures, bounds and
 ownership remain untouched. No consumer pin or app activation is included.
+
+## Schema 2 input-only Dots
+
+Family `dots`, recipe 2, exposes the neutral existing adjacent-dot Latin
+square rules through calibrated Beginner and Easy transport bands only.
+The existing recipes bound Beginner to 4×4 or 5×5 and Easy to 4×4, 5×5,
+6×6 or 7×7. Actual measured witnesses: Beginner roots 1 and 3 (4×4,
+5×5), Easy roots 66, 23, 1 and 10 (4×4, 5×5, 6×6, 7×7). Beginner
+root 23 advances to accepted seed 13493201453067590443. The optional
+`numeric.dotLayout` array has exactly size² row-major integers: the edge
+to the right plus three times the edge below. Each edge code is 0 for
+absent, 1 for consecutive, 2 for double; 1 and 2 are always represented
+as consecutive. No outward-facing edges exist beyond the board. Every
+interior edge is authoritative, including an absent dot. No supplied
+geometry or answer is accepted in requests; locked givens, bounded
+symbols, accepted seed and engine rule evaluation remain authoritative.
+Other schema 2 routes omit this field. ABI bounds, signatures, ownership,
+schema 1, existing recipes and consumers are unchanged. Generate off
+the UI thread; generation may be unavailable. No app rollout is included.
