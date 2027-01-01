@@ -9,7 +9,7 @@ public enum PracticeWireV2 {
     public static let maximumRequestBytes = 4096
     private static let sumCagesMemo = AcceptedNumericPuzzleMemo(capacity: 8)
     public enum Family: String, Codable, CaseIterable, Sendable {
-        case magicSquare, knightsTour, relaySowing, millPlacement, sudoku, latinSquare, binaryPuzzle, futoshiki, skyscrapers, dots, jigsawSudoku, sumCages, numberPyramid, pretwa, dashGuti, terhuchu
+        case magicSquare, knightsTour, relaySowing, millPlacement, sudoku, latinSquare, binaryPuzzle, futoshiki, skyscrapers, dots, jigsawSudoku, sumCages, numberPyramid, pretwa, dashGuti, terhuchu, tigerTrap, seedCapture, ringMaze
         // Exposed on-demand transport bands, not a claim that other engine
         // calibration or future expensive/prewarmed bands are impossible.
         public var supportedDifficulties: [Difficulty] {
@@ -25,6 +25,9 @@ public enum PracticeWireV2 {
             }
             case .numberPyramid: NumberPyramidGenerator.supportedDifficulties
             case .pretwa, .dashGuti, .terhuchu: LeapGenerator.supportedDifficulties
+            case .tigerTrap: TigerTrapGenerator.supportedDifficulties
+            case .seedCapture: SeedCaptureGenerator.supportedDifficulties
+            case .ringMaze: RingMazeGenerator.supportedDifficulties
             case .sumCages: [.beginner, .easy].filter {
                 CalibratedPuzzleGenerator.supports($0, for: .sumCages)
             }
@@ -58,11 +61,15 @@ public enum PracticeWireV2 {
             default: nil
             }
         }
+        fileprivate var acceptsMoves: Bool { leapGame != nil || self == .tigerTrap }
         public var recipeVersion: Int {
             switch self {
             case .magicSquare, .knightsTour, .sudoku, .latinSquare, .binaryPuzzle, .futoshiki, .skyscrapers, .dots, .jigsawSudoku, .sumCages: 2
             case .numberPyramid: NumberPyramidGenerator.recipeVersion
             case .pretwa, .dashGuti, .terhuchu: LeapGenerator.recipeVersion
+            case .tigerTrap: TigerTrapGenerator.recipeVersion
+            case .seedCapture: SeedCaptureGenerator.recipeVersion
+            case .ringMaze: RingMazeGenerator.recipeVersion
             case .relaySowing: RelaySowingPracticeGenerator.recipeVersion
             case .millPlacement: MillPlacementGenerator.recipeVersion
             }
@@ -120,6 +127,34 @@ public enum PracticeWireV2 {
         public let conflicts: [Int]
         public let solved: Bool
     }
+    public struct Tiger: Codable, Equatable, Sendable {
+        public let coordinateScale: Int
+        public let points: [[Int]]
+        public let segments: [[Int]]
+        public let tigers: [Int]
+        public let goats: [Int]
+        public let legal: [Move]
+        public let remainingTurns: Int
+        public let status: String
+    }
+    public struct Seed: Codable, Equatable, Sendable {
+        public let seeds: [Int]
+        public let target: Int
+        public let taken: Int
+        public let legalPits: [Int]
+        public let remainingTurns: Int
+        public let status: String
+    }
+    public struct Maze: Codable, Equatable, Sendable {
+        public let rings: Int
+        public let sectors: Int
+        public let entrance: Int
+        public let centre: Int
+        public let open: [[Int]]
+        public let path: [Int]
+        public let legal: [Int]
+        public let solved: Bool
+    }
     public struct Leap: Codable, Equatable, Sendable {
         public let coordinateScale: Int
         public let points: [[Int]]
@@ -170,16 +205,19 @@ public enum PracticeWireV2 {
         public let mill: Mill?
         public let pyramid: Pyramid?
         public let leap: Leap?
+        public let tiger: Tiger?
+        public let seedCapture: Seed?
+        public let maze: Maze?
         public let error: Failure?
         fileprivate static func rejected(_ error: Failure) -> Self {
             .init(schemaVersion: PracticeWireV2.schemaVersion, family: nil, recipeVersion: nil,
-                  difficulty: nil, seed: nil, numeric: nil, relay: nil, mill: nil, pyramid: nil, leap: nil, error: error)
+                  difficulty: nil, seed: nil, numeric: nil, relay: nil, mill: nil, pyramid: nil, leap: nil, tiger: nil, seedCapture: nil, maze: nil, error: error)
         }
         fileprivate static func accepted(_ request: Request, seed: UInt64, numeric: Numeric? = nil,
-                                         relay: Relay? = nil, mill: Mill? = nil, pyramid: Pyramid? = nil, leap: Leap? = nil) -> Self {
+                                         relay: Relay? = nil, mill: Mill? = nil, pyramid: Pyramid? = nil, leap: Leap? = nil, tiger: Tiger? = nil, seedCapture: Seed? = nil, maze: Maze? = nil) -> Self {
             .init(schemaVersion: PracticeWireV2.schemaVersion, family: request.family,
                   recipeVersion: request.recipeVersion, difficulty: request.difficulty, seed: String(seed),
-                  numeric: numeric, relay: relay, mill: mill, pyramid: pyramid, leap: leap, error: nil)
+                  numeric: numeric, relay: relay, mill: mill, pyramid: pyramid, leap: leap, tiger: tiger, seedCapture: seedCapture, maze: maze, error: nil)
         }
     }
 
@@ -189,7 +227,7 @@ public enum PracticeWireV2 {
         guard request.family.supportedDifficulties.contains(request.difficulty) else { return .rejected(.unsupportedDifficulty) }
         guard request.seed.utf8.count <= 20, let seed = UInt64(request.seed), String(seed) == request.seed
         else { return .rejected(.invalidSeed) }
-        if request.family.leapGame == nil && request.moves != nil { return .rejected(.invalidRequest) }
+        if !request.family.acceptsMoves && request.moves != nil { return .rejected(.invalidRequest) }
         if request.operation == .generate, request.entries != nil || request.inputs != nil || request.moves != nil {
             return .rejected(.invalidInput)
         }
@@ -209,6 +247,12 @@ public enum PracticeWireV2 {
         case .pretwa, .dashGuti, .terhuchu:
             guard let game = request.family.leapGame else { return .rejected(.invalidRequest) }
             return leap(request, seed: seed, game: game)
+        case .tigerTrap:
+            return tiger(request, seed: seed)
+        case .seedCapture:
+            return seedCapture(request, seed: seed)
+        case .ringMaze:
+            return ringMaze(request, seed: seed)
         case .jigsawSudoku:
             return numeric(request, seed: seed, kind: .jigsawSudoku)
         case .dots:
@@ -545,6 +589,67 @@ public enum PracticeWireV2 {
             remainingTurns: state.remaining, active: state.active, status: state.status.rawValue))
     }
 
+    private static func tiger(_ request: Request, seed: UInt64) -> Response {
+        guard request.entries == nil, request.inputs == nil else { return .rejected(.invalidInput) }
+        let moves: [Move]
+        if request.operation == .generate { moves = [] }
+        else {
+            let limit = request.difficulty == .beginner ? 1 : 2
+            guard let supplied = request.moves, supplied.count <= limit,
+                  supplied.allSatisfy({ $0.from != $0.to && (0..<25).contains($0.from) && (0..<25).contains($0.to) })
+            else { return .rejected(.invalidInput) }
+            moves = supplied
+        }
+        guard let puzzle = TigerTrapGenerator.replay(recipeVersion: request.recipeVersion,difficulty: request.difficulty,seed: seed),
+              puzzle.seed == seed else { return .rejected(.unavailable) }
+        var state = TigerTrapSession(puzzle: puzzle)
+        for move in moves { guard state.play(from:move.from,to:move.to) != nil else { return .rejected(.invalidInput) } }
+        let scale = 10_000
+        let points = TigerTrapGenerator.points.map { [Int(($0.x * Double(scale)).rounded()),Int(($0.y * Double(scale)).rounded())] }
+        return .accepted(request, seed:seed,tiger:.init(coordinateScale:scale,points:points,segments:TigerTrapGenerator.segments,
+            tigers:state.tigers,goats:state.goats,legal:state.legal.map { .init(from:$0.from,to:$0.to) },
+            remainingTurns:state.remaining,status:state.status.rawValue))
+    }
+
+    private static func seedCapture(_ request: Request, seed: UInt64) -> Response {
+        guard request.entries == nil, request.moves == nil else { return .rejected(.invalidInput) }
+        let inputs: [Int]
+        if request.operation == .generate { inputs = [] }
+        else {
+            let limit = request.difficulty == .beginner ? 1 : request.difficulty == .easy ? 2 : 3
+            guard let supplied = request.inputs, supplied.count <= limit, supplied.allSatisfy({ (0..<6).contains($0) })
+            else { return .rejected(.invalidInput) }
+            inputs = supplied
+        }
+        guard let puzzle = SeedCaptureGenerator.replay(recipeVersion:request.recipeVersion,difficulty:request.difficulty,seed:seed),
+              puzzle.seed == seed else { return .rejected(.unavailable) }
+        var state = SeedCaptureSession(puzzle:puzzle)
+        for pit in inputs { guard state.play(pit:pit) != nil else { return .rejected(.invalidInput) } }
+        return .accepted(request,seed:seed,seedCapture:.init(seeds:state.seeds,target:puzzle.target,taken:state.taken,
+            legalPits:state.legal,remainingTurns:state.remaining,status:state.status.rawValue))
+    }
+
+    private static func ringMaze(_ request: Request, seed: UInt64) -> Response {
+        guard request.entries == nil, request.moves == nil else { return .rejected(.invalidInput) }
+        // A canonical current path excludes the entrance and contains no repeated
+        // cells. The caller may shorten the path to represent an undo/backtrack.
+        let inputs: [Int]
+        if request.operation == .generate { inputs = [] }
+        else {
+            guard let supplied = request.inputs, supplied.count <= RingMazeGenerator.centre,
+                  supplied.allSatisfy({ (1...RingMazeGenerator.centre).contains($0) }),
+                  Set(supplied).count == supplied.count else { return .rejected(.invalidInput) }
+            inputs = supplied
+        }
+        guard let puzzle = RingMazeGenerator.replay(recipeVersion:request.recipeVersion,difficulty:request.difficulty,seed:seed),
+              puzzle.seed == seed else { return .rejected(.unavailable) }
+        var state = RingMazeSession(puzzle:puzzle)
+        for cell in inputs { guard state.move(to:cell) else { return .rejected(.invalidInput) } }
+        guard state.path == [RingMazeGenerator.entrance] + inputs else { return .rejected(.invalidInput) }
+        return .accepted(request,seed:seed,maze:.init(rings:RingMazeGenerator.rings,sectors:RingMazeGenerator.sectors,
+            entrance:RingMazeGenerator.entrance,centre:RingMazeGenerator.centre,open:puzzle.open,path:state.path,legal:state.legal,solved:state.solved))
+    }
+
     private static func tacticalInputs(_ request: Request, range: Range<Int>) -> [Int]? {
         guard request.entries == nil else { return nil }
         if request.operation == .generate { return [] }
@@ -562,8 +667,8 @@ public enum PracticeWireV2 {
         if data.count > maximumRequestBytes { response = .rejected(.requestTooLarge) }
         else if let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
                 let request = try? JSONDecoder().decode(Request.self, from: data),
-                Set(object.keys).isSubset(of: request.family.leapGame == nil ? fields : fields.union(["moves"])),
-                (object["moves"] == nil || (request.family.leapGame != nil &&
+                Set(object.keys).isSubset(of: !request.family.acceptsMoves ? fields : fields.union(["moves"])),
+                (object["moves"] == nil || (request.family.acceptsMoves &&
                     (object["moves"] as? [[String: Any]])?.allSatisfy({ Set($0.keys) == ["from", "to"] }) == true)) {
             response = execute(request)
         } else { response = .rejected(.invalidRequest) }

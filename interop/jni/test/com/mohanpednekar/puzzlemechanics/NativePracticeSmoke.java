@@ -319,6 +319,20 @@ public final class NativePracticeSmoke {
             check(json(PuzzleMechanicsNative.handlePractice(start)).contains("\"error\":\"invalidRequest\""),"V1 rejects leap tactics");
         }
         System.out.println("Leap tactics V2 JNI smoke: nine family-band C byte parity and typed replay checks.");
+        String[] regionalFamilies={"tigerTrap","tigerTrap","seedCapture","seedCapture","seedCapture","ringMaze"};
+        String[] regionalBands={"beginner","easy","beginner","easy","medium","beginner"};
+        int[] regionalSeeds={42,42,1,1,1,1};
+        String[] regionalPayloads={"\"tiger\":","\"tiger\":","\"seedCapture\":","\"seedCapture\":","\"seedCapture\":","\"maze\":"};
+        for(int i=0;i<regionalFamilies.length;i++){
+            String prefix="{\"schemaVersion\":2,\"family\":\""+regionalFamilies[i]+"\",\"recipeVersion\":1,\"difficulty\":\""+regionalBands[i]+"\",\"seed\":\""+regionalSeeds[i]+"\"";
+            byte[] start=(prefix+",\"operation\":\"generate\"}").getBytes(StandardCharsets.UTF_8);
+            byte[] regionalBoard=PuzzleMechanicsNative.handlePracticeV2(start);String regionalShown=json(regionalBoard);
+            check(regionalShown.contains(regionalPayloads[i])&&!regionalShown.contains("\"hint\"")&&!regionalShown.contains("\"solution\"")&&!regionalShown.contains("\"error\""),"Actual regional board");
+            check(Arrays.equals(regionalBoard,Files.readAllBytes(Paths.get(args[0]+"."+regionalFamilies[i]+"."+regionalBands[i]+"."+regionalSeeds[i]))),"Regional C/JNI byte parity");
+            byte[] evaluateRegional=(prefix+",\"operation\":\"evaluate\",\""+(i<2?"moves":"inputs")+"\":[]}").getBytes(StandardCharsets.UTF_8);
+            check(Arrays.equals(regionalBoard,PuzzleMechanicsNative.handlePracticeV2(evaluateRegional)),"Regional empty history replay");
+        }
+        System.out.println("Regional V2 JNI smoke: six family-band C parity and replay.");
         System.out.println("Sudoku V2 JNI smoke: actual answer-free C parity, exact entry replay and shape rejection passed.");
         System.out.println("Practice v2 JNI smoke: actual answer-free bytes match direct C, mutual schema rejection and bounded ownership passed.");
         System.out.println("Practice JNI smoke: direct C byte parity, independent buffer, legacy separation and bounded errors passed.");
