@@ -99,13 +99,16 @@ final class PracticeWireV2Tests: XCTestCase {
     }
     func testMalformedAndCrossRouteInputFailClosed() throws {
         for family in Wire.Family.allCases {
-            XCTAssertEqual(Wire.execute(request(family, .expert, 1)).error, .unsupportedDifficulty)
-            XCTAssertEqual(Wire.execute(.init(family: family, operation: .generate, recipeVersion: 99, difficulty: .beginner, seed: "1")).error, .unsupportedRecipe)
-            XCTAssertEqual(Wire.execute(.init(family: family, operation: .generate, recipeVersion: family.recipeVersion, difficulty: .beginner, seed: "01")).error, .invalidSeed)
-            XCTAssertEqual(Wire.execute(.init(family: family, operation: .generate, recipeVersion: family.recipeVersion, difficulty: .beginner, seed: "18446744073709551616")).error, .invalidSeed)
-            XCTAssertEqual(Wire.execute(request(family, .beginner, 1, .generate, inputs: [])).error, .invalidInput)
-            XCTAssertEqual(Wire.execute(request(family, .beginner, 1, .evaluate)).error, .invalidInput)
-            XCTAssertEqual(Wire.execute(.init(family: family, operation: .generate, recipeVersion: family.recipeVersion, difficulty: .beginner, seed: "1", schemaVersion: 1)).error, .unsupportedSchema)
+            for band in Difficulty.allCases where !family.supportedDifficulties.contains(band) {
+                XCTAssertEqual(Wire.execute(request(family, band, 1)).error, .unsupportedDifficulty)
+            }
+            let admittedBand = try XCTUnwrap(family.supportedDifficulties.first)
+            XCTAssertEqual(Wire.execute(.init(family: family, operation: .generate, recipeVersion: 99, difficulty: admittedBand, seed: "1")).error, .unsupportedRecipe)
+            XCTAssertEqual(Wire.execute(.init(family: family, operation: .generate, recipeVersion: family.recipeVersion, difficulty: admittedBand, seed: "01")).error, .invalidSeed)
+            XCTAssertEqual(Wire.execute(.init(family: family, operation: .generate, recipeVersion: family.recipeVersion, difficulty: admittedBand, seed: "18446744073709551616")).error, .invalidSeed)
+            XCTAssertEqual(Wire.execute(request(family, admittedBand, 1, .generate, inputs: [])).error, .invalidInput)
+            XCTAssertEqual(Wire.execute(request(family, admittedBand, 1, .evaluate)).error, .invalidInput)
+            XCTAssertEqual(Wire.execute(.init(family: family, operation: .generate, recipeVersion: family.recipeVersion, difficulty: admittedBand, seed: "1", schemaVersion: 1)).error, .unsupportedSchema)
         }
         XCTAssertEqual(Wire.execute(request(.magicSquare, .beginner, 1, .evaluate, entries: [1], inputs: [0])).error, .invalidInput)
         XCTAssertEqual(Wire.execute(request(.millPlacement, .beginner, 1, .evaluate, entries: [1], inputs: [0])).error, .invalidInput)

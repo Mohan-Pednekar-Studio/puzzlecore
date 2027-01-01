@@ -40,3 +40,14 @@ Test with `swift test -c release --filter PracticeCapabilitiesTests` and the
 full existing deterministic generator, C and JNI tests. Cross-platform
 parity is not achieved until each app consumes the same pinned mechanics
 and its renderer/action coverage and visible behavior have been verified.
+
+Four shared mark-grid practice routes (nonogram, queens, lightUp and
+loneNumbers) use the existing calibrated generators and outcome/constraint
+logic. Their optional markGrid response exposes only public clues, fixed
+geometry, input-derived conflict and lighting indices, and completion. Zero
+and nil both mean an unmarked cell for completion (unlike Binary Puzzle,
+where an explicit zero is required). Prior numeric and tactical responses
+omit markGrid and keep their existing wire bytes. These are engine routes,
+not evidence that a client has implemented a renderer. Accepted immutable
+recipes use the existing bounded native memo for responsive edits; WASI
+retains pure deterministic replay. Player inputs and outcomes are never cached.

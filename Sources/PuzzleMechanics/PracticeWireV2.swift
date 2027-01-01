@@ -9,12 +9,15 @@ public enum PracticeWireV2 {
     public static let maximumRequestBytes = 4096
     private static let sumCagesMemo = AcceptedNumericPuzzleMemo(capacity: 8)
     private static let cageMathMemo = AcceptedNumericPuzzleMemo(capacity: 8)
+    private static let markGridMemo = AcceptedNumericPuzzleMemo(capacity: 8)
     public enum Family: String, Codable, CaseIterable, Sendable {
-        case magicSquare, knightsTour, relaySowing, millPlacement, sudoku, latinSquare, binaryPuzzle, futoshiki, skyscrapers, dots, jigsawSudoku, sumCages, numberPyramid, pretwa, dashGuti, terhuchu, tigerTrap, seedCapture, ringMaze, cageMath
+        case magicSquare, knightsTour, relaySowing, millPlacement, sudoku, latinSquare, binaryPuzzle, futoshiki, skyscrapers, dots, jigsawSudoku, sumCages, numberPyramid, pretwa, dashGuti, terhuchu, tigerTrap, seedCapture, ringMaze, cageMath, nonogram, queens, lightUp, loneNumbers
         // Exposed on-demand transport bands, not a claim that other engine
         // calibration or future expensive/prewarmed bands are impossible.
         public var supportedDifficulties: [Difficulty] {
             switch self {
+            case .nonogram, .queens, .lightUp, .loneNumbers:
+                markGridKind.map(CalibratedPuzzleGenerator.availableDifficulties(for:)) ?? []
             case .sudoku: [.beginner, .easy, .medium].filter {
                 CalibratedPuzzleGenerator.supports($0, for: .sudoku)
             }
@@ -57,6 +60,15 @@ public enum PracticeWireV2 {
             case .millPlacement: [.beginner, .easy].filter(MillPlacementGenerator.supportedDifficulties.contains)
             }
         }
+        fileprivate var markGridKind: PuzzleKind? {
+            switch self {
+            case .nonogram: .nonogram
+            case .queens: .queens
+            case .lightUp: .lightUp
+            case .loneNumbers: .loneNumbers
+            default: nil
+            }
+        }
         fileprivate var leapGame: LeapGame? {
             switch self {
             case .pretwa: .pretwa
@@ -68,7 +80,7 @@ public enum PracticeWireV2 {
         fileprivate var acceptsMoves: Bool { leapGame != nil || self == .tigerTrap }
         public var recipeVersion: Int {
             switch self {
-            case .magicSquare, .knightsTour, .sudoku, .latinSquare, .binaryPuzzle, .futoshiki, .skyscrapers, .dots, .jigsawSudoku, .sumCages, .cageMath: 2
+            case .magicSquare, .knightsTour, .sudoku, .latinSquare, .binaryPuzzle, .futoshiki, .skyscrapers, .dots, .jigsawSudoku, .sumCages, .cageMath, .nonogram, .queens, .lightUp, .loneNumbers: 2
             case .numberPyramid: NumberPyramidGenerator.recipeVersion
             case .pretwa, .dashGuti, .terhuchu: LeapGenerator.recipeVersion
             case .tigerTrap: TigerTrapGenerator.recipeVersion
@@ -128,6 +140,22 @@ public enum PracticeWireV2 {
         public let dotLayout: [Int]?
         /// Sum Cages and Cage Math: engine-owned connected public cages and arithmetic clues.
         public let cages: [Cage]?
+        public let conflicts: [Int]
+        public let solved: Bool
+    }
+    /// Shared mark-grid geometry. Only fixed public clues, input-derived
+    /// conflicts and outcome are exposed; never the accepted solution.
+    public struct MarkGrid: Codable, Equatable, Sendable {
+        public let size: Int
+        public let symbols: [Int]
+        public let givens: [Int?]
+        /// Light Up walls (-2/-1/0...4) or Lone Numbers printed digits.
+        public let layout: [Int]?
+        /// Nonogram row/column run lengths.
+        public let rowClues: [[Int]]?
+        public let columnClues: [[Int]]?
+        /// Light Up cells currently lit by the player's own bulbs.
+        public let litCells: [Int]?
         public let conflicts: [Int]
         public let solved: Bool
     }
@@ -205,6 +233,7 @@ public enum PracticeWireV2 {
         public let difficulty: Difficulty?
         public let seed: String?
         public let numeric: Numeric?
+        public let markGrid: MarkGrid?
         public let relay: Relay?
         public let mill: Mill?
         public let pyramid: Pyramid?
@@ -215,13 +244,13 @@ public enum PracticeWireV2 {
         public let error: Failure?
         fileprivate static func rejected(_ error: Failure) -> Self {
             .init(schemaVersion: PracticeWireV2.schemaVersion, family: nil, recipeVersion: nil,
-                  difficulty: nil, seed: nil, numeric: nil, relay: nil, mill: nil, pyramid: nil, leap: nil, tiger: nil, seedCapture: nil, maze: nil, error: error)
+                  difficulty: nil, seed: nil, numeric: nil, markGrid: nil, relay: nil, mill: nil, pyramid: nil, leap: nil, tiger: nil, seedCapture: nil, maze: nil, error: error)
         }
-        fileprivate static func accepted(_ request: Request, seed: UInt64, numeric: Numeric? = nil,
+        fileprivate static func accepted(_ request: Request, seed: UInt64, numeric: Numeric? = nil, markGrid: MarkGrid? = nil,
                                          relay: Relay? = nil, mill: Mill? = nil, pyramid: Pyramid? = nil, leap: Leap? = nil, tiger: Tiger? = nil, seedCapture: Seed? = nil, maze: Maze? = nil) -> Self {
             .init(schemaVersion: PracticeWireV2.schemaVersion, family: request.family,
                   recipeVersion: request.recipeVersion, difficulty: request.difficulty, seed: String(seed),
-                  numeric: numeric, relay: relay, mill: mill, pyramid: pyramid, leap: leap, tiger: tiger, seedCapture: seedCapture, maze: maze, error: nil)
+                  numeric: numeric, markGrid: markGrid, relay: relay, mill: mill, pyramid: pyramid, leap: leap, tiger: tiger, seedCapture: seedCapture, maze: maze, error: nil)
         }
     }
 
@@ -236,6 +265,9 @@ public enum PracticeWireV2 {
             return .rejected(.invalidInput)
         }
         switch request.family {
+        case .nonogram, .queens, .lightUp, .loneNumbers:
+            guard let kind = request.family.markGridKind else { return .rejected(.invalidRequest) }
+            return markGrid(request, seed: seed, kind: kind)
         case .sudoku:
             return numeric(request, seed: seed, kind: .sudoku)
         case .binaryPuzzle:
@@ -286,6 +318,82 @@ public enum PracticeWireV2 {
                 defender: state.defender, legal: state.legal, lines: MillPlacementGenerator.lines,
                 completedLine: state.completedLine, remainingTurns: state.remaining, status: state.status.rawValue))
         }
+    }
+
+    private static func markGrid(_ request: Request, seed: UInt64, kind: PuzzleKind) -> Response {
+        guard request.inputs == nil else { return .rejected(.invalidInput) }
+        let sizes: Set<Int>
+        switch kind {
+        case .nonogram: sizes = [5, 8, 10, 12]
+        case .queens: sizes = [5, 6, 7, 8, 10]
+        case .lightUp: sizes = [6, 7, 8, 10, 12]
+        case .loneNumbers: sizes = [5, 6, 8, 10]
+        default: return .rejected(.invalidRequest)
+        }
+        let puzzle: Puzzle?
+        switch request.operation {
+        case .generate:
+            puzzle = CalibratedPuzzleGenerator.generate(kind: kind, difficulty: request.difficulty, seed: seed)
+        case .evaluate:
+            guard let entries = request.entries, sizes.contains(where: { $0 * $0 == entries.count }),
+                  entries.allSatisfy({ $0.map { $0 == 0 || $0 == 1 } ?? true })
+            else { return .rejected(.invalidInput) }
+            puzzle = markGridMemo.lookup(kind: kind, band: request.difficulty, seed: seed)
+                ?? CalibratedPuzzleGenerator.replay(kind: kind, difficulty: request.difficulty, seed: seed)
+        }
+        guard let puzzle, puzzle.kind == kind, puzzle.difficulty == request.difficulty,
+              request.operation == .generate || puzzle.seed == seed, sizes.contains(puzzle.size),
+              puzzle.givens.count == puzzle.cellCount, puzzle.symbols == [0, 1],
+              puzzle.cages == nil, puzzle.inequalities.isEmpty
+        else { return .rejected(.unavailable) }
+        let entries = request.entries ?? puzzle.startEntries
+        guard entries.count == puzzle.cellCount,
+              zip(puzzle.givens, entries).allSatisfy({ $0 == nil || $0 == $1 }),
+              entries.allSatisfy({ $0.map { $0 == 0 || $0 == 1 } ?? true })
+        else { return .rejected(.invalidInput) }
+        let layout: [Int]?, rows: [[Int]]?, cols: [[Int]]?, lit: [Int]?
+        switch kind {
+        case .nonogram:
+            let n = puzzle.size
+            func validRuns(_ runs: [[Int]]) -> Bool {
+                runs.count == n && runs.allSatisfy { line in
+                    line.allSatisfy { (1...n).contains($0) } && line.reduce(0,+) + max(0,line.count-1) <= n
+                }
+            }
+            guard puzzle.layout == nil, puzzle.givens.allSatisfy({ $0 == nil }),
+                  validRuns(puzzle.rowClues), validRuns(puzzle.columnClues)
+            else { return .rejected(.unavailable) }
+            layout = nil; rows = puzzle.rowClues; cols = puzzle.columnClues; lit = nil
+        case .queens:
+            guard puzzle.layout == nil, puzzle.rowClues.isEmpty, puzzle.columnClues.isEmpty,
+                  puzzle.givens.allSatisfy({ $0 == nil || $0 == 1 })
+            else { return .rejected(.unavailable) }
+            layout = nil; rows = nil; cols = nil; lit = nil
+        case .lightUp:
+            guard let walls = puzzle.layout, walls.count == puzzle.cellCount,
+                  walls.allSatisfy({ (-2...4).contains($0) }),
+                  zip(walls,puzzle.givens).allSatisfy({ $0 == -1 ? $1 == nil : $1 == 0 }),
+                  puzzle.rowClues.isEmpty, puzzle.columnClues.isEmpty
+            else { return .rejected(.unavailable) }
+            layout = walls; rows = nil; cols = nil
+            lit = Rules.litCells(in: puzzle, entries: entries).sorted()
+        case .loneNumbers:
+            guard let numbers = puzzle.layout, numbers.count == puzzle.cellCount,
+                  numbers.allSatisfy({ (1...puzzle.size).contains($0) }),
+                  puzzle.givens.allSatisfy({ $0 == nil }),
+                  puzzle.rowClues.isEmpty, puzzle.columnClues.isEmpty
+            else { return .rejected(.unavailable) }
+            layout = numbers; rows = nil; cols = nil; lit = nil
+        default: return .rejected(.invalidRequest)
+        }
+        // Large calibrated mark grids can be expensive to replay for every
+        // tap. Reuse only the validated immutable accepted recipe, not the
+        // root seed or input/result; each evaluation still checks actual marks.
+        markGridMemo.remember(puzzle)
+        return .accepted(request, seed: puzzle.seed, markGrid: .init(size: puzzle.size, symbols: puzzle.symbols,
+            givens: puzzle.givens, layout: layout, rowClues: rows, columnClues: cols, litCells: lit,
+            conflicts: Rules.conflicts(in: puzzle, entries: entries).sorted(),
+            solved: BoardOutcome.isComplete(in: puzzle, entries: entries, mazeEdges: [], movesMade: 0)))
     }
 
     private static func numeric(_ request: Request, seed: UInt64, kind: PuzzleKind) -> Response {
