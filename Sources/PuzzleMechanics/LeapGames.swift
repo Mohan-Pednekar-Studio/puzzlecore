@@ -104,32 +104,13 @@ private enum LeapBoards {
 
     /// Point y × 5 + x; the player starts on rows 3 and 4.
     static let terhuchu: LeapBoardSpec = {
-        func point(_ x: Int, _ y: Int) -> Int { y * 5 + x }
-        var ends = [[(Int, Int)]]()
-        for i in 0..<5 {
-            ends.append((0..<5).map { ($0, i) })
-            ends.append((0..<5).map { (i, $0) })
-        }
-        for offset in [-2, 0, 2] {
-            ends.append((0..<5).compactMap { (x: Int) -> (Int, Int)? in
-                (0..<5).contains(x - offset) ? (x, x - offset) : nil
-            })
-        }
-        for sum in [2, 4, 6] {
-            ends.append((0..<5).compactMap { (x: Int) -> (Int, Int)? in
-                (0..<5).contains(sum - x) ? (x, sum - x) : nil
-            })
-        }
-        let lines: [LeapCapture.Line] = ends.map { (line: [(Int, Int)]) -> LeapCapture.Line in
-            .init(points: line.map { point($0.0, $0.1) }, circular: false)
-        }
-        let points: [LeapPoint] = (0..<25).map { (index: Int) -> LeapPoint in
-            .init(x: Double(index % 5 - 2) / 2, y: Double(index / 5 - 2) / 2)
+        let lines: [LeapCapture.Line] = Alquerque.lines.map { (line: [Int]) -> LeapCapture.Line in
+            .init(points: line, circular: false)
         }
         return LeapBoardSpec(
             rules: .init(nodeCount: 25, losingCount: 0, compulsory: false, chains: false, lines: lines),
             initial: .init(mover: bits(Array(15..<25)), other: bits(Array(0..<10))),
-            points: points, segments: lines.map { [$0.points.first!, $0.points.last!] }, rings: [],
+            points: Alquerque.points, segments: Alquerque.segments, rings: [],
             minimumOwn: 3, maximumOpposing: 3, plies: 200)
     }()
 }
