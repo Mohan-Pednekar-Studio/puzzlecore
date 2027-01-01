@@ -20,4 +20,11 @@ final class FeelTests: XCTestCase {
         XCTAssertFalse(gate.admit(BoardFeel.select, at: 10.3))
         XCTAssertTrue(gate.admit(BoardFeel.select, at: 11))
     }
+
+    func testAHintIsNotCutOffByTheMoveItMakes() {
+        var gate = FeelGate()
+        XCTAssertTrue(gate.admit(BoardFeel.hint, at: 10))
+        XCTAssertFalse(gate.admit(BoardFeel.move, at: 10.01))
+        XCTAssertFalse(gate.admit(BoardFeel.select, at: 10.01))
+    }
 }

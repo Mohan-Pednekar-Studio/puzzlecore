@@ -124,11 +124,12 @@ public enum BoardFeel: String, CaseIterable, FeelEvent {
         case .undo:
             HapticSpec(tier: .feedback, pattern: .impact(.soft, intensity: 0.6), minimumInterval: 0.06)
         case .hint:
-            HapticSpec(tier: .feedback,
+            // Shields itself from the move the hint goes on to make.
+            HapticSpec(tier: .signal,
                        pattern: .custom([HapticPulse(at: 0, intensity: 0.45, sharpness: 0.3),
                                          HapticPulse(at: 0.07, intensity: 0.7, sharpness: 0.6)],
                                         fallback: .impact(.medium, intensity: 0.6)),
-                       minimumInterval: 0.15)
+                       minimumInterval: 0.15, hold: 0.2)
         case .conflict:
             HapticSpec(tier: .signal, pattern: .notification(.warning), minimumInterval: 0.25, hold: 0.2)
         case .lineComplete:
