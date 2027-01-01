@@ -209,3 +209,14 @@ seed, exact calibrated band and complete nullable entries are accepted
 for evaluation, with immutable givens and real rule/terminal results.
 Other V2 families omit `cages`; old response bytes, ABI and all prior
 consumer pins remain unchanged. No live rollout or consumer is included.
+
+For native Sum Cages, an internal eight-entry, thread-safe least-recently
+used memo holds immutable generated puzzle recipes keyed only by family,
+band and accepted seed. The caller's initial root is never treated as an
+accepted replay identity. Each call still validates complete inputs,
+givens and runs the existing rules; no player entries, results, or new
+handles are stored. WASI retains the pure replay path. On the local Linux
+release host, Easy 9×9 root 25 median ten edits fell from 0.509s to
+0.000592s after generation, with 37 generate/replay/edit/error responses
+bytes identical. Initial generation remains unchanged in design; this is
+host timing rather than measured mobile latency.
