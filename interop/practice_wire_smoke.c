@@ -741,6 +741,24 @@ int main(int argc,char **argv) {
         }
     }
     puts("Four shared mark-grid C ABI witnesses: answer-free deterministic bytes.");
+    const char *move_families[]={"pegSolitaire","sowing","storehouseSowing","towerOfHanoi","waterJugs","slidingTiles"};
+    for(size_t i=0;i<sizeof move_families/sizeof move_families[0];i++){
+        char move_request[4096];
+        int length=snprintf(move_request,sizeof move_request,
+            "{\"schemaVersion\":2,\"operation\":\"generate\",\"family\":\"%s\",\"recipeVersion\":2,\"difficulty\":\"beginner\",\"seed\":\"20270102\"}",move_families[i]);
+        assert(length>0&&(size_t)length<sizeof move_request);
+        memset(a,0xA5,sizeof a);memset(b,0xA5,sizeof b);
+        assert(practice_wire_v2_handle((const uint8_t*)move_request,(uint32_t)length,a,PUZZLE_WIRE_V1_MAX_RESPONSE_BYTES,&n)==PUZZLE_WIRE_V1_OK);
+        assert(n>0&&a[n]==0xA5&&contains(a,n,"\"moveBoard\":")&&!contains(a,n,"\"solution\"")&&!contains(a,n,"\"error\""));
+        assert(practice_wire_v2_handle((const uint8_t*)move_request,(uint32_t)length,b,PUZZLE_WIRE_V1_MAX_RESPONSE_BYTES,&m)==PUZZLE_WIRE_V1_OK);
+        assert(n==m&&memcmp(a,b,n)==0&&b[m]==0xA5);
+        if(argc==2){
+            char sidecar[4096];int side_len=snprintf(sidecar,sizeof sidecar,"%s.%s.beginner.20270102",argv[1],move_families[i]);
+            assert(side_len>0&&(size_t)side_len<sizeof sidecar);
+            FILE *fixture=fopen(sidecar,"wb");assert(fixture!=NULL);assert(fwrite(a,1,n,fixture)==n);assert(fclose(fixture)==0);
+        }
+    }
+    puts("Six shared move-board C ABI witnesses: answer-free deterministic bytes.");
     puts("Regional V2 C ABI: six genuine family-band routes and answer-free replay fixtures.");
     puts("Sudoku V2 C ABI: actual answer-free 9x9 geometry, accepted-seed replay, shape and buffer proof passed.");
     puts("Practice v2 C ABI: actual answer-free generation, deterministic bytes, buffers and mutual version rejection passed.");

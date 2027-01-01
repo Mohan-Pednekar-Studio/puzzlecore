@@ -82,7 +82,7 @@ public enum PracticeCapabilities {
             case .ringMaze:
                 qualified = RingMazeGenerator.supportedDifficulties; shape = .ringPath
             case .magicSquare, .knightsTour, .sudoku, .latinSquare, .binaryPuzzle,
-                 .futoshiki, .skyscrapers, .dots, .jigsawSudoku, .sumCages, .cageMath, .nonogram, .queens, .lightUp, .loneNumbers:
+                 .futoshiki, .skyscrapers, .dots, .jigsawSudoku, .sumCages, .cageMath, .nonogram, .queens, .lightUp, .loneNumbers, .pegSolitaire, .sowing, .storehouseSowing, .towerOfHanoi, .waterJugs, .slidingTiles:
                 return nil
             }
             return Family(id: family.rawValue, recipeVersion: family.recipeVersion,
@@ -116,6 +116,12 @@ public enum PracticeCapabilities {
         case .queens: .queens
         case .lightUp: .lightUp
         case .loneNumbers: .loneNumbers
+        case .pegSolitaire: .pegSolitaire
+        case .sowing: .sowing
+        case .storehouseSowing: .storehouseSowing
+        case .towerOfHanoi: .towerOfHanoi
+        case .waterJugs: .waterJugs
+        case .slidingTiles: .slidingTiles
         case .relaySowing, .millPlacement, .numberPyramid, .pretwa, .dashGuti,
              .terhuchu, .tigerTrap, .seedCapture, .ringMaze: nil
         }
@@ -123,7 +129,7 @@ public enum PracticeCapabilities {
     private static func route(_ family: PracticeWireV2.Family) -> WireRoute {
         let input: Input
         switch family {
-        case .pretwa, .dashGuti, .terhuchu, .tigerTrap: input = .moves
+        case .pretwa, .dashGuti, .terhuchu, .tigerTrap, .pegSolitaire, .sowing, .storehouseSowing, .towerOfHanoi, .waterJugs, .slidingTiles: input = .moves
         case .relaySowing, .millPlacement, .seedCapture, .ringMaze: input = .inputs
         case .magicSquare, .knightsTour, .sudoku, .latinSquare, .binaryPuzzle,
              .futoshiki, .skyscrapers, .dots, .jigsawSudoku, .sumCages, .numberPyramid, .cageMath, .nonogram, .queens, .lightUp, .loneNumbers:
