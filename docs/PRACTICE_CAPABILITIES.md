@@ -1,0 +1,40 @@
+# Neutral practice capability inventory (schema 1)
+
+The platform-parity epic is [#44](https://github.com/Mohan-Pednekar-Studio/puzzlecore/issues/44); the exact initial [coverage baseline](PLATFORM_PARITY_BASELINE.md) records the source gaps.
+This is the engine-owned metadata boundary, not a released catalog or a
+statement that a platform has a suitable renderer. Product-specific selections,
+names, tutorials, unlocks and distribution remain consumer policy.
+
+`PracticeCapabilities.snapshot()` enumerates every current `PuzzleKind`
+and independent practice family. Classic bands come from
+`CalibratedPuzzleGenerator.availableDifficulties`; independent boards use
+their original generators' qualified bands. Its stable IDs use existing
+mechanical kind or independent practice family raw values. Older transport
+aliases such as binaryPuzzle and dots are only route metadata; no saved ID is
+renamed. Routes report their actual wire schema, recipe, admitted on-demand
+bands and input field. In particular, an empty route list does not mean a
+mechanic is absent from Swift, and a qualified band does not promise it is
+currently admitted by the bounded wire. The renderer enum describes the
+mechanical presentation primitive; it does not certify any UI.
+
+`encodedJSON()` returns deterministic sorted-key UTF-8 data with schemaVersion
+and canonical-ID-sorted families. There are no seeds, boards, answers, player
+data or product IDs. This initial Swift API does not alter the existing C/JNI
+symbols, old board response schemas, or game packages. Next add a distinct
+bounded read-only catalog export for other platforms and a consumer parity
+checker driven by this data, not a duplicated per-platform list.
+
+Existing scope and safety:
+- V1's existing two-band/recipe-1 admission remains exactly the same, now
+  expressed once and used by both admission and the descriptor.
+- V2's existing admission and wire bytes remain unchanged; its own
+  supportedDifficulties and recipeVersion are referenced directly.
+- The catalog reflects actual neutral source; app-local Mine Logic not yet
+  extracted is not advertised. No new public profile is enabled.
+- No explicit Watch, TV, Android or other platform eligibility exceptions
+  are established here, and no new runtime service or dependency is added.
+
+Test with `swift test -c release --filter PracticeCapabilitiesTests` and the
+full existing deterministic generator, C and JNI tests. Cross-platform
+parity is not achieved until each app consumes the same pinned mechanics
+and its renderer/action coverage and visible behavior have been verified.

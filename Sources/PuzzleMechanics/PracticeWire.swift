@@ -6,7 +6,9 @@ import Foundation
 public enum PracticeWire {
     public static let schemaVersion = 1
     public static let maximumRequestBytes = 4096
-    public enum Family: String, Codable, Sendable { case pandiagonal, huntGraph, loopTree }
+    public enum Family: String, Codable, CaseIterable, Sendable { case pandiagonal, huntGraph, loopTree }
+    public static let recipeVersion = 1
+    public static let supportedDifficulties: [Difficulty] = [.beginner, .easy]
     public enum Operation: String, Codable, Sendable { case generate, evaluate }
     public enum Failure: String, Codable, Sendable {
         case requestTooLarge, invalidRequest, unsupportedSchema, unsupportedRecipe
@@ -83,8 +85,8 @@ public enum PracticeWire {
 
     public static func execute(_ r:Request)->Response{
         guard r.schemaVersion==schemaVersion else{return .rejected(.unsupportedSchema)}
-        guard r.recipeVersion==1 else{return .rejected(.unsupportedRecipe)}
-        guard [.beginner,.easy].contains(r.difficulty) else{return .rejected(.unsupportedDifficulty)}
+        guard r.recipeVersion==recipeVersion else{return .rejected(.unsupportedRecipe)}
+        guard supportedDifficulties.contains(r.difficulty) else{return .rejected(.unsupportedDifficulty)}
         guard r.seed.utf8.count<=20,let seed=UInt64(r.seed),String(seed)==r.seed else{return .rejected(.invalidSeed)}
         if r.operation == .generate, r.entries != nil || r.links != nil || r.moves != nil{return .rejected(.invalidInput)}
         switch r.family {
