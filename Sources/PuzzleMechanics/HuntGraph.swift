@@ -92,9 +92,24 @@ enum HuntGraph {
         }
         return Position(hunters:t,herd:g,reserve:res,captures:c,turn:p.turn == .herd ? .hunter:.herd)
     }
-    enum ProofClass: String, Sendable { case immediate, forcedTwoTurns }
+    enum ProofClass: String, Sendable { case immediate, forcedTwoTurns, forcedThreeTurns }
+    /// Whether this hunter move forces the capture within `turns` hunter turns
+    /// against every legal reply. Call only with a move legal in `p`.
+    static func forces(_ p:Position,_ move:Move,turns:Int)->Bool {
+        let next=applyLegal(p,move)
+        if let result=outcome(next){return result == .hunterWins}
+        guard turns>1 else{return false}
+        let replies=moves(next)
+        return !replies.isEmpty && replies.allSatisfy { q in
+            let after=applyLegal(next,q)
+            return outcome(after)==nil && canForce(after,turns:turns-1)
+        }
+    }
+    static func canForce(_ p:Position,turns:Int)->Bool {
+        moves(p).contains{forces(p,$0,turns:turns)}
+    }
     struct Proof: Equatable,Sendable { let category:ProofClass;let first:Move }
-    static func classify(_ p:Position)->Proof? {
+    static func classify(_ p:Position,turns:Int=2)->Proof? {
         guard p.valid,p.turn == .hunter,p.reserve==0,p.captures==4,outcome(p)==nil else { return nil }
         let legal=moves(p)
         let direct=legal.filter{outcome(applyLegal(p,$0)) == .hunterWins}
@@ -108,7 +123,10 @@ enum HuntGraph {
                 return outcome(reply)==nil && moves(reply).contains { outcome(applyLegal(reply,$0)) == .hunterWins }
             }
         }
-        return forced.count==1 ? Proof(category:.forcedTwoTurns,first:forced[0]):nil
+        if forced.count==1 { return Proof(category:.forcedTwoTurns,first:forced[0]) }
+        guard forced.isEmpty,turns==3 else { return nil }
+        let deep=legal.filter{forces(p,$0,turns:3)}
+        return deep.count==1 ? Proof(category:.forcedThreeTurns,first:deep[0]):nil
     }
     struct Generated: Equatable, Sendable {
         let seed:UInt64
@@ -124,7 +142,7 @@ enum HuntGraph {
             var p=initial,path=[Move]()
             for _ in 0..<180 {
                 if outcome(p) != nil { break }
-                if let proof=classify(p),proof.category==category {
+                if let proof=classify(p,turns:category == .forcedThreeTurns ? 3:2),proof.category==category {
                     return Generated(seed:seed,category:category,position:p,path:path,proof:proof)
                 }
                 var legal=moves(p)
@@ -174,16 +192,19 @@ public enum HuntPracticeGenerator {
     public static let recipeVersion=1
     public static let nodeCount=HuntGraph.nodeCount
     public static let links=HuntGraph.edgesAsLinks
-    public static let supportedDifficulties:[Difficulty]=[.beginner,.easy]
+    public static let supportedDifficulties:[Difficulty]=[.beginner,.easy,.medium]
     public static func generate(difficulty:Difficulty,seed:UInt64)->HuntPracticePuzzle? {
         let category:HuntGraph.ProofClass
         switch difficulty {
         case .beginner:category = .immediate
         case .easy:category = .forcedTwoTurns
+        case .medium:category = .forcedThreeTurns
         default:return nil
         }
-        guard let candidate=HuntGraph.generate(seed:seed,category:category),
-              MoveDifficultyProof.assessHuntGraph(candidate.position).band==difficulty else{return nil}
+        guard let candidate=HuntGraph.generate(seed:seed,category:category,
+                                               attemptLimit:difficulty == .medium ? 128:32),
+              MoveDifficultyProof.assessHuntGraph(candidate.position,turns:difficulty == .medium ? 3:2).band==difficulty
+        else{return nil}
         return .init(seed:seed,difficulty:difficulty,recipeVersion:recipeVersion,initial:candidate.position)
     }
     public static func replay(recipeVersion version:Int,difficulty:Difficulty,seed:UInt64)->HuntPracticePuzzle? {
@@ -213,7 +234,11 @@ public struct HuntPracticeSession: Sendable {
     public private(set) var remainingHunterTurns:Int
     public init(puzzle:HuntPracticePuzzle) {
         self.puzzle=puzzle;position=puzzle.initial
-        remainingHunterTurns=puzzle.difficulty == .beginner ? 1:2
+        switch puzzle.difficulty {
+        case .beginner:remainingHunterTurns=1
+        case .easy:remainingHunterTurns=2
+        default:remainingHunterTurns=3
+        }
     }
     public var board:HuntPracticeBoard {HuntPracticeBoard(position)}
     public var legalMoves:[HuntPracticeMove] {
@@ -235,14 +260,16 @@ public struct HuntPracticeSession: Sendable {
         else {
             let replies=HuntGraph.moves(after)
             // Every reply is a legal move. Choose a terminal loss for the hunter,
-            // or a position without a winning next capture, otherwise first stable.
-            let refutation=replies.first { q in
+            // or a position with no forced capture in the turns left, then one
+            // with no immediate capture, otherwise first stable.
+            let turnsLeft=remainingHunterTurns
+            func holds(_ q:HuntGraph.Move,turns:Int)->Bool {
                 guard let next=HuntGraph.apply(after,q) else{return false}
                 if let result=HuntGraph.outcome(next){return result != .hunterWins}
-                return !HuntGraph.moves(next).contains { r in
-                    HuntGraph.apply(next,r).flatMap(HuntGraph.outcome) == .hunterWins
-                }
+                return !HuntGraph.canForce(next,turns:turns)
             }
+            let refutation=replies.first{holds($0,turns:turnsLeft)}
+                ?? replies.first{holds($0,turns:1)}
             if let q=refutation ?? replies.first,let next=HuntGraph.apply(after,q) {
                 position=next;response=q
                 if HuntGraph.outcome(next) != nil {status = HuntGraph.outcome(next) == .hunterWins ? .won:.failed}

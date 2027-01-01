@@ -57,7 +57,33 @@ package enum MillPlacement {
         }
         return result
     }
-    static func proof(_ p:Position,limit:Int=LogicalDifficultyCalibration.maxOperations)->SpatialDifficultyProof.Result {
+    /// Whether the player, to place, can force a mill within `turns`
+    /// placements against every legal reply. Nil when the budget runs out.
+    static func canForce(_ p:Position,turns:Int,budget:inout Int)->Bool? {
+        guard budget>=p.vacant.count else{budget=0;return nil}
+        budget-=p.vacant.count
+        if !winning(p).isEmpty{return true}
+        guard turns>1 else{return false}
+        for point in p.vacant {
+            guard let found=forces(p,at:point,turns:turns,budget:&budget) else{return nil}
+            if found{return true}
+        }
+        return false
+    }
+    static func forces(_ p:Position,at point:Int,turns:Int,budget:inout Int)->Bool? {
+        let moved=Position(player:p.player | (1<<point),defender:p.defender)
+        if forms(moved.player,at:point){return true}
+        guard turns>1 else{return false}
+        let replies=responses(moved)
+        guard !replies.isEmpty else{return false}
+        for r in replies {
+            guard let found=canForce(r.after,turns:turns-1,budget:&budget) else{return nil}
+            if !found{return false}
+        }
+        return true
+    }
+    /// `turns` of three also qualifies Medium; two keeps the earlier proof.
+    static func proof(_ p:Position,limit:Int=LogicalDifficultyCalibration.maxOperations,turns:Int=2)->SpatialDifficultyProof.Result {
         let maxOps=max(0,limit);var remaining=maxOps
         func spend(_ count:Int)->Bool {
             guard remaining>=count else{remaining=0;return false};remaining-=count;return true
@@ -84,11 +110,20 @@ package enum MillPlacement {
             }
             if guaranteed{forced+=1}
         }
-        return forced==1 ? result(.measured,band:.easy,decisions:1):result(.outsideProofBudget)
+        if forced==1{return result(.measured,band:.easy,decisions:1)}
+        guard forced==0,turns==3 else{return result(.outsideProofBudget)}
+        let deepLimit=maxOps*16
+        var deep=deepLimit,openings=0
+        for point in p.vacant {
+            guard let found=forces(p,at:point,turns:3,budget:&deep) else{return result(.outsideProofBudget)}
+            if found{openings+=1}
+        }
+        guard openings==1 else{return result(.outsideProofBudget)}
+        return .init(status:.measured,band:.medium,decisions:2,operations:maxOps-remaining+deepLimit-deep)
     }
     struct Candidate {let position:Position;let history:[Int]}
     static func generate(seed:UInt64,band:Difficulty)->Candidate? {
-        guard band == .beginner || band == .easy else{return nil}
+        guard band == .beginner || band == .easy || band == .medium else{return nil}
         var rng=SeededRandom(seed:seed)
         for _ in 0..<4096 {
             var p=Position(player:0,defender:0),history=[Int]()
@@ -102,7 +137,7 @@ package enum MillPlacement {
                 if turn%2==0{p.player |= (1<<next)}else{p.defender |= (1<<next)}
             }
             guard history.count==12 else{continue}
-            if proof(p).band==band{return .init(position:p,history:history)}
+            if proof(p,turns:band == .medium ? 3:2).band==band{return .init(position:p,history:history)}
         }
         return nil
     }
@@ -120,7 +155,7 @@ public struct MillPlacementPuzzle:Equatable,Sendable {
 }
 public enum MillPlacementGenerator {
     public static let recipeVersion=1
-    public static let supportedDifficulties:[Difficulty]=[.beginner,.easy]
+    public static let supportedDifficulties:[Difficulty]=[.beginner,.easy,.medium]
     public static var lines:[[Int]]{MillPlacement.lines.map(MillPlacement.points)}
     public static func generate(difficulty:Difficulty,seed:UInt64)->MillPlacementPuzzle? {
         guard let candidate=MillPlacement.generate(seed:seed,band:difficulty) else{return nil}
@@ -151,7 +186,12 @@ public struct MillPlacementSession:Sendable{
         return MillPlacement.lines.first{position.player & $0 == $0}.map(MillPlacement.points)
     }
     public init(puzzle:MillPlacementPuzzle){
-        self.puzzle=puzzle;position=puzzle.root;remaining=puzzle.difficulty == .beginner ? 1:2
+        self.puzzle=puzzle;position=puzzle.root
+        switch puzzle.difficulty {
+        case .beginner:remaining=1
+        case .easy:remaining=2
+        default:remaining=3
+        }
     }
     public mutating func play(point:Int)->Transition?{
         guard status == .playing,legal.contains(point) else{return nil}
@@ -165,10 +205,19 @@ public struct MillPlacementSession:Sendable{
             return .init(placed:point,defenderPlacement:nil,removed:nil,status:status)
         }
         let replies=MillPlacement.responses(position)
-        // Legal defender minimizes immediate winning placements; deterministic
-        // enumeration order settles ties. If any reply refutes the move,
-        // the minimum is zero and an incorrect first choice cannot be rescued.
-        guard let reply=replies.min(by:{MillPlacement.winning($0.after).count < MillPlacement.winning($1.after).count}) else{
+        // Legal defender takes a reply after which no mill can be forced in the
+        // placements left, so an incorrect choice cannot be rescued. Among
+        // those (or all, if none) it minimizes immediate winning placements;
+        // deterministic enumeration order settles ties.
+        var pool=replies
+        if remaining>1 {
+            let refuting=replies.filter{reply in
+                var budget=LogicalDifficultyCalibration.maxOperations*16
+                return MillPlacement.canForce(reply.after,turns:remaining,budget:&budget) == false
+            }
+            if !refuting.isEmpty{pool=refuting}
+        }
+        guard let reply=pool.min(by:{MillPlacement.winning($0.after).count < MillPlacement.winning($1.after).count}) else{
             status = .failed
             return .init(placed:point,defenderPlacement:nil,removed:nil,status:status)
         }
