@@ -25,7 +25,7 @@
     "Model.swift",
     "MillPlacement.swift",
     "LeapCapture.swift",
-    "Pretwa.swift",
+    "LeapGames.swift",
     "MoveDifficultyProof.swift",
     "Moves.swift",
     "Nonogram.swift",
