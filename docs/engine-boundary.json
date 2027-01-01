@@ -1,6 +1,7 @@
 {
   "schema": 1,
   "mechanicsCandidates": [
+    "AcceptedNumericPuzzleMemo.swift",
     "BoardNoteGeometry.swift",
     "BoardOutcome.swift",
     "Cages.swift",
