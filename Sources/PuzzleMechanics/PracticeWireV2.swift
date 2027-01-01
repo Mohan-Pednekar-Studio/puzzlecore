@@ -9,6 +9,7 @@ public enum PracticeWireV2 {
     public static let maximumRequestBytes = 4096
     private static let sumCagesMemo = AcceptedNumericPuzzleMemo(capacity: 8)
     private static let cageMathMemo = AcceptedNumericPuzzleMemo(capacity: 8)
+    private static let markGridMemo = AcceptedNumericPuzzleMemo(capacity: 8)
     public enum Family: String, Codable, CaseIterable, Sendable {
         case magicSquare, knightsTour, relaySowing, millPlacement, sudoku, latinSquare, binaryPuzzle, futoshiki, skyscrapers, dots, jigsawSudoku, sumCages, numberPyramid, pretwa, dashGuti, terhuchu, tigerTrap, seedCapture, ringMaze, cageMath, nonogram, queens, lightUp, loneNumbers
         // Exposed on-demand transport bands, not a claim that other engine
@@ -337,7 +338,8 @@ public enum PracticeWireV2 {
             guard let entries = request.entries, sizes.contains(where: { $0 * $0 == entries.count }),
                   entries.allSatisfy({ $0.map { $0 == 0 || $0 == 1 } ?? true })
             else { return .rejected(.invalidInput) }
-            puzzle = CalibratedPuzzleGenerator.replay(kind: kind, difficulty: request.difficulty, seed: seed)
+            puzzle = markGridMemo.lookup(kind: kind, band: request.difficulty, seed: seed)
+                ?? CalibratedPuzzleGenerator.replay(kind: kind, difficulty: request.difficulty, seed: seed)
         }
         guard let puzzle, puzzle.kind == kind, puzzle.difficulty == request.difficulty,
               request.operation == .generate || puzzle.seed == seed, sizes.contains(puzzle.size),
@@ -384,6 +386,10 @@ public enum PracticeWireV2 {
             layout = numbers; rows = nil; cols = nil; lit = nil
         default: return .rejected(.invalidRequest)
         }
+        // Large calibrated mark grids can be expensive to replay for every
+        // tap. Reuse only the validated immutable accepted recipe, not the
+        // root seed or input/result; each evaluation still checks actual marks.
+        markGridMemo.remember(puzzle)
         return .accepted(request, seed: puzzle.seed, markGrid: .init(size: puzzle.size, symbols: puzzle.symbols,
             givens: puzzle.givens, layout: layout, rowClues: rows, columnClues: cols, litCells: lit,
             conflicts: Rules.conflicts(in: puzzle, entries: entries).sorted(),

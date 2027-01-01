@@ -48,4 +48,6 @@ geometry, input-derived conflict and lighting indices, and completion. Zero
 and nil both mean an unmarked cell for completion (unlike Binary Puzzle,
 where an explicit zero is required). Prior numeric and tactical responses
 omit markGrid and keep their existing wire bytes. These are engine routes,
-not evidence that a client has implemented a renderer.
+not evidence that a client has implemented a renderer. Accepted immutable
+recipes use the existing bounded native memo for responsive edits; WASI
+retains pure deterministic replay. Player inputs and outcomes are never cached.
