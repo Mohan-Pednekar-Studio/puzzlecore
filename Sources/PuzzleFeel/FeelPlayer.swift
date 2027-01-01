@@ -40,6 +40,8 @@ public final class FeelPlayer {
         if let sound, sound.isPlaying, event.spec.tier < soundTier { return }
         let key = AnyHashable(event)
         let data = cache[key] ?? SoundSynth.wav(event.tones)
+        // A game may make events with their own values, so the cache is bounded.
+        if cache.count >= 64 { cache.removeAll(keepingCapacity: true) }
         cache[key] = data
         do {
             // Ambient mixes with the player's other audio and respects the Silent switch.

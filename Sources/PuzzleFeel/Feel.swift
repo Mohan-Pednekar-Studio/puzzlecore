@@ -217,9 +217,22 @@ public struct FeelGate {
 /// Original cues made from oscillators and envelopes: no recordings or downloads.
 public enum SoundSynth {
     public static let sampleRate = 22_050
+    /// Limits on a cue, far above any real one. A cue outside them is silent.
+    public static let maximumDuration = 5.0
+    public static let maximumTones = 64
 
-    /// A mono PCM16 wave with short attack and release envelopes.
+    /// A mono PCM16 wave with short attack and release envelopes. Values that aren't finite or
+    /// are out of range give a silent wave, never a trap or a huge allocation.
     public static func wav(_ tones: [SoundTone], pitch: Double = 1, brightness: Double = 0.10) -> Data {
+        // Range checks are false for NaN and infinity.
+        let frequencies = 0...Double(sampleRate / 2)
+        let playable = tones.count <= maximumTones && (0...4).contains(pitch) && (0...1).contains(brightness)
+            && tones.allSatisfy { tone in
+                (0...maximumDuration).contains(tone.at) && (0...maximumDuration).contains(tone.length)
+                    && tone.at + tone.length <= maximumDuration && frequencies.contains(tone.from)
+                    && frequencies.contains(tone.to) && (0...1).contains(tone.gain)
+            }
+        let tones = playable ? tones : []
         let duration = tones.map { $0.at + $0.length }.max() ?? 0
         let count = Int(ceil(duration * Double(sampleRate))) + 1
         var mix = [Double](repeating: 0, count: count)

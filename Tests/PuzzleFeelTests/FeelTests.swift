@@ -27,4 +27,30 @@ final class FeelTests: XCTestCase {
         XCTAssertFalse(gate.admit(BoardFeel.move, at: 10.01))
         XCTAssertFalse(gate.admit(BoardFeel.select, at: 10.01))
     }
+
+    func testInvalidOrOversizedCuesAreSilent() {
+        let silent = SoundSynth.wav([])
+        let invalid: [SoundTone] = [
+            SoundTone(-1, 0.1, 440), SoundTone(.nan, 0.1, 440), SoundTone(.infinity, 0.1, 440),
+            SoundTone(0, -0.1, 440), SoundTone(0, .nan, 440), SoundTone(0, .infinity, 440),
+            SoundTone(0, 1e12, 440), SoundTone(4.9, 0.2, 440),
+            SoundTone(0, 0.1, .nan), SoundTone(0, 0.1, -1), SoundTone(0, 0.1, 440, .infinity),
+            SoundTone(0, 0.1, 440, nil, .nan), SoundTone(0, 0.1, 440, nil, 2),
+        ]
+        for tone in invalid {
+            XCTAssertEqual(SoundSynth.wav([tone]), silent, "\(tone)")
+        }
+        let good = [SoundTone(0, 0.1, 440)]
+        for value in [Double.nan, .infinity, -1, 100] {
+            XCTAssertEqual(SoundSynth.wav(good, pitch: value), silent)
+            XCTAssertEqual(SoundSynth.wav(good, brightness: value), silent)
+        }
+        XCTAssertEqual(SoundSynth.wav(Array(repeating: good[0], count: SoundSynth.maximumTones + 1)), silent)
+    }
+
+    func testEveryBoardCueStaysAudible() {
+        for event in BoardFeel.allCases {
+            XCTAssertTrue(SoundSynth.wav(event.tones).dropFirst(44).contains { $0 != 0 }, event.rawValue)
+        }
+    }
 }
