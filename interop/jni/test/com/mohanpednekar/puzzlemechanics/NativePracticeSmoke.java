@@ -305,6 +305,20 @@ public final class NativePracticeSmoke {
         String numberPyramidDenied=json(PuzzleMechanicsNative.handlePracticeV2(badNumberPyramid));
         check(numberPyramidDenied.contains("\"error\":\"invalidInput\"")&&!numberPyramidDenied.contains("\"pyramid\""),"wrong Number Pyramid cardinality rejected");
         System.out.println("Number Pyramid V2 JNI smoke: two real bands, C byte parity, replay and shape rejection passed.");
+        for(String family:new String[]{"pretwa","dashGuti","terhuchu"}) for(String band:new String[]{"beginner","easy","medium"}) {
+            String prefix="{\"schemaVersion\":2,\"family\":\""+family+"\",\"recipeVersion\":1,\"difficulty\":\""+band+"\",\"seed\":\"42\"";
+            byte[] start=(prefix+",\"operation\":\"generate\"}").getBytes(StandardCharsets.UTF_8);
+            byte[] board=PuzzleMechanicsNative.handlePracticeV2(start);
+            String shown=json(board);
+            check(shown.contains("\"leap\":")&&shown.contains("\"coordinateScale\":10000")&&shown.contains("\"status\":\"playing\"")&&!shown.contains("\"hint\"")&&!shown.contains("\"solution\"")&&!shown.contains("\"error\""),"Actual leap tactic "+family+" "+band);
+            check(Arrays.equals(board,Files.readAllBytes(Paths.get(args[0]+"."+family+"."+band+".42"))),"Leap tactic C/JNI byte parity");
+            byte[] empty=(prefix+",\"operation\":\"evaluate\",\"moves\":[]}").getBytes(StandardCharsets.UTF_8);
+            check(Arrays.equals(board,PuzzleMechanicsNative.handlePracticeV2(empty)),"Leap tactic empty history replay");
+            byte[] illegal=(prefix+",\"operation\":\"evaluate\",\"moves\":[{\"from\":-1,\"to\":0}]}").getBytes(StandardCharsets.UTF_8);
+            check(json(PuzzleMechanicsNative.handlePracticeV2(illegal)).contains("\"error\":\"invalidInput\""),"Out of range hop rejected");
+            check(json(PuzzleMechanicsNative.handlePractice(start)).contains("\"error\":\"invalidRequest\""),"V1 rejects leap tactics");
+        }
+        System.out.println("Leap tactics V2 JNI smoke: nine family-band C byte parity and typed replay checks.");
         System.out.println("Sudoku V2 JNI smoke: actual answer-free C parity, exact entry replay and shape rejection passed.");
         System.out.println("Practice v2 JNI smoke: actual answer-free bytes match direct C, mutual schema rejection and bounded ownership passed.");
         System.out.println("Practice JNI smoke: direct C byte parity, independent buffer, legacy separation and bounded errors passed.");
