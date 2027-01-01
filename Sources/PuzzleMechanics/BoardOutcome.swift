@@ -1,9 +1,9 @@
 import Foundation
 
-/// Package-internal mechanical outcome rules. The actual reproduced puzzle's
+/// Shared local mechanical outcome rules, consumed by native product adapters. The actual reproduced puzzle's
 /// solution is used internally and never returned; no rewards, time or authority.
-package enum BoardOutcome {
-    package static func cellMatches(in puzzle: Puzzle, entries: [Int?], cell: Int) -> Bool {
+public enum BoardOutcome {
+    public static func cellMatches(in puzzle: Puzzle, entries: [Int?], cell: Int) -> Bool {
         guard entries.indices.contains(cell), puzzle.solution.indices.contains(cell) else { return false }
         if [.nonogram, .maze, .queens, .lightUp, .loneNumbers].contains(puzzle.kind) {
             // Blank and crossed/kept/off-path mean the same unmarked cell.
@@ -12,7 +12,7 @@ package enum BoardOutcome {
         return entries[cell] == puzzle.solution[cell]
     }
 
-    package static func isComplete(in puzzle: Puzzle, entries: [Int?], mazeEdges: Set<MazeEdge>, movesMade: Int) -> Bool {
+    public static func isComplete(in puzzle: Puzzle, entries: [Int?], mazeEdges: Set<MazeEdge>, movesMade: Int) -> Bool {
         let n = puzzle.size
         guard (1...100).contains(n), entries.count == n*n, puzzle.givens.count == n*n,
               puzzle.solution.count == n*n, movesMade >= 0 else { return false }
