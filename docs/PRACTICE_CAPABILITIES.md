@@ -61,3 +61,13 @@ The neutral MoveRules and BoardOutcome enforce all moves, terminal states
 and limits; no winning move sequence is sent. Old response types omit
 moveBoard. Sliding Tiles remains a product-controlled preview unless the
 product manifest explicitly releases it on every supported platform.
+
+Map colouring, Shape Fit and Maze use one spatial response type across all six
+qualified bands. Public region IDs and colour symbols, normalized canonical
+relative piece coordinates (never solved positions), and maze opening masks
+and exterior entries/exits are engine-owned. Map and Shape Fit accept bounded
+cell entries. Maze accepts a flat inputs vector of adjacent endpoint pairs
+(maximum 510 integers for the largest 16×16 perfect maze); reverse orientation
+is equivalent, duplicate/blocked edges are rejected and only the actual drawn
+edge set determines completion. No answer path or piece-placement solution
+crosses the interface. The three routes do not add any renderer eligibility.

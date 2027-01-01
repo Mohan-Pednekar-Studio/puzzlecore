@@ -82,7 +82,7 @@ public enum PracticeCapabilities {
             case .ringMaze:
                 qualified = RingMazeGenerator.supportedDifficulties; shape = .ringPath
             case .magicSquare, .knightsTour, .sudoku, .latinSquare, .binaryPuzzle,
-                 .futoshiki, .skyscrapers, .dots, .jigsawSudoku, .sumCages, .cageMath, .nonogram, .queens, .lightUp, .loneNumbers, .pegSolitaire, .sowing, .storehouseSowing, .towerOfHanoi, .waterJugs, .slidingTiles:
+                 .futoshiki, .skyscrapers, .dots, .jigsawSudoku, .sumCages, .cageMath, .nonogram, .queens, .lightUp, .loneNumbers, .pegSolitaire, .sowing, .storehouseSowing, .towerOfHanoi, .waterJugs, .slidingTiles, .mapColouring, .shapeFit, .maze:
                 return nil
             }
             return Family(id: family.rawValue, recipeVersion: family.recipeVersion,
@@ -122,6 +122,9 @@ public enum PracticeCapabilities {
         case .towerOfHanoi: .towerOfHanoi
         case .waterJugs: .waterJugs
         case .slidingTiles: .slidingTiles
+        case .mapColouring: .mapColouring
+        case .shapeFit: .shapeFit
+        case .maze: .maze
         case .relaySowing, .millPlacement, .numberPyramid, .pretwa, .dashGuti,
              .terhuchu, .tigerTrap, .seedCapture, .ringMaze: nil
         }
@@ -130,9 +133,9 @@ public enum PracticeCapabilities {
         let input: Input
         switch family {
         case .pretwa, .dashGuti, .terhuchu, .tigerTrap, .pegSolitaire, .sowing, .storehouseSowing, .towerOfHanoi, .waterJugs, .slidingTiles: input = .moves
-        case .relaySowing, .millPlacement, .seedCapture, .ringMaze: input = .inputs
+        case .relaySowing, .millPlacement, .seedCapture, .ringMaze, .maze: input = .inputs
         case .magicSquare, .knightsTour, .sudoku, .latinSquare, .binaryPuzzle,
-             .futoshiki, .skyscrapers, .dots, .jigsawSudoku, .sumCages, .numberPyramid, .cageMath, .nonogram, .queens, .lightUp, .loneNumbers:
+             .futoshiki, .skyscrapers, .dots, .jigsawSudoku, .sumCages, .numberPyramid, .cageMath, .nonogram, .queens, .lightUp, .loneNumbers, .mapColouring, .shapeFit:
             input = .entries
         }
         return WireRoute(schemaVersion: PracticeWireV2.schemaVersion, family: family.rawValue,
