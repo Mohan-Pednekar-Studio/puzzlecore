@@ -188,3 +188,24 @@ solution is accepted; evaluate only complete nullable entries at the
 accepted seed and exact band, with immutable givens. Existing Sudoku box
 IDs and all other schema 2 responses remain unchanged. No ABI signature,
 ownership, bound, recipe, consumer pin or app rollout changes.
+
+## Schema 2 input-only Sum Cages
+
+Family `sumCages`, recipe 2, exposes the existing neutral calibrated
+Killer Sudoku rules in Beginner and Easy bands. Actual legacy sizes are
+Beginner 6×6 and Easy 6×6 or 9×9; root 25 yields 9×9 Easy, and Easy root
+3 advances to accepted seed 770891538066463109. Generation is off the UI
+thread and may be unavailable.
+
+The optional `numeric.regions` field contains the engine's classic
+box IDs (2×3 boxes on 6×6, 3×3 boxes on 9×9). The additional optional
+`numeric.cages` array contains only public `cells` (row-major indices),
+`target` (the distinct-digit sum), and `operation` (always `add`). The
+cages partition the grid into connected nonempty groups, each at most
+size cells with a feasible sum. Rows, columns and boxes require every
+symbol once; each cage requires distinct digits totalling its clue.
+Requests may not supply clues, geometry or solutions. Only the accepted
+seed, exact calibrated band and complete nullable entries are accepted
+for evaluation, with immutable givens and real rule/terminal results.
+Other V2 families omit `cages`; old response bytes, ABI and all prior
+consumer pins remain unchanged. No live rollout or consumer is included.

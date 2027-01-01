@@ -424,6 +424,58 @@ int main(int argc,char **argv) {
       PUZZLE_WIRE_V1_MAX_RESPONSE_BYTES,&m)==PUZZLE_WIRE_V1_OK &&
       contains(b,m,"\"error\":\"invalidInput\"") && !contains(b,m,"\"numeric\""));
     puts("Jigsaw Sudoku V2 C ABI: two actual calibrated bands, answer-free replay, shape and buffer proof passed.");
+    // Additive Sum Cages uses both actual on-demand calibrated bands;
+    // only engine-owned boxes and public sum-cage clues are returned. Replay only visible inputs.
+    const char *sumCages_bands[]={"beginner","easy","easy"};
+    const unsigned sumCages_roots[]={1,1,25};
+    const unsigned sumCages_sizes[]={6,6,9};
+    for(size_t i=0;i<sizeof sumCages_bands/sizeof sumCages_bands[0];i++){
+        char sumCages[4096];
+        // Both calibrated transport bands, using the measured fixed root.
+        int sumCages_len=snprintf(sumCages,sizeof sumCages,
+            "{\"schemaVersion\":2,\"operation\":\"generate\",\"family\":\"sumCages\",\"recipeVersion\":2,\"difficulty\":\"%s\",\"seed\":\"%u\"}",
+            sumCages_bands[i],sumCages_roots[i]);
+        assert(sumCages_len>0 && (size_t)sumCages_len<sizeof sumCages);
+        memset(a,0xA5,sizeof a);memset(b,0xA5,sizeof b);
+        assert(practice_wire_v2_handle((const uint8_t*)sumCages,(uint32_t)sumCages_len,a,
+          PUZZLE_WIRE_V1_MAX_RESPONSE_BYTES,&n)==PUZZLE_WIRE_V1_OK);
+        char size_field[40];
+        int size_length=snprintf(size_field,sizeof size_field,"\"size\":%u",sumCages_sizes[i]);
+        assert(size_length>0 && (size_t)size_length<sizeof size_field && contains(a,n,size_field));
+        assert(n>0 && n<=PUZZLE_WIRE_V1_MAX_RESPONSE_BYTES && a[n]==0xA5);
+        assert(contains(a,n,"\"family\":\"sumCages\"") && contains(a,n,"\"numeric\":") && contains(a,n,"\"regions\":[") && !contains(a,n,"\"rowClues\"") && !contains(a,n,"\"columnClues\"") && !contains(a,n,"\"inequalities\"") &&
+          !contains(a,n,"\"solution\"") && contains(a,n,"\"cages\":[") && contains(a,n,"\"target\":") && contains(a,n,"\"operation\":\"add\"") && !contains(a,n,"\"dotLayout\"") &&
+          !contains(a,n,"\"error\""));
+        seed=find_text(a,n,"\"seed\":\"");givens=find_text(a,n,"\"givens\":");
+        assert(seed!=NULL && givens!=NULL && givens<a+n && *givens=='[');
+        seed_end=memchr(seed,'"',(size_t)(a+n-seed));
+        givens_end=memchr(givens,']',(size_t)(a+n-givens));
+        assert(seed_end!=NULL && seed_end>seed && seed_end-seed<=20 && givens_end!=NULL);
+        evaluation_length=snprintf(evaluate,sizeof evaluate,
+          "{\"schemaVersion\":2,\"operation\":\"evaluate\",\"family\":\"sumCages\",\"recipeVersion\":2,\"difficulty\":\"%s\",\"seed\":\"%.*s\",\"entries\":%.*s}",
+          sumCages_bands[i],(int)(seed_end-seed),(const char*)seed,(int)(givens_end-givens+1),(const char*)givens);
+        assert(evaluation_length>0 && (size_t)evaluation_length<sizeof evaluate);
+        assert(practice_wire_v2_handle((const uint8_t*)evaluate,(uint32_t)evaluation_length,b,
+          PUZZLE_WIRE_V1_MAX_RESPONSE_BYTES,&m)==PUZZLE_WIRE_V1_OK);
+        assert(n==m && memcmp(a,b,n)==0 && b[m]==0xA5);
+        guarded=0x7f;
+        assert(practice_wire_v2_handle((const uint8_t*)sumCages,(uint32_t)sumCages_len,&guarded,1,&m)
+          ==PUZZLE_WIRE_V1_INSUFFICIENT_CAPACITY && m==n && guarded==0x7f);
+        assert(practice_wire_v1_handle((const uint8_t*)sumCages,(uint32_t)sumCages_len,b,
+          PUZZLE_WIRE_V1_MAX_RESPONSE_BYTES,&m)==PUZZLE_WIRE_V1_OK && contains(b,m,"\"error\":\"invalidRequest\""));
+        if(argc==2){
+            char sidecar[4096];
+            int length=snprintf(sidecar,sizeof sidecar,"%s.sumCages.%s.%u",argv[1],sumCages_bands[i],sumCages_roots[i]);
+            assert(length>0 && (size_t)length<sizeof sidecar);
+            FILE *fixture=fopen(sidecar,"wb");
+            assert(fixture!=NULL);assert(fwrite(a,1,n,fixture)==n);assert(fclose(fixture)==0);
+        }
+    }
+    const char *bad_sumCages="{\"schemaVersion\":2,\"operation\":\"evaluate\",\"family\":\"sumCages\",\"recipeVersion\":2,\"difficulty\":\"beginner\",\"seed\":\"314\",\"entries\":[1]}";
+    assert(practice_wire_v2_handle((const uint8_t*)bad_sumCages,(uint32_t)strlen(bad_sumCages),b,
+      PUZZLE_WIRE_V1_MAX_RESPONSE_BYTES,&m)==PUZZLE_WIRE_V1_OK &&
+      contains(b,m,"\"error\":\"invalidInput\"") && !contains(b,m,"\"numeric\""));
+    puts("Sum Cages V2 C ABI: two actual calibrated bands, answer-free replay, shape and buffer proof passed.");
     puts("Sudoku V2 C ABI: actual answer-free 9x9 geometry, accepted-seed replay, shape and buffer proof passed.");
     puts("Practice v2 C ABI: actual answer-free generation, deterministic bytes, buffers and mutual version rejection passed.");
     puts("Practice C ABI: exact deterministic bytes, UInt64, bounded response and schema separation passed.");
