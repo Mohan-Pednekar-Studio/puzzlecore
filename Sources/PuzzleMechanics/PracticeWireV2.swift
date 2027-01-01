@@ -10,12 +10,15 @@ public enum PracticeWireV2 {
     private static let sumCagesMemo = AcceptedNumericPuzzleMemo(capacity: 8)
     private static let cageMathMemo = AcceptedNumericPuzzleMemo(capacity: 8)
     private static let markGridMemo = AcceptedNumericPuzzleMemo(capacity: 8)
+    private static let moveBoardMemo = AcceptedNumericPuzzleMemo(capacity: 8)
     public enum Family: String, Codable, CaseIterable, Sendable {
-        case magicSquare, knightsTour, relaySowing, millPlacement, sudoku, latinSquare, binaryPuzzle, futoshiki, skyscrapers, dots, jigsawSudoku, sumCages, numberPyramid, pretwa, dashGuti, terhuchu, tigerTrap, seedCapture, ringMaze, cageMath, nonogram, queens, lightUp, loneNumbers
+        case magicSquare, knightsTour, relaySowing, millPlacement, sudoku, latinSquare, binaryPuzzle, futoshiki, skyscrapers, dots, jigsawSudoku, sumCages, numberPyramid, pretwa, dashGuti, terhuchu, tigerTrap, seedCapture, ringMaze, cageMath, nonogram, queens, lightUp, loneNumbers, pegSolitaire, sowing, storehouseSowing, towerOfHanoi, waterJugs, slidingTiles
         // Exposed on-demand transport bands, not a claim that other engine
         // calibration or future expensive/prewarmed bands are impossible.
         public var supportedDifficulties: [Difficulty] {
             switch self {
+            case .pegSolitaire, .sowing, .storehouseSowing, .towerOfHanoi, .waterJugs, .slidingTiles:
+                moveBoardKind.map(CalibratedPuzzleGenerator.availableDifficulties(for:)) ?? []
             case .nonogram, .queens, .lightUp, .loneNumbers:
                 markGridKind.map(CalibratedPuzzleGenerator.availableDifficulties(for:)) ?? []
             case .sudoku: [.beginner, .easy, .medium].filter {
@@ -60,6 +63,17 @@ public enum PracticeWireV2 {
             case .millPlacement: [.beginner, .easy].filter(MillPlacementGenerator.supportedDifficulties.contains)
             }
         }
+        fileprivate var moveBoardKind: PuzzleKind? {
+            switch self {
+            case .pegSolitaire: .pegSolitaire
+            case .sowing: .sowing
+            case .storehouseSowing: .storehouseSowing
+            case .towerOfHanoi: .towerOfHanoi
+            case .waterJugs: .waterJugs
+            case .slidingTiles: .slidingTiles
+            default: nil
+            }
+        }
         fileprivate var markGridKind: PuzzleKind? {
             switch self {
             case .nonogram: .nonogram
@@ -77,10 +91,10 @@ public enum PracticeWireV2 {
             default: nil
             }
         }
-        fileprivate var acceptsMoves: Bool { leapGame != nil || self == .tigerTrap }
+        fileprivate var acceptsMoves: Bool { leapGame != nil || self == .tigerTrap || moveBoardKind != nil }
         public var recipeVersion: Int {
             switch self {
-            case .magicSquare, .knightsTour, .sudoku, .latinSquare, .binaryPuzzle, .futoshiki, .skyscrapers, .dots, .jigsawSudoku, .sumCages, .cageMath, .nonogram, .queens, .lightUp, .loneNumbers: 2
+            case .magicSquare, .knightsTour, .sudoku, .latinSquare, .binaryPuzzle, .futoshiki, .skyscrapers, .dots, .jigsawSudoku, .sumCages, .cageMath, .nonogram, .queens, .lightUp, .loneNumbers, .pegSolitaire, .sowing, .storehouseSowing, .towerOfHanoi, .waterJugs, .slidingTiles: 2
             case .numberPyramid: NumberPyramidGenerator.recipeVersion
             case .pretwa, .dashGuti, .terhuchu: LeapGenerator.recipeVersion
             case .tigerTrap: TigerTrapGenerator.recipeVersion
@@ -145,6 +159,22 @@ public enum PracticeWireV2 {
     }
     /// Shared mark-grid geometry. Only fixed public clues, input-derived
     /// conflicts and outcome are exposed; never the accepted solution.
+    /// Presentation-only current piece state from validated input history.
+    /// Public goal indices/amounts correspond to the already-visible goal,
+    /// not a winning move sequence or any hidden solution.
+    public struct MoveBoard: Codable, Equatable, Sendable {
+        public let size: Int
+        public let layout: [Int]
+        public let entries: [Int?]
+        public let path: [Int]?
+        public let target: Int?
+        public let goalAmounts: [Int]?
+        public let legal: [Move]
+        public let movesMade: Int
+        public let moveLimit: Int?
+        public let solved: Bool
+        public let stuck: Bool
+    }
     public struct MarkGrid: Codable, Equatable, Sendable {
         public let size: Int
         public let symbols: [Int]
@@ -234,6 +264,7 @@ public enum PracticeWireV2 {
         public let seed: String?
         public let numeric: Numeric?
         public let markGrid: MarkGrid?
+        public let moveBoard: MoveBoard?
         public let relay: Relay?
         public let mill: Mill?
         public let pyramid: Pyramid?
@@ -244,13 +275,13 @@ public enum PracticeWireV2 {
         public let error: Failure?
         fileprivate static func rejected(_ error: Failure) -> Self {
             .init(schemaVersion: PracticeWireV2.schemaVersion, family: nil, recipeVersion: nil,
-                  difficulty: nil, seed: nil, numeric: nil, markGrid: nil, relay: nil, mill: nil, pyramid: nil, leap: nil, tiger: nil, seedCapture: nil, maze: nil, error: error)
+                  difficulty: nil, seed: nil, numeric: nil, markGrid: nil, moveBoard: nil, relay: nil, mill: nil, pyramid: nil, leap: nil, tiger: nil, seedCapture: nil, maze: nil, error: error)
         }
-        fileprivate static func accepted(_ request: Request, seed: UInt64, numeric: Numeric? = nil, markGrid: MarkGrid? = nil,
+        fileprivate static func accepted(_ request: Request, seed: UInt64, numeric: Numeric? = nil, markGrid: MarkGrid? = nil, moveBoard: MoveBoard? = nil,
                                          relay: Relay? = nil, mill: Mill? = nil, pyramid: Pyramid? = nil, leap: Leap? = nil, tiger: Tiger? = nil, seedCapture: Seed? = nil, maze: Maze? = nil) -> Self {
             .init(schemaVersion: PracticeWireV2.schemaVersion, family: request.family,
                   recipeVersion: request.recipeVersion, difficulty: request.difficulty, seed: String(seed),
-                  numeric: numeric, markGrid: markGrid, relay: relay, mill: mill, pyramid: pyramid, leap: leap, tiger: tiger, seedCapture: seedCapture, maze: maze, error: nil)
+                  numeric: numeric, markGrid: markGrid, moveBoard: moveBoard, relay: relay, mill: mill, pyramid: pyramid, leap: leap, tiger: tiger, seedCapture: seedCapture, maze: maze, error: nil)
         }
     }
 
@@ -265,6 +296,9 @@ public enum PracticeWireV2 {
             return .rejected(.invalidInput)
         }
         switch request.family {
+        case .pegSolitaire, .sowing, .storehouseSowing, .towerOfHanoi, .waterJugs, .slidingTiles:
+            guard let kind = request.family.moveBoardKind else { return .rejected(.invalidRequest) }
+            return moveBoard(request, seed: seed, kind: kind)
         case .nonogram, .queens, .lightUp, .loneNumbers:
             guard let kind = request.family.markGridKind else { return .rejected(.invalidRequest) }
             return markGrid(request, seed: seed, kind: kind)
@@ -318,6 +352,75 @@ public enum PracticeWireV2 {
                 defender: state.defender, legal: state.legal, lines: MillPlacementGenerator.lines,
                 completedLine: state.completedLine, remainingTurns: state.remaining, status: state.status.rawValue))
         }
+    }
+
+    private static func moveBoard(_ request: Request, seed: UInt64, kind: PuzzleKind) -> Response {
+        guard request.entries == nil, request.inputs == nil else { return .rejected(.invalidInput) }
+        let moves: [Move]
+        let puzzle: Puzzle?
+        switch request.operation {
+        case .generate:
+            moves = []
+            puzzle = CalibratedPuzzleGenerator.generate(kind: kind, difficulty: request.difficulty, seed: seed)
+        case .evaluate:
+            guard let supplied = request.moves, supplied.count <= 160,
+                  supplied.allSatisfy({ (0..<64).contains($0.from) && (0..<64).contains($0.to) })
+            else { return .rejected(.invalidInput) }
+            moves = supplied
+            puzzle = moveBoardMemo.lookup(kind: kind, band: request.difficulty, seed: seed)
+                ?? CalibratedPuzzleGenerator.replay(kind: kind, difficulty: request.difficulty, seed: seed)
+        }
+        guard let puzzle, puzzle.kind == kind, puzzle.difficulty == request.difficulty,
+              request.operation == .generate || puzzle.seed == seed,
+              (3...8).contains(puzzle.size), let layout = puzzle.layout,
+              layout.count == puzzle.cellCount, puzzle.givens.count == puzzle.cellCount,
+              puzzle.solution.count == puzzle.cellCount
+        else { return .rejected(.unavailable) }
+        let path: [Int]?, target: Int?, goalAmounts: [Int]?
+        switch kind {
+        case .pegSolitaire:
+            guard PegSolitaire.isWellFormed(puzzle),
+                  let hole = puzzle.solution.firstIndex(of: 1) else { return .rejected(.unavailable) }
+            path = nil; target = hole; goalAmounts = nil
+        case .sowing:
+            guard Sowing.isWellFormed(puzzle) else { return .rejected(.unavailable) }
+            let ring = Sowing.ring(puzzle.size)
+            path = ring; target = ring.first; goalAmounts = nil
+        case .storehouseSowing:
+            guard StorehouseSowing.isWellFormed(puzzle) else { return .rejected(.unavailable) }
+            let pits = StorehouseSowing.path(puzzle.size)
+            path = pits; target = pits.first; goalAmounts = nil
+        case .towerOfHanoi:
+            guard TowerOfHanoi.isWellFormed(puzzle) else { return .rejected(.unavailable) }
+            path = nil; target = TowerOfHanoi.target(puzzle); goalAmounts = nil
+        case .waterJugs:
+            guard WaterJugs.isWellFormed(puzzle) else { return .rejected(.unavailable) }
+            path = nil; target = nil; goalAmounts = Array(puzzle.solution.prefix(3))
+        case .slidingTiles:
+            guard SlidingTiles.isWellFormed(puzzle) else { return .rejected(.unavailable) }
+            path = nil; target = nil; goalAmounts = nil
+        default: return .rejected(.invalidRequest)
+        }
+        let limit = MoveRules.moveLimit(of: puzzle)
+        guard limit.map({ (1...160).contains($0) }) ?? true else { return .rejected(.unavailable) }
+        var entries = puzzle.startEntries
+        guard entries.count == puzzle.cellCount else { return .rejected(.unavailable) }
+        for (i, move) in moves.enumerated() {
+            guard !BoardOutcome.isComplete(in:puzzle,entries:entries,mazeEdges:[],movesMade:i),
+                  limit.map({ i < $0 }) ?? true else { return .rejected(.invalidInput) }
+            let action = PuzzleMove(from:move.from,to:move.to)
+            guard MoveRules.legalMoves(in:puzzle,entries:entries).contains(action),
+                  let next = MoveRules.result(of:action,in:puzzle,entries:entries), next != entries
+            else { return .rejected(.invalidInput) }
+            entries = next
+        }
+        let solved = BoardOutcome.isComplete(in:puzzle,entries:entries,mazeEdges:[],movesMade:moves.count)
+        let open = !solved && (limit.map({ moves.count < $0 }) ?? true)
+        let legal = open ? MoveRules.legalMoves(in:puzzle,entries:entries).map { Move(from:$0.from,to:$0.to) } : []
+        moveBoardMemo.remember(puzzle)
+        return .accepted(request,seed:puzzle.seed,moveBoard:.init(size:puzzle.size,layout:layout,entries:entries,
+            path:path,target:target,goalAmounts:goalAmounts,legal:legal,movesMade:moves.count,
+            moveLimit:limit,solved:solved,stuck:!solved && legal.isEmpty))
     }
 
     private static func markGrid(_ request: Request, seed: UInt64, kind: PuzzleKind) -> Response {

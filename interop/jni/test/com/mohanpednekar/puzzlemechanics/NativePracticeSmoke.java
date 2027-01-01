@@ -430,6 +430,23 @@ public final class NativePracticeSmoke {
             check(Arrays.equals(board,PuzzleMechanicsNative.handlePracticeV2(replay)),"Mark grid accepted-seed replay");
         }
         System.out.println("Four shared mark-grid JNI witnesses: direct C parity and replay.");
+        for(String moveFamily:new String[]{"pegSolitaire","sowing","storehouseSowing","towerOfHanoi","waterJugs","slidingTiles"}){
+            String prefix="{\"schemaVersion\":2,\"family\":\""+moveFamily+"\",\"recipeVersion\":2,\"difficulty\":\"beginner\"";
+            byte[] start=(prefix+",\"seed\":\"20270102\",\"operation\":\"generate\"}").getBytes(StandardCharsets.UTF_8);
+            byte[] board=PuzzleMechanicsNative.handlePracticeV2(start);
+            String moveShown=json(board);
+            check(moveShown.contains("\"moveBoard\":")&&!moveShown.contains("\"error\"")&&!moveShown.contains("\"solution\""),"Answer-free shared move board");
+            check(Arrays.equals(board,Files.readAllBytes(Paths.get(args[0]+"."+moveFamily+".beginner.20270102"))),"Move board actual C/JNI byte parity");
+            int moveSeedStart=moveShown.indexOf("\"seed\":\"")+"\"seed\":\"".length();
+            int moveSeedEnd=moveShown.indexOf('"',moveSeedStart);
+            check(moveSeedStart>="\"seed\":\"".length()&&moveSeedEnd>moveSeedStart,"Public accepted seed");
+            String replayPrefix=prefix+",\"seed\":\""+moveShown.substring(moveSeedStart,moveSeedEnd)+"\",\"operation\":\"evaluate\",\"moves\":";
+            byte[] empty=(replayPrefix+"[]}").getBytes(StandardCharsets.UTF_8);
+            check(Arrays.equals(board,PuzzleMechanicsNative.handlePracticeV2(empty)),"Move board accepted-seed replay");
+            byte[] illegal=(replayPrefix+"[{\"from\":-1,\"to\":0}]}").getBytes(StandardCharsets.UTF_8);
+            check(json(PuzzleMechanicsNative.handlePracticeV2(illegal)).contains("\"error\":\"invalidInput\""),"Out of range classic move rejected");
+        }
+        System.out.println("Six shared move-board JNI witnesses: direct C parity and replay.");
         System.out.println("Regional V2 JNI smoke: six family-band C parity and replay.");
         System.out.println("Sudoku V2 JNI smoke: actual answer-free C parity, exact entry replay and shape rejection passed.");
         System.out.println("Practice v2 JNI smoke: actual answer-free bytes match direct C, mutual schema rejection and bounded ownership passed.");

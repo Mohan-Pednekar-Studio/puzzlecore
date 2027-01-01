@@ -51,3 +51,13 @@ omit markGrid and keep their existing wire bytes. These are engine routes,
 not evidence that a client has implemented a renderer. Accepted immutable
 recipes use the existing bounded native memo for responsive edits; WASI
 retains pure deterministic replay. Player inputs and outcomes are never cached.
+
+Six move-board families use one input history contract: pegSolitaire,
+sowing, storehouseSowing, towerOfHanoi, waterJugs and slidingTiles.
+The renderer sees accepted seed, immutable visible starting layout and
+public goal (target hole/peg or the printed jug amounts where applicable),
+current entries, legal moves, move budget and terminal/stuck state.
+The neutral MoveRules and BoardOutcome enforce all moves, terminal states
+and limits; no winning move sequence is sent. Old response types omit
+moveBoard. Sliding Tiles remains a product-controlled preview unless the
+product manifest explicitly releases it on every supported platform.
