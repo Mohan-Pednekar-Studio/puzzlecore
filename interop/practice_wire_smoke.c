@@ -476,6 +476,62 @@ int main(int argc,char **argv) {
       PUZZLE_WIRE_V1_MAX_RESPONSE_BYTES,&m)==PUZZLE_WIRE_V1_OK &&
       contains(b,m,"\"error\":\"invalidInput\"") && !contains(b,m,"\"numeric\""));
     puts("Sum Cages V2 C ABI: two actual calibrated bands, answer-free replay, shape and buffer proof passed.");
+    const char *cageMath_bands[]={"beginner","easy","easy","easy","easy"};
+    const unsigned cageMath_roots[]={1,1,25,42,597};
+    const char *cageMath_accepted[]={"1","1","748012510176087423","42","597"};
+    for(size_t i=0;i<sizeof cageMath_bands/sizeof cageMath_bands[0];i++){
+        char cageMath[4096];
+        // Both calibrated transport bands, using the measured fixed root.
+        int cageMath_len=snprintf(cageMath,sizeof cageMath,
+            "{\"schemaVersion\":2,\"operation\":\"generate\",\"family\":\"cageMath\",\"recipeVersion\":2,\"difficulty\":\"%s\",\"seed\":\"%u\"}",
+            cageMath_bands[i],cageMath_roots[i]);
+        assert(cageMath_len>0 && (size_t)cageMath_len<sizeof cageMath);
+        memset(a,0xA5,sizeof a);memset(b,0xA5,sizeof b);
+        assert(practice_wire_v2_handle((const uint8_t*)cageMath,(uint32_t)cageMath_len,a,
+          PUZZLE_WIRE_V1_MAX_RESPONSE_BYTES,&n)==PUZZLE_WIRE_V1_OK);
+        assert(n>0 && n<=PUZZLE_WIRE_V1_MAX_RESPONSE_BYTES && a[n]==0xA5);
+        assert(contains(a,n,"\"family\":\"cageMath\"") && contains(a,n,"\"numeric\":") && !contains(a,n,"\"regions\"") && !contains(a,n,"\"rowClues\"") && !contains(a,n,"\"columnClues\"") && !contains(a,n,"\"inequalities\"") &&
+          !contains(a,n,"\"solution\"") && contains(a,n,"\"cages\":[") && contains(a,n,"\"target\":") && contains(a,n,"\"operation\":\"add\"") && !contains(a,n,"\"dotLayout\"") &&
+          !contains(a,n,"\"error\""));
+        seed=find_text(a,n,"\"seed\":\"");givens=find_text(a,n,"\"givens\":");
+        assert(seed!=NULL && givens!=NULL && givens<a+n && *givens=='[');
+        seed_end=memchr(seed,'"',(size_t)(a+n-seed));
+        givens_end=memchr(givens,']',(size_t)(a+n-givens));
+        assert(seed_end!=NULL && seed_end>seed && seed_end-seed<=20 && givens_end!=NULL);
+        assert((size_t)(seed_end-seed)==strlen(cageMath_accepted[i]) && memcmp(seed,cageMath_accepted[i],strlen(cageMath_accepted[i]))==0);
+        evaluation_length=snprintf(evaluate,sizeof evaluate,
+          "{\"schemaVersion\":2,\"operation\":\"evaluate\",\"family\":\"cageMath\",\"recipeVersion\":2,\"difficulty\":\"%s\",\"seed\":\"%.*s\",\"entries\":%.*s}",
+          cageMath_bands[i],(int)(seed_end-seed),(const char*)seed,(int)(givens_end-givens+1),(const char*)givens);
+        assert(evaluation_length>0 && (size_t)evaluation_length<sizeof evaluate);
+        assert(practice_wire_v2_handle((const uint8_t*)evaluate,(uint32_t)evaluation_length,b,
+          PUZZLE_WIRE_V1_MAX_RESPONSE_BYTES,&m)==PUZZLE_WIRE_V1_OK);
+        assert(n==m && memcmp(a,b,n)==0 && b[m]==0xA5);
+        if(cageMath_roots[i]==25){
+            evaluation_length=snprintf(evaluate,sizeof evaluate,
+              "{\"schemaVersion\":2,\"operation\":\"evaluate\",\"family\":\"cageMath\",\"recipeVersion\":2,\"difficulty\":\"easy\",\"seed\":\"25\",\"entries\":%.*s}",
+              (int)(givens_end-givens+1),(const char*)givens);
+            assert(evaluation_length>0 && (size_t)evaluation_length<sizeof evaluate);
+            assert(practice_wire_v2_handle((const uint8_t*)evaluate,(uint32_t)evaluation_length,b,
+              PUZZLE_WIRE_V1_MAX_RESPONSE_BYTES,&m)==PUZZLE_WIRE_V1_OK && contains(b,m,"\"error\":\"unavailable\""));
+        }
+        guarded=0x7f;
+        assert(practice_wire_v2_handle((const uint8_t*)cageMath,(uint32_t)cageMath_len,&guarded,1,&m)
+          ==PUZZLE_WIRE_V1_INSUFFICIENT_CAPACITY && m==n && guarded==0x7f);
+        assert(practice_wire_v1_handle((const uint8_t*)cageMath,(uint32_t)cageMath_len,b,
+          PUZZLE_WIRE_V1_MAX_RESPONSE_BYTES,&m)==PUZZLE_WIRE_V1_OK && contains(b,m,"\"error\":\"invalidRequest\""));
+        if(argc==2){
+            char sidecar[4096];
+            int length=snprintf(sidecar,sizeof sidecar,"%s.cageMath.%s.%u",argv[1],cageMath_bands[i],cageMath_roots[i]);
+            assert(length>0 && (size_t)length<sizeof sidecar);
+            FILE *fixture=fopen(sidecar,"wb");
+            assert(fixture!=NULL);assert(fwrite(a,1,n,fixture)==n);assert(fclose(fixture)==0);
+        }
+    }
+    const char *bad_cageMath="{\"schemaVersion\":2,\"operation\":\"evaluate\",\"family\":\"cageMath\",\"recipeVersion\":2,\"difficulty\":\"beginner\",\"seed\":\"314\",\"entries\":[1]}";
+    assert(practice_wire_v2_handle((const uint8_t*)bad_cageMath,(uint32_t)strlen(bad_cageMath),b,
+      PUZZLE_WIRE_V1_MAX_RESPONSE_BYTES,&m)==PUZZLE_WIRE_V1_OK &&
+      contains(b,m,"\"error\":\"invalidInput\"") && !contains(b,m,"\"numeric\""));
+    puts("Cage Math V2 C ABI: calibrated arithmetic cages, answer-free replay, shape and buffer proof passed.");
     const char *numberPyramid_bands[]={"beginner","easy"};
     const unsigned numberPyramid_roots[]={7,7};
     for(size_t i=0;i<sizeof numberPyramid_bands/sizeof numberPyramid_bands[0];i++){

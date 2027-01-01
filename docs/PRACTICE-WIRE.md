@@ -256,3 +256,24 @@ no app rollout or live competition is implied.
 Family `tigerTrap`, recipe 1, Beginner/Easy supports the existing neutral trap tactics. The distinct `tiger` response carries display-only scaled positions and straight segments, two tiger point IDs, count of goats at each of 25 points, actual legal goat moves, remaining turns and status. Evaluate at most one or two typed from/to moves, per band; no caller points, answer, hint or opponent history.
 Family `seedCapture`, recipe 1, supports Beginner/Easy/Medium with existing twelve-pit seed-capture rules. The distinct response carries current seed counts, target, taken, legal player pits (0...5), remaining turns and real terminal state. Evaluate only bounded pit history at the accepted seed, at most one, two or three entries by band.
 Family `ringMaze`, recipe 1, Beginner only (more cells would increase mechanical length rather than reasoning). The distinct maze response carries five rings of twelve sectors, entrance and centre, actual public open-neighbor graph, current trail, legal destinations and solved. Evaluation accepts a canonical current simple path excluding entrance, at most 60 unique cells, rejecting invalid or post-terminal moves and noncanonical traces. Backtracking shortens the path. Existing V1/V2 shapes, ABI bounds, ownership and signatures remain unchanged. No answers, hints, caller-supplied topology, app rollout or device claim.
+
+## Schema 2 input-only Cage Math
+
+Family `cageMath`, recipe 2, exposes the existing calibrated arithmetic-cage
+Latin-square mechanics. Beginner uses 4×4; Easy may use the existing
+4×4–6×6 measured legacy source geometry (larger boards fail closed). Only those two bands enter this on-demand
+route; generation can be unavailable and must run off the UI thread.
+Unlike Sum Cages, this family has no Sudoku regions and does not impose
+additional distinctness across a cage. Public clues are connected,
+non-overlapping cage cells, an integer target, and the existing operation
+(`add`, `subtract`, `multiply`, or `divide`); subtract and divide only admit
+adjacent two-cell cages, and single-cell cages display their digit.
+The unchanged Latin-row/column and arithmetic rules decide conflicts.
+
+The endpoint accepts only exact nullable player entries, matching the
+accepted seed/band/recipe, with unchanged givens and digits 1…size. It
+returns existing numeric fields plus cages, but no regions or answer.
+Unknown input geometry or caller-supplied clues, solution, and unadmitted
+bands fail closed. The internal bounded accepted-board memo avoids repeated
+calibration on moves without changing the deterministic engine or replay.
+No existing family, ABI or consumer pin is changed.
