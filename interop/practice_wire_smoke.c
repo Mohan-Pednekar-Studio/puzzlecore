@@ -476,6 +476,52 @@ int main(int argc,char **argv) {
       PUZZLE_WIRE_V1_MAX_RESPONSE_BYTES,&m)==PUZZLE_WIRE_V1_OK &&
       contains(b,m,"\"error\":\"invalidInput\"") && !contains(b,m,"\"numeric\""));
     puts("Sum Cages V2 C ABI: two actual calibrated bands, answer-free replay, shape and buffer proof passed.");
+    const char *numberPyramid_bands[]={"beginner","easy"};
+    const unsigned numberPyramid_roots[]={7,7};
+    for(size_t i=0;i<sizeof numberPyramid_bands/sizeof numberPyramid_bands[0];i++){
+        char numberPyramid[4096];
+        // Both calibrated transport bands, using the measured fixed root.
+        int numberPyramid_len=snprintf(numberPyramid,sizeof numberPyramid,
+            "{\"schemaVersion\":2,\"operation\":\"generate\",\"family\":\"numberPyramid\",\"recipeVersion\":1,\"difficulty\":\"%s\",\"seed\":\"%u\"}",
+            numberPyramid_bands[i],numberPyramid_roots[i]);
+        assert(numberPyramid_len>0 && (size_t)numberPyramid_len<sizeof numberPyramid);
+        memset(a,0xA5,sizeof a);memset(b,0xA5,sizeof b);
+        assert(practice_wire_v2_handle((const uint8_t*)numberPyramid,(uint32_t)numberPyramid_len,a,
+          PUZZLE_WIRE_V1_MAX_RESPONSE_BYTES,&n)==PUZZLE_WIRE_V1_OK);
+        assert(n>0 && n<=PUZZLE_WIRE_V1_MAX_RESPONSE_BYTES && a[n]==0xA5);
+        assert(contains(a,n,"\"family\":\"numberPyramid\"") && contains(a,n,"\"pyramid\":") &&
+          contains(a,n,"\"rows\":5") && contains(a,n,"\"maximumValue\":144") && contains(a,n,"\"sums\":[") &&
+          !contains(a,n,"\"numeric\"") && !contains(a,n,"\"solution\"") && !contains(a,n,"\"error\""));
+        seed=find_text(a,n,"\"seed\":\"");givens=find_text(a,n,"\"givens\":");
+        assert(seed!=NULL && givens!=NULL && givens<a+n && *givens=='[');
+        seed_end=memchr(seed,'"',(size_t)(a+n-seed));
+        givens_end=memchr(givens,']',(size_t)(a+n-givens));
+        assert(seed_end!=NULL && seed_end>seed && seed_end-seed<=20 && givens_end!=NULL);
+        evaluation_length=snprintf(evaluate,sizeof evaluate,
+          "{\"schemaVersion\":2,\"operation\":\"evaluate\",\"family\":\"numberPyramid\",\"recipeVersion\":1,\"difficulty\":\"%s\",\"seed\":\"%.*s\",\"entries\":%.*s}",
+          numberPyramid_bands[i],(int)(seed_end-seed),(const char*)seed,(int)(givens_end-givens+1),(const char*)givens);
+        assert(evaluation_length>0 && (size_t)evaluation_length<sizeof evaluate);
+        assert(practice_wire_v2_handle((const uint8_t*)evaluate,(uint32_t)evaluation_length,b,
+          PUZZLE_WIRE_V1_MAX_RESPONSE_BYTES,&m)==PUZZLE_WIRE_V1_OK);
+        assert(n==m && memcmp(a,b,n)==0 && b[m]==0xA5);
+        guarded=0x7f;
+        assert(practice_wire_v2_handle((const uint8_t*)numberPyramid,(uint32_t)numberPyramid_len,&guarded,1,&m)
+          ==PUZZLE_WIRE_V1_INSUFFICIENT_CAPACITY && m==n && guarded==0x7f);
+        assert(practice_wire_v1_handle((const uint8_t*)numberPyramid,(uint32_t)numberPyramid_len,b,
+          PUZZLE_WIRE_V1_MAX_RESPONSE_BYTES,&m)==PUZZLE_WIRE_V1_OK && contains(b,m,"\"error\":\"invalidRequest\""));
+        if(argc==2){
+            char sidecar[4096];
+            int length=snprintf(sidecar,sizeof sidecar,"%s.numberPyramid.%s.%u",argv[1],numberPyramid_bands[i],numberPyramid_roots[i]);
+            assert(length>0 && (size_t)length<sizeof sidecar);
+            FILE *fixture=fopen(sidecar,"wb");
+            assert(fixture!=NULL);assert(fwrite(a,1,n,fixture)==n);assert(fclose(fixture)==0);
+        }
+    }
+    const char *bad_numberPyramid="{\"schemaVersion\":2,\"operation\":\"evaluate\",\"family\":\"numberPyramid\",\"recipeVersion\":1,\"difficulty\":\"beginner\",\"seed\":\"314\",\"entries\":[1]}";
+    assert(practice_wire_v2_handle((const uint8_t*)bad_numberPyramid,(uint32_t)strlen(bad_numberPyramid),b,
+      PUZZLE_WIRE_V1_MAX_RESPONSE_BYTES,&m)==PUZZLE_WIRE_V1_OK &&
+      contains(b,m,"\"error\":\"invalidInput\"") && !contains(b,m,"\"pyramid\""));
+    puts("Number Pyramid V2 C ABI: two actual calibrated bands, answer-free replay, shape and buffer proof passed.");
     puts("Sudoku V2 C ABI: actual answer-free 9x9 geometry, accepted-seed replay, shape and buffer proof passed.");
     puts("Practice v2 C ABI: actual answer-free generation, deterministic bytes, buffers and mutual version rejection passed.");
     puts("Practice C ABI: exact deterministic bytes, UInt64, bounded response and schema separation passed.");

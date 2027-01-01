@@ -275,6 +275,36 @@ public final class NativePracticeSmoke {
         String sumCagesDenied=json(PuzzleMechanicsNative.handlePracticeV2(badSumCages));
         check(sumCagesDenied.contains("\"error\":\"invalidInput\"")&&!sumCagesDenied.contains("\"numeric\""),"wrong Sum Cages cardinality rejected");
         System.out.println("Sum Cages V2 JNI smoke: two real bands, C byte parity, replay and shape rejection passed.");
+        String[] numberPyramidBands={"beginner","easy"};
+        int[] numberPyramidRoots={7,7};
+        for(int i=0;i<numberPyramidBands.length;i++) {
+            String band=numberPyramidBands[i];
+            byte[] numberPyramid=("{\"schemaVersion\":2,\"operation\":\"generate\",\"family\":\"numberPyramid\",\"recipeVersion\":1,"
+                    +"\"difficulty\":\""+band+"\",\"seed\":\""+numberPyramidRoots[i]+"\"}").getBytes(StandardCharsets.UTF_8);
+            byte[] numberPyramidBoard=PuzzleMechanicsNative.handlePracticeV2(numberPyramid);
+            check(numberPyramidBoard!=null&&!json(numberPyramidBoard).contains("\"error\""),"Bounded Number Pyramid witness "+band);
+            check(Arrays.equals(numberPyramidBoard,Files.readAllBytes(Paths.get(args[0]+".numberPyramid."+band+"."+numberPyramidRoots[i]))),"Number Pyramid V2 C byte parity "+band);
+            String numberPyramidShown=json(numberPyramidBoard);
+            check(numberPyramidShown.contains("\"family\":\"numberPyramid\"")&&numberPyramidShown.contains("\"pyramid\":")&&
+                numberPyramidShown.contains("\"rows\":5")&&numberPyramidShown.contains("\"maximumValue\":144")&&numberPyramidShown.contains("\"sums\":[")&&
+                !numberPyramidShown.contains("\"numeric\"")&&!numberPyramidShown.contains("\"solution\"")&&!numberPyramidShown.contains("\"error\""),
+                "actual answer-free Number Pyramid");
+            int ls=numberPyramidShown.indexOf("\"seed\":\""), lg=numberPyramidShown.indexOf("\"givens\":[");
+            check(ls>=0&&lg>=0,"actual accepted seed and visible givens");
+            ls+="\"seed\":\"".length();lg+="\"givens\":".length();
+            int lse=numberPyramidShown.indexOf('"',ls),lge=numberPyramidShown.indexOf(']',lg);
+            check(lse>ls&&lge>lg,"bounded replay fields");
+            byte[] replay=("{\"schemaVersion\":2,\"operation\":\"evaluate\",\"family\":\"numberPyramid\",\"recipeVersion\":1,"
+                +"\"difficulty\":\""+band+"\",\"seed\":\""+numberPyramidShown.substring(ls,lse)+"\",\"entries\":"
+                +numberPyramidShown.substring(lg,lge+1)+"}").getBytes(StandardCharsets.UTF_8);
+            check(Arrays.equals(numberPyramidBoard,PuzzleMechanicsNative.handlePracticeV2(replay)),"Number Pyramid accepted-seed replay "+band);
+            check(json(PuzzleMechanicsNative.handlePractice(numberPyramid)).contains("\"error\":\"invalidRequest\""),"V1 rejects Number Pyramid V2");
+        }
+        byte[] badNumberPyramid=("{\"schemaVersion\":2,\"operation\":\"evaluate\",\"family\":\"numberPyramid\",\"recipeVersion\":1,"
+            +"\"difficulty\":\"beginner\",\"seed\":\"314\",\"entries\":[1]}").getBytes(StandardCharsets.UTF_8);
+        String numberPyramidDenied=json(PuzzleMechanicsNative.handlePracticeV2(badNumberPyramid));
+        check(numberPyramidDenied.contains("\"error\":\"invalidInput\"")&&!numberPyramidDenied.contains("\"pyramid\""),"wrong Number Pyramid cardinality rejected");
+        System.out.println("Number Pyramid V2 JNI smoke: two real bands, C byte parity, replay and shape rejection passed.");
         System.out.println("Sudoku V2 JNI smoke: actual answer-free C parity, exact entry replay and shape rejection passed.");
         System.out.println("Practice v2 JNI smoke: actual answer-free bytes match direct C, mutual schema rejection and bounded ownership passed.");
         System.out.println("Practice JNI smoke: direct C byte parity, independent buffer, legacy separation and bounded errors passed.");

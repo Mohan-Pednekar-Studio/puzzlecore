@@ -9,7 +9,7 @@ public enum PracticeWireV2 {
     public static let maximumRequestBytes = 4096
     private static let sumCagesMemo = AcceptedNumericPuzzleMemo(capacity: 8)
     public enum Family: String, Codable, CaseIterable, Sendable {
-        case magicSquare, knightsTour, relaySowing, millPlacement, sudoku, latinSquare, binaryPuzzle, futoshiki, skyscrapers, dots, jigsawSudoku, sumCages
+        case magicSquare, knightsTour, relaySowing, millPlacement, sudoku, latinSquare, binaryPuzzle, futoshiki, skyscrapers, dots, jigsawSudoku, sumCages, numberPyramid
         // Exposed on-demand transport bands, not a claim that other engine
         // calibration or future expensive/prewarmed bands are impossible.
         public var supportedDifficulties: [Difficulty] {
@@ -23,6 +23,7 @@ public enum PracticeWireV2 {
             case .skyscrapers: [.beginner, .easy].filter {
                 CalibratedPuzzleGenerator.supports($0, for: .skyscrapers)
             }
+            case .numberPyramid: NumberPyramidGenerator.supportedDifficulties
             case .sumCages: [.beginner, .easy].filter {
                 CalibratedPuzzleGenerator.supports($0, for: .sumCages)
             }
@@ -51,6 +52,7 @@ public enum PracticeWireV2 {
         public var recipeVersion: Int {
             switch self {
             case .magicSquare, .knightsTour, .sudoku, .latinSquare, .binaryPuzzle, .futoshiki, .skyscrapers, .dots, .jigsawSudoku, .sumCages: 2
+            case .numberPyramid: NumberPyramidGenerator.recipeVersion
             case .relaySowing: RelaySowingPracticeGenerator.recipeVersion
             case .millPlacement: MillPlacementGenerator.recipeVersion
             }
@@ -102,6 +104,14 @@ public enum PracticeWireV2 {
         public let conflicts: [Int]
         public let solved: Bool
     }
+    public struct Pyramid: Codable, Equatable, Sendable {
+        public let rows: Int
+        public let maximumValue: Int
+        public let givens: [Int?]
+        public let sums: [[Int]]
+        public let conflicts: [Int]
+        public let solved: Bool
+    }
     public struct Relay: Codable, Equatable, Sendable {
         public let pits: [Int]
         public let held: [Int]
@@ -129,16 +139,17 @@ public enum PracticeWireV2 {
         public let numeric: Numeric?
         public let relay: Relay?
         public let mill: Mill?
+        public let pyramid: Pyramid?
         public let error: Failure?
         fileprivate static func rejected(_ error: Failure) -> Self {
             .init(schemaVersion: PracticeWireV2.schemaVersion, family: nil, recipeVersion: nil,
-                  difficulty: nil, seed: nil, numeric: nil, relay: nil, mill: nil, error: error)
+                  difficulty: nil, seed: nil, numeric: nil, relay: nil, mill: nil, pyramid: nil, error: error)
         }
         fileprivate static func accepted(_ request: Request, seed: UInt64, numeric: Numeric? = nil,
-                                         relay: Relay? = nil, mill: Mill? = nil) -> Self {
+                                         relay: Relay? = nil, mill: Mill? = nil, pyramid: Pyramid? = nil) -> Self {
             .init(schemaVersion: PracticeWireV2.schemaVersion, family: request.family,
                   recipeVersion: request.recipeVersion, difficulty: request.difficulty, seed: String(seed),
-                  numeric: numeric, relay: relay, mill: mill, error: nil)
+                  numeric: numeric, relay: relay, mill: mill, pyramid: pyramid, error: nil)
         }
     }
 
@@ -162,6 +173,8 @@ public enum PracticeWireV2 {
             return numeric(request, seed: seed, kind: .skyscrapers)
         case .sumCages:
             return numeric(request, seed: seed, kind: .sumCages)
+        case .numberPyramid:
+            return numberPyramid(request, seed: seed)
         case .jigsawSudoku:
             return numeric(request, seed: seed, kind: .jigsawSudoku)
         case .dots:
@@ -451,6 +464,25 @@ public enum PracticeWireV2 {
             target: nil, givens: puzzle.givens, regions: nil, inequalities: nil,
             rowClues: nil, columnClues: nil, dotLayout: nil, cages: nil, conflicts: Rules.conflicts(in: puzzle, entries: entries).sorted(),
             solved: entries == puzzle.solution.map(Optional.some)))
+    }
+
+    private static func numberPyramid(_ request: Request, seed: UInt64) -> Response {
+        guard request.inputs == nil else { return .rejected(.invalidInput) }
+        if request.operation == .evaluate {
+            guard let entries = request.entries,
+                  entries.count == NumberPyramidGenerator.cellCount,
+                  entries.allSatisfy({ $0.map { (1...NumberPyramidGenerator.maximumValue).contains($0) } ?? true })
+            else { return .rejected(.invalidInput) }
+        }
+        guard let puzzle = NumberPyramidGenerator.replay(recipeVersion: request.recipeVersion,
+            difficulty: request.difficulty, seed: seed), puzzle.seed == seed,
+            puzzle.givens.count == NumberPyramidGenerator.cellCount else { return .rejected(.unavailable) }
+        let entries = request.entries ?? puzzle.givens
+        guard zip(puzzle.givens, entries).allSatisfy({ $0 == nil || $0 == $1 })
+        else { return .rejected(.invalidInput) }
+        return .accepted(request, seed: puzzle.seed, pyramid: .init(rows: NumberPyramidGenerator.rows,
+            maximumValue: NumberPyramidGenerator.maximumValue, givens: puzzle.givens,
+            sums: NumberPyramidGenerator.sums, conflicts: puzzle.conflicts(entries).sorted(), solved: puzzle.isSolved(entries)))
     }
 
     private static func tacticalInputs(_ request: Request, range: Range<Int>) -> [Int]? {
