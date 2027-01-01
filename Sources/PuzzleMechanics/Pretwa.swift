@@ -55,7 +55,10 @@ package enum Pretwa {
             for _ in 0..<80 {
                 let mine = board.mover.nonzeroBitCount, theirs = board.other.nonzeroBitCount
                 guard mine > rules.losingCount, theirs > rules.losingCount else { break }
-                if mine >= 4, theirs <= 6, rules.winningDepth(board, limit: depth) == depth {
+                // Half the qualifying positions are passed over, so that
+                // different seeds rarely land on the same board.
+                if mine >= 4, theirs <= 7, rules.winningDepth(board, limit: depth) == depth,
+                   rng.int(below: 2) == 0 {
                     return .init(board: board, history: history)
                 }
                 var choices = rules.turns(board)
