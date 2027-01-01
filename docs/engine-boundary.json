@@ -25,6 +25,8 @@
     "Maze.swift",
     "Model.swift",
     "MillPlacement.swift",
+    "LeapCapture.swift",
+    "Pretwa.swift",
     "MoveDifficultyProof.swift",
     "Moves.swift",
     "Nonogram.swift",
