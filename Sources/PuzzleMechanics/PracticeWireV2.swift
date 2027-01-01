@@ -9,7 +9,7 @@ public enum PracticeWireV2 {
     public static let maximumRequestBytes = 4096
     private static let sumCagesMemo = AcceptedNumericPuzzleMemo(capacity: 8)
     public enum Family: String, Codable, CaseIterable, Sendable {
-        case magicSquare, knightsTour, relaySowing, millPlacement, sudoku, latinSquare, binaryPuzzle, futoshiki, skyscrapers, dots, jigsawSudoku, sumCages, numberPyramid
+        case magicSquare, knightsTour, relaySowing, millPlacement, sudoku, latinSquare, binaryPuzzle, futoshiki, skyscrapers, dots, jigsawSudoku, sumCages, numberPyramid, pretwa, dashGuti, terhuchu
         // Exposed on-demand transport bands, not a claim that other engine
         // calibration or future expensive/prewarmed bands are impossible.
         public var supportedDifficulties: [Difficulty] {
@@ -24,6 +24,7 @@ public enum PracticeWireV2 {
                 CalibratedPuzzleGenerator.supports($0, for: .skyscrapers)
             }
             case .numberPyramid: NumberPyramidGenerator.supportedDifficulties
+            case .pretwa, .dashGuti, .terhuchu: LeapGenerator.supportedDifficulties
             case .sumCages: [.beginner, .easy].filter {
                 CalibratedPuzzleGenerator.supports($0, for: .sumCages)
             }
@@ -49,10 +50,19 @@ public enum PracticeWireV2 {
             case .millPlacement: [.beginner, .easy].filter(MillPlacementGenerator.supportedDifficulties.contains)
             }
         }
+        fileprivate var leapGame: LeapGame? {
+            switch self {
+            case .pretwa: .pretwa
+            case .dashGuti: .dashGuti
+            case .terhuchu: .terhuchu
+            default: nil
+            }
+        }
         public var recipeVersion: Int {
             switch self {
             case .magicSquare, .knightsTour, .sudoku, .latinSquare, .binaryPuzzle, .futoshiki, .skyscrapers, .dots, .jigsawSudoku, .sumCages: 2
             case .numberPyramid: NumberPyramidGenerator.recipeVersion
+            case .pretwa, .dashGuti, .terhuchu: LeapGenerator.recipeVersion
             case .relaySowing: RelaySowingPracticeGenerator.recipeVersion
             case .millPlacement: MillPlacementGenerator.recipeVersion
             }
@@ -62,6 +72,11 @@ public enum PracticeWireV2 {
     public enum Failure: String, Codable, Sendable {
         case requestTooLarge, invalidRequest, unsupportedSchema, unsupportedRecipe
         case unsupportedDifficulty, invalidSeed, invalidInput, unavailable
+    }
+    public struct Move: Codable, Equatable, Sendable {
+        public let from: Int
+        public let to: Int
+        public init(from: Int, to: Int) { self.from = from; self.to = to }
     }
     public struct Request: Codable, Sendable {
         public let schemaVersion: Int
@@ -74,12 +89,13 @@ public enum PracticeWireV2 {
         public let seed: String
         public let entries: [Int?]?
         public let inputs: [Int]?
+        public let moves: [Move]?
         public init(family: Family, operation: Operation, recipeVersion: Int, difficulty: Difficulty,
-                    seed: String, entries: [Int?]? = nil, inputs: [Int]? = nil,
+                    seed: String, entries: [Int?]? = nil, inputs: [Int]? = nil, moves: [Move]? = nil,
                     schemaVersion: Int = PracticeWireV2.schemaVersion) {
             self.family = family; self.operation = operation; self.recipeVersion = recipeVersion
             self.difficulty = difficulty; self.seed = seed; self.entries = entries; self.inputs = inputs
-            self.schemaVersion = schemaVersion
+            self.schemaVersion = schemaVersion; self.moves = moves
         }
     }
     public struct Numeric: Codable, Equatable, Sendable {
@@ -103,6 +119,19 @@ public enum PracticeWireV2 {
         public let cages: [Cage]?
         public let conflicts: [Int]
         public let solved: Bool
+    }
+    public struct Leap: Codable, Equatable, Sendable {
+        public let coordinateScale: Int
+        public let points: [[Int]]
+        public let segments: [[Int]]
+        public let rings: [Int]
+        public let player: [Int]
+        public let defender: [Int]
+        public let legal: [Move]
+        public let losingCount: Int
+        public let remainingTurns: Int
+        public let active: Int?
+        public let status: String
     }
     public struct Pyramid: Codable, Equatable, Sendable {
         public let rows: Int
@@ -140,16 +169,17 @@ public enum PracticeWireV2 {
         public let relay: Relay?
         public let mill: Mill?
         public let pyramid: Pyramid?
+        public let leap: Leap?
         public let error: Failure?
         fileprivate static func rejected(_ error: Failure) -> Self {
             .init(schemaVersion: PracticeWireV2.schemaVersion, family: nil, recipeVersion: nil,
-                  difficulty: nil, seed: nil, numeric: nil, relay: nil, mill: nil, pyramid: nil, error: error)
+                  difficulty: nil, seed: nil, numeric: nil, relay: nil, mill: nil, pyramid: nil, leap: nil, error: error)
         }
         fileprivate static func accepted(_ request: Request, seed: UInt64, numeric: Numeric? = nil,
-                                         relay: Relay? = nil, mill: Mill? = nil, pyramid: Pyramid? = nil) -> Self {
+                                         relay: Relay? = nil, mill: Mill? = nil, pyramid: Pyramid? = nil, leap: Leap? = nil) -> Self {
             .init(schemaVersion: PracticeWireV2.schemaVersion, family: request.family,
                   recipeVersion: request.recipeVersion, difficulty: request.difficulty, seed: String(seed),
-                  numeric: numeric, relay: relay, mill: mill, pyramid: pyramid, error: nil)
+                  numeric: numeric, relay: relay, mill: mill, pyramid: pyramid, leap: leap, error: nil)
         }
     }
 
@@ -159,7 +189,8 @@ public enum PracticeWireV2 {
         guard request.family.supportedDifficulties.contains(request.difficulty) else { return .rejected(.unsupportedDifficulty) }
         guard request.seed.utf8.count <= 20, let seed = UInt64(request.seed), String(seed) == request.seed
         else { return .rejected(.invalidSeed) }
-        if request.operation == .generate, request.entries != nil || request.inputs != nil {
+        if request.family.leapGame == nil && request.moves != nil { return .rejected(.invalidRequest) }
+        if request.operation == .generate, request.entries != nil || request.inputs != nil || request.moves != nil {
             return .rejected(.invalidInput)
         }
         switch request.family {
@@ -175,6 +206,9 @@ public enum PracticeWireV2 {
             return numeric(request, seed: seed, kind: .sumCages)
         case .numberPyramid:
             return numberPyramid(request, seed: seed)
+        case .pretwa, .dashGuti, .terhuchu:
+            guard let game = request.family.leapGame else { return .rejected(.invalidRequest) }
+            return leap(request, seed: seed, game: game)
         case .jigsawSudoku:
             return numeric(request, seed: seed, kind: .jigsawSudoku)
         case .dots:
@@ -485,6 +519,32 @@ public enum PracticeWireV2 {
             sums: NumberPyramidGenerator.sums, conflicts: puzzle.conflicts(entries).sorted(), solved: puzzle.isSolved(entries)))
     }
 
+    private static func leap(_ request: Request, seed: UInt64, game: LeapGame) -> Response {
+        guard request.entries == nil, request.inputs == nil else { return .rejected(.invalidInput) }
+        let moves: [Move]
+        switch request.operation {
+        case .generate: moves = []
+        case .evaluate:
+            guard let supplied = request.moves, supplied.count <= 27,
+                  supplied.allSatisfy({ $0.from != $0.to && game.points.indices.contains($0.from) && game.points.indices.contains($0.to) })
+            else { return .rejected(.invalidInput) }
+            moves = supplied
+        }
+        guard let puzzle = LeapGenerator.replay(game: game, recipeVersion: request.recipeVersion,
+                difficulty: request.difficulty, seed: seed), puzzle.seed == seed else { return .rejected(.unavailable) }
+        var state = LeapSession(puzzle: puzzle)
+        for move in moves { guard state.play(from: move.from, to: move.to) != nil else { return .rejected(.invalidInput) } }
+        // Normalized drawing coordinates only, not a rule graph approximation.
+        // Fixed integer scale avoids cross-language float/JSON rounding ambiguity.
+        let scale = 10_000
+        let points = game.points.map { [Int(($0.x * Double(scale)).rounded()), Int(($0.y * Double(scale)).rounded())] }
+        let rings = game.rings.map { Int(($0 * Double(scale)).rounded()) }
+        return .accepted(request, seed: seed, leap: .init(coordinateScale: scale, points: points,
+            segments: game.segments, rings: rings, player: state.player, defender: state.defender,
+            legal: state.legal.map { .init(from: $0.from, to: $0.to) }, losingCount: game.losingCount,
+            remainingTurns: state.remaining, active: state.active, status: state.status.rawValue))
+    }
+
     private static func tacticalInputs(_ request: Request, range: Range<Int>) -> [Int]? {
         guard request.entries == nil else { return nil }
         if request.operation == .generate { return [] }
@@ -501,8 +561,10 @@ public enum PracticeWireV2 {
         let fields: Set<String> = ["schemaVersion", "family", "operation", "recipeVersion", "difficulty", "seed", "entries", "inputs"]
         if data.count > maximumRequestBytes { response = .rejected(.requestTooLarge) }
         else if let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
-                Set(object.keys).isSubset(of: fields),
-                let request = try? JSONDecoder().decode(Request.self, from: data) {
+                let request = try? JSONDecoder().decode(Request.self, from: data),
+                Set(object.keys).isSubset(of: request.family.leapGame == nil ? fields : fields.union(["moves"])),
+                (object["moves"] == nil || (request.family.leapGame != nil &&
+                    (object["moves"] as? [[String: Any]])?.allSatisfy({ Set($0.keys) == ["from", "to"] }) == true)) {
             response = execute(request)
         } else { response = .rejected(.invalidRequest) }
         let encoder = JSONEncoder()

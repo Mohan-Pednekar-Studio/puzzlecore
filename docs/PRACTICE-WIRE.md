@@ -234,3 +234,20 @@ For evaluation use exactly 15 nullable entries (positive integers up to
 completion are enforced. The original deterministic generator may return
 unavailable. Old V1/V2 families omit `pyramid`, and no signature, bound,
 ownership, other recipe, consumer pin or app rollout changes.
+
+## Schema 2 input-only capture-by-leaping practice
+
+Families `pretwa`, `dashGuti`, `terhuchu`, recipe 1, expose the existing
+neutral `LeapGame` solo tactics in Beginner, Easy and Medium. The distinct
+`leap` response contains engine-owned draw points and rings at integer
+coordinate scale 10000 (normalized square; quantization is visual only),
+straight segment endpoints, player and defender stones, actual legal
+`{from,to}` hops, active continuing stone when present, losing-count goal,
+remaining turns and status. No hint, winning line or caller topology is
+returned or accepted. Generate without moves; evaluation replays at most
+27 exact typed hop objects at the accepted seed and exact band. Each object
+must contain only `from` and `to`; out-of-range or nonlegal hops, continued
+play after completion, and foreign input kinds are rejected. Old families
+still reject the new `moves` field. Existing response bytes and ABI bounds,
+ownership and signatures remain unchanged. Generate/replay off the UI thread;
+no app rollout or live competition is implied.

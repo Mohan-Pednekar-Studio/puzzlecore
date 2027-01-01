@@ -522,6 +522,35 @@ int main(int argc,char **argv) {
       PUZZLE_WIRE_V1_MAX_RESPONSE_BYTES,&m)==PUZZLE_WIRE_V1_OK &&
       contains(b,m,"\"error\":\"invalidInput\"") && !contains(b,m,"\"pyramid\""));
     puts("Number Pyramid V2 C ABI: two actual calibrated bands, answer-free replay, shape and buffer proof passed.");
+    // Traditional capture tactics: engine-owned draw geometry and typed hop history.
+    const char *leap_families[]={"pretwa","dashGuti","terhuchu"};
+    const char *leap_bands[]={"beginner","easy","medium"};
+    for(size_t f=0;f<sizeof leap_families/sizeof leap_families[0];f++) for(size_t i=0;i<sizeof leap_bands/sizeof leap_bands[0];i++){
+        char leap[4096];
+        int leap_len=snprintf(leap,sizeof leap,
+            "{\"schemaVersion\":2,\"operation\":\"generate\",\"family\":\"%s\",\"recipeVersion\":1,\"difficulty\":\"%s\",\"seed\":\"42\"}",
+            leap_families[f],leap_bands[i]);
+        assert(leap_len>0 && (size_t)leap_len<sizeof leap);
+        memset(a,0xA5,sizeof a);memset(b,0xA5,sizeof b);
+        assert(practice_wire_v2_handle((const uint8_t*)leap,(uint32_t)leap_len,a,PUZZLE_WIRE_V1_MAX_RESPONSE_BYTES,&n)==PUZZLE_WIRE_V1_OK);
+        assert(n>0 && n<=PUZZLE_WIRE_V1_MAX_RESPONSE_BYTES && a[n]==0xA5);
+        assert(contains(a,n,"\"leap\":") && contains(a,n,"\"coordinateScale\":10000") && contains(a,n,"\"points\":[") &&
+          contains(a,n,"\"legal\":[") && contains(a,n,"\"status\":\"playing\"") &&
+          !contains(a,n,"\"solution\"") && !contains(a,n,"\"hint\"") && !contains(a,n,"\"error\""));
+        evaluation_length=snprintf(evaluate,sizeof evaluate,
+          "{\"schemaVersion\":2,\"operation\":\"evaluate\",\"family\":\"%s\",\"recipeVersion\":1,\"difficulty\":\"%s\",\"seed\":\"42\",\"moves\":[]}",
+          leap_families[f],leap_bands[i]);
+        assert(evaluation_length>0 && (size_t)evaluation_length<sizeof evaluate);
+        assert(practice_wire_v2_handle((const uint8_t*)evaluate,(uint32_t)evaluation_length,b,PUZZLE_WIRE_V1_MAX_RESPONSE_BYTES,&m)==PUZZLE_WIRE_V1_OK);
+        assert(n==m && memcmp(a,b,n)==0 && b[m]==0xA5);
+        assert(practice_wire_v1_handle((const uint8_t*)leap,(uint32_t)leap_len,b,PUZZLE_WIRE_V1_MAX_RESPONSE_BYTES,&m)==PUZZLE_WIRE_V1_OK && contains(b,m,"\"error\":\"invalidRequest\""));
+        if(argc==2){
+            char sidecar[4096];int length=snprintf(sidecar,sizeof sidecar,"%s.%s.%s.42",argv[1],leap_families[f],leap_bands[i]);
+            assert(length>0 && (size_t)length<sizeof sidecar);
+            FILE *fixture=fopen(sidecar,"wb");assert(fixture!=NULL);assert(fwrite(a,1,n,fixture)==n);assert(fclose(fixture)==0);
+        }
+    }
+    puts("Leap tactic V2 C ABI: nine true family-band routes, typed history, answer-free replay and C fixtures.");
     puts("Sudoku V2 C ABI: actual answer-free 9x9 geometry, accepted-seed replay, shape and buffer proof passed.");
     puts("Practice v2 C ABI: actual answer-free generation, deterministic bytes, buffers and mutual version rejection passed.");
     puts("Practice C ABI: exact deterministic bytes, UInt64, bounded response and schema separation passed.");
