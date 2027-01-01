@@ -412,6 +412,24 @@ public final class NativePracticeSmoke {
             byte[] evaluateRegional=(prefix+",\"operation\":\"evaluate\",\""+(i<2?"moves":"inputs")+"\":[]}").getBytes(StandardCharsets.UTF_8);
             check(Arrays.equals(regionalBoard,PuzzleMechanicsNative.handlePracticeV2(evaluateRegional)),"Regional empty history replay");
         }
+        String[] markFamilies={"nonogram","queens","lightUp","loneNumbers"};
+        String[] markBands={"beginner","beginner","easy","easy"};
+        for(int i=0;i<markFamilies.length;i++){
+            String prefix="{\"schemaVersion\":2,\"family\":\""+markFamilies[i]+"\",\"recipeVersion\":2,\"difficulty\":\""+markBands[i]+"\"";
+            byte[] start=(prefix+",\"seed\":\"20270102\",\"operation\":\"generate\"}").getBytes(StandardCharsets.UTF_8);
+            byte[] board=PuzzleMechanicsNative.handlePracticeV2(start);
+            String markShown=json(board);
+            check(markShown.contains("\"markGrid\":")&&!markShown.contains("\"error\"")&&!markShown.contains("\"solution\""),"Answer-free shared mark grid");
+            check(Arrays.equals(board,Files.readAllBytes(Paths.get(args[0]+"."+markFamilies[i]+"."+markBands[i]+".20270102"))),"Mark grid actual C/JNI byte parity");
+            int markSeedStart=markShown.indexOf("\"seed\":\"")+"\"seed\":\"".length();
+            int markSeedEnd=markShown.indexOf('"',markSeedStart);
+            int markGivenStart=markShown.indexOf("\"givens\":[")+"\"givens\":".length();
+            int markGivenEnd=markShown.indexOf(']',markGivenStart);
+            check(markSeedStart>="\"seed\":\"".length()&&markSeedEnd>markSeedStart&&markGivenStart>="\"givens\":".length()&&markGivenEnd>markGivenStart,"Public seed and givens");
+            byte[] replay=(prefix+",\"seed\":\""+markShown.substring(markSeedStart,markSeedEnd)+"\",\"operation\":\"evaluate\",\"entries\":"+markShown.substring(markGivenStart,markGivenEnd+1)+"}").getBytes(StandardCharsets.UTF_8);
+            check(Arrays.equals(board,PuzzleMechanicsNative.handlePracticeV2(replay)),"Mark grid accepted-seed replay");
+        }
+        System.out.println("Four shared mark-grid JNI witnesses: direct C parity and replay.");
         System.out.println("Regional V2 JNI smoke: six family-band C parity and replay.");
         System.out.println("Sudoku V2 JNI smoke: actual answer-free C parity, exact entry replay and shape rejection passed.");
         System.out.println("Practice v2 JNI smoke: actual answer-free bytes match direct C, mutual schema rejection and bounded ownership passed.");

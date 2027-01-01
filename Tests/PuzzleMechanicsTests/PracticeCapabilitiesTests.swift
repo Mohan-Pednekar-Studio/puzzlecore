@@ -45,7 +45,8 @@ final class PracticeCapabilitiesTests: XCTestCase {
         XCTAssertEqual(byID["tigerTrap"]?.routes.first?.input, .moves)
         XCTAssertEqual(byID["ringMaze"]?.routes.first?.input, .inputs)
         XCTAssertEqual(byID["numberPyramid"]?.routes.first?.input, .entries)
-        XCTAssertTrue(try XCTUnwrap(byID["nonogram"]).routes.isEmpty)
+        XCTAssertEqual(byID["nonogram"]?.routes.first?.bands, CalibratedPuzzleGenerator.availableDifficulties(for: .nonogram))
+        for id in ["queens","lightUp","loneNumbers"] { XCTAssertEqual(byID[id]?.routes.first?.input, .entries) }
         XCTAssertNil(byID["mineLogic"]) // Not yet extracted, never advertise missing code.
     }
 

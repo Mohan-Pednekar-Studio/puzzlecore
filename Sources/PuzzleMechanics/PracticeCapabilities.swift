@@ -82,7 +82,7 @@ public enum PracticeCapabilities {
             case .ringMaze:
                 qualified = RingMazeGenerator.supportedDifficulties; shape = .ringPath
             case .magicSquare, .knightsTour, .sudoku, .latinSquare, .binaryPuzzle,
-                 .futoshiki, .skyscrapers, .dots, .jigsawSudoku, .sumCages, .cageMath:
+                 .futoshiki, .skyscrapers, .dots, .jigsawSudoku, .sumCages, .cageMath, .nonogram, .queens, .lightUp, .loneNumbers:
                 return nil
             }
             return Family(id: family.rawValue, recipeVersion: family.recipeVersion,
@@ -112,6 +112,10 @@ public enum PracticeCapabilities {
         case .jigsawSudoku: .jigsawSudoku
         case .sumCages: .sumCages
         case .cageMath: .cageMath
+        case .nonogram: .nonogram
+        case .queens: .queens
+        case .lightUp: .lightUp
+        case .loneNumbers: .loneNumbers
         case .relaySowing, .millPlacement, .numberPyramid, .pretwa, .dashGuti,
              .terhuchu, .tigerTrap, .seedCapture, .ringMaze: nil
         }
@@ -122,7 +126,7 @@ public enum PracticeCapabilities {
         case .pretwa, .dashGuti, .terhuchu, .tigerTrap: input = .moves
         case .relaySowing, .millPlacement, .seedCapture, .ringMaze: input = .inputs
         case .magicSquare, .knightsTour, .sudoku, .latinSquare, .binaryPuzzle,
-             .futoshiki, .skyscrapers, .dots, .jigsawSudoku, .sumCages, .numberPyramid, .cageMath:
+             .futoshiki, .skyscrapers, .dots, .jigsawSudoku, .sumCages, .numberPyramid, .cageMath, .nonogram, .queens, .lightUp, .loneNumbers:
             input = .entries
         }
         return WireRoute(schemaVersion: PracticeWireV2.schemaVersion, family: family.rawValue,
