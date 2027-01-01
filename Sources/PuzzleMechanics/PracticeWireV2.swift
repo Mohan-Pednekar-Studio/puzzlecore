@@ -8,7 +8,7 @@ public enum PracticeWireV2 {
     public static let schemaVersion = 2
     public static let maximumRequestBytes = 4096
     public enum Family: String, Codable, CaseIterable, Sendable {
-        case magicSquare, knightsTour, relaySowing, millPlacement, sudoku, latinSquare, binaryPuzzle, futoshiki, skyscrapers, dots
+        case magicSquare, knightsTour, relaySowing, millPlacement, sudoku, latinSquare, binaryPuzzle, futoshiki, skyscrapers, dots, jigsawSudoku
         // Exposed on-demand transport bands, not a claim that other engine
         // calibration or future expensive/prewarmed bands are impossible.
         public var supportedDifficulties: [Difficulty] {
@@ -21,6 +21,9 @@ public enum PracticeWireV2 {
             }
             case .skyscrapers: [.beginner, .easy].filter {
                 CalibratedPuzzleGenerator.supports($0, for: .skyscrapers)
+            }
+            case .jigsawSudoku: [.beginner, .easy].filter {
+                CalibratedPuzzleGenerator.supports($0, for: .jigsawSudoku)
             }
             case .dots: [.beginner, .easy].filter {
                 CalibratedPuzzleGenerator.supports($0, for: .kropki)
@@ -43,7 +46,7 @@ public enum PracticeWireV2 {
         }
         public var recipeVersion: Int {
             switch self {
-            case .magicSquare, .knightsTour, .sudoku, .latinSquare, .binaryPuzzle, .futoshiki, .skyscrapers, .dots: 2
+            case .magicSquare, .knightsTour, .sudoku, .latinSquare, .binaryPuzzle, .futoshiki, .skyscrapers, .dots, .jigsawSudoku: 2
             case .relaySowing: RelaySowingPracticeGenerator.recipeVersion
             case .millPlacement: MillPlacementGenerator.recipeVersion
             }
@@ -78,8 +81,8 @@ public enum PracticeWireV2 {
         public let symbols: [Int]
         public let target: Int?
         public let givens: [Int?]
-        /// Sudoku only: stable engine box index per row-major cell. Other
-        /// numeric families omit this metadata, preserving their wire bytes.
+        /// Sudoku: stable box index. Jigsaw Sudoku: stable irregular region
+        /// number per row-major cell. Other families omit this metadata.
         public let regions: [Int]?
         /// Futoshiki only: existing directed adjacent-cell clues, not answers.
         public let inequalities: [Inequality]?
@@ -151,6 +154,8 @@ public enum PracticeWireV2 {
             return numeric(request, seed: seed, kind: .futoshiki)
         case .skyscrapers:
             return numeric(request, seed: seed, kind: .skyscrapers)
+        case .jigsawSudoku:
+            return numeric(request, seed: seed, kind: .jigsawSudoku)
         case .dots:
             return numeric(request, seed: seed, kind: .kropki)
         case .latinSquare:
@@ -215,6 +220,11 @@ public enum PracticeWireV2 {
                       entries.allSatisfy({ $0.map { (1...size).contains($0) } ?? true })
                 else { return .rejected(.invalidInput) }
             }
+            if kind == .jigsawSudoku {
+                guard let size = jigsawSizes(request.difficulty).first(where: { $0 * $0 == entries.count }),
+                      entries.allSatisfy({ $0.map { (1...size).contains($0) } ?? true })
+                else { return .rejected(.invalidInput) }
+            }
             if kind == .kropki {
                 guard let size = dotsSizes(request.difficulty).first(where: { $0 * $0 == entries.count }),
                       entries.allSatisfy({ $0.map { (1...size).contains($0) } ?? true })
@@ -246,6 +256,14 @@ public enum PracticeWireV2 {
                   validSkyscraperClues(puzzle.rowClues, puzzle.columnClues, size: puzzle.size)
             else { return .rejected(.unavailable) }
         }
+        if kind == .jigsawSudoku {
+            guard jigsawSizes(request.difficulty).contains(puzzle.size),
+                  puzzle.cages == nil, puzzle.inequalities.isEmpty,
+                  puzzle.rowClues.isEmpty, puzzle.columnClues.isEmpty,
+                  puzzle.symbols == Array(1...puzzle.size),
+                  let layout = puzzle.layout, Regions.isJigsaw(n: puzzle.size, layout: layout)
+            else { return .rejected(.unavailable) }
+        }
         if kind == .kropki {
             guard dotsSizes(request.difficulty).contains(puzzle.size),
                   puzzle.cages == nil, puzzle.inequalities.isEmpty,
@@ -263,8 +281,15 @@ public enum PracticeWireV2 {
         // is used internally only for exact completion, as native practice
         // already does; no answer is exported anywhere in the response.
         let target = kind == .magicSquare ? puzzle.size * (puzzle.cellCount + 1) / 2 : nil
-        let regions: [Int]? = kind == .sudoku
-            ? (0..<puzzle.cellCount).map { Sudoku.box($0 / puzzle.size, $0 % puzzle.size) } : nil
+        let regions: [Int]?
+        switch kind {
+        case .sudoku:
+            regions = (0..<puzzle.cellCount).map { Sudoku.box($0 / puzzle.size, $0 % puzzle.size) }
+        case .jigsawSudoku:
+            regions = puzzle.layout
+        default:
+            regions = nil
+        }
         return .accepted(request, seed: puzzle.seed, numeric: .init(size: puzzle.size, symbols: puzzle.symbols,
             target: target, givens: puzzle.givens, regions: regions,
             inequalities: kind == .futoshiki ? puzzle.inequalities : nil,
@@ -273,6 +298,15 @@ public enum PracticeWireV2 {
             dotLayout: kind == .kropki ? puzzle.layout : nil,
             conflicts: Rules.conflicts(in: puzzle, entries: entries).sorted(),
             solved: entries == puzzle.solution.map(Optional.some)))
+    }
+
+    // Actual legacy sizes reachable by these two calibrated bands.
+    private static func jigsawSizes(_ difficulty: Difficulty) -> [Int] {
+        switch difficulty {
+        case .beginner: [6]
+        case .easy: [6, 7, 8]
+        default: []
+        }
     }
 
     // Match only the sizes reachable by the existing calibrated legacy

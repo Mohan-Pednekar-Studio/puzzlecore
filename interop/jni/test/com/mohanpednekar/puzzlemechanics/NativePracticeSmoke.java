@@ -215,6 +215,36 @@ public final class NativePracticeSmoke {
         String dotsDenied=json(PuzzleMechanicsNative.handlePracticeV2(badDots));
         check(dotsDenied.contains("\"error\":\"invalidInput\"")&&!dotsDenied.contains("\"numeric\""),"wrong Dots cardinality rejected");
         System.out.println("Dots V2 JNI smoke: two real bands, C byte parity, replay and shape rejection passed.");
+        String[] jigsawSudokuBands={"beginner","easy","easy","easy"};
+        int[] jigsawSudokuRoots={1,1,9,37}, jigsawSudokuSizes={6,6,7,8};
+        for(int i=0;i<jigsawSudokuBands.length;i++) {
+            String band=jigsawSudokuBands[i];
+            byte[] jigsawSudoku=("{\"schemaVersion\":2,\"operation\":\"generate\",\"family\":\"jigsawSudoku\",\"recipeVersion\":2,"
+                    +"\"difficulty\":\""+band+"\",\"seed\":\""+jigsawSudokuRoots[i]+"\"}").getBytes(StandardCharsets.UTF_8);
+            byte[] jigsawSudokuBoard=PuzzleMechanicsNative.handlePracticeV2(jigsawSudoku);
+            check(jigsawSudokuBoard!=null&&!json(jigsawSudokuBoard).contains("\"error\""),"Bounded Jigsaw Sudoku witness "+band);
+            check(Arrays.equals(jigsawSudokuBoard,Files.readAllBytes(Paths.get(args[0]+".jigsawSudoku."+band+"."+jigsawSudokuRoots[i]))),"Jigsaw Sudoku V2 C byte parity "+band);
+            String jigsawSudokuShown=json(jigsawSudokuBoard);
+            check(jigsawSudokuShown.contains("\"size\":"+jigsawSudokuSizes[i]),"Observed Jigsaw Sudoku geometry "+band);
+            check(jigsawSudokuShown.contains("\"family\":\"jigsawSudoku\"")&&jigsawSudokuShown.contains("\"numeric\":")&&jigsawSudokuShown.contains("\"regions\":[")&&!jigsawSudokuShown.contains("\"rowClues\"")&&!jigsawSudokuShown.contains("\"columnClues\"")&&!jigsawSudokuShown.contains("\"inequalities\"")&&
+                !jigsawSudokuShown.contains("\"solution\"")&&!jigsawSudokuShown.contains("\"target\"")&&!jigsawSudokuShown.contains("\"dotLayout\"")&&!jigsawSudokuShown.contains("\"error\""),
+                "actual answer-free Jigsaw Sudoku");
+            int ls=jigsawSudokuShown.indexOf("\"seed\":\""), lg=jigsawSudokuShown.indexOf("\"givens\":[");
+            check(ls>=0&&lg>=0,"actual accepted seed and visible givens");
+            ls+="\"seed\":\"".length();lg+="\"givens\":".length();
+            int lse=jigsawSudokuShown.indexOf('"',ls),lge=jigsawSudokuShown.indexOf(']',lg);
+            check(lse>ls&&lge>lg,"bounded replay fields");
+            byte[] replay=("{\"schemaVersion\":2,\"operation\":\"evaluate\",\"family\":\"jigsawSudoku\",\"recipeVersion\":2,"
+                +"\"difficulty\":\""+band+"\",\"seed\":\""+jigsawSudokuShown.substring(ls,lse)+"\",\"entries\":"
+                +jigsawSudokuShown.substring(lg,lge+1)+"}").getBytes(StandardCharsets.UTF_8);
+            check(Arrays.equals(jigsawSudokuBoard,PuzzleMechanicsNative.handlePracticeV2(replay)),"Jigsaw Sudoku accepted-seed replay "+band);
+            check(json(PuzzleMechanicsNative.handlePractice(jigsawSudoku)).contains("\"error\":\"invalidRequest\""),"V1 rejects Jigsaw Sudoku V2");
+        }
+        byte[] badJigsawSudoku=("{\"schemaVersion\":2,\"operation\":\"evaluate\",\"family\":\"jigsawSudoku\",\"recipeVersion\":2,"
+            +"\"difficulty\":\"beginner\",\"seed\":\"314\",\"entries\":[1]}").getBytes(StandardCharsets.UTF_8);
+        String jigsawSudokuDenied=json(PuzzleMechanicsNative.handlePracticeV2(badJigsawSudoku));
+        check(jigsawSudokuDenied.contains("\"error\":\"invalidInput\"")&&!jigsawSudokuDenied.contains("\"numeric\""),"wrong Jigsaw Sudoku cardinality rejected");
+        System.out.println("Jigsaw Sudoku V2 JNI smoke: two real bands, C byte parity, replay and shape rejection passed.");
         System.out.println("Sudoku V2 JNI smoke: actual answer-free C parity, exact entry replay and shape rejection passed.");
         System.out.println("Practice v2 JNI smoke: actual answer-free bytes match direct C, mutual schema rejection and bounded ownership passed.");
         System.out.println("Practice JNI smoke: direct C byte parity, independent buffer, legacy separation and bounded errors passed.");
