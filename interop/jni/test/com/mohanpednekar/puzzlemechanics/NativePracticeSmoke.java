@@ -245,6 +245,36 @@ public final class NativePracticeSmoke {
         String jigsawSudokuDenied=json(PuzzleMechanicsNative.handlePracticeV2(badJigsawSudoku));
         check(jigsawSudokuDenied.contains("\"error\":\"invalidInput\"")&&!jigsawSudokuDenied.contains("\"numeric\""),"wrong Jigsaw Sudoku cardinality rejected");
         System.out.println("Jigsaw Sudoku V2 JNI smoke: two real bands, C byte parity, replay and shape rejection passed.");
+        String[] sumCagesBands={"beginner","easy","easy"};
+        int[] sumCagesRoots={1,1,25}, sumCagesSizes={6,6,9};
+        for(int i=0;i<sumCagesBands.length;i++) {
+            String band=sumCagesBands[i];
+            byte[] sumCages=("{\"schemaVersion\":2,\"operation\":\"generate\",\"family\":\"sumCages\",\"recipeVersion\":2,"
+                    +"\"difficulty\":\""+band+"\",\"seed\":\""+sumCagesRoots[i]+"\"}").getBytes(StandardCharsets.UTF_8);
+            byte[] sumCagesBoard=PuzzleMechanicsNative.handlePracticeV2(sumCages);
+            check(sumCagesBoard!=null&&!json(sumCagesBoard).contains("\"error\""),"Bounded Sum Cages witness "+band);
+            check(Arrays.equals(sumCagesBoard,Files.readAllBytes(Paths.get(args[0]+".sumCages."+band+"."+sumCagesRoots[i]))),"Sum Cages V2 C byte parity "+band);
+            String sumCagesShown=json(sumCagesBoard);
+            check(sumCagesShown.contains("\"size\":"+sumCagesSizes[i]),"Observed Sum Cages geometry "+band);
+            check(sumCagesShown.contains("\"family\":\"sumCages\"")&&sumCagesShown.contains("\"numeric\":")&&sumCagesShown.contains("\"regions\":[")&&!sumCagesShown.contains("\"rowClues\"")&&!sumCagesShown.contains("\"columnClues\"")&&!sumCagesShown.contains("\"inequalities\"")&&
+                !sumCagesShown.contains("\"solution\"")&&sumCagesShown.contains("\"cages\":[")&&sumCagesShown.contains("\"target\":")&&sumCagesShown.contains("\"operation\":\"add\"")&&!sumCagesShown.contains("\"dotLayout\"")&&!sumCagesShown.contains("\"error\""),
+                "actual answer-free Sum Cages");
+            int ls=sumCagesShown.indexOf("\"seed\":\""), lg=sumCagesShown.indexOf("\"givens\":[");
+            check(ls>=0&&lg>=0,"actual accepted seed and visible givens");
+            ls+="\"seed\":\"".length();lg+="\"givens\":".length();
+            int lse=sumCagesShown.indexOf('"',ls),lge=sumCagesShown.indexOf(']',lg);
+            check(lse>ls&&lge>lg,"bounded replay fields");
+            byte[] replay=("{\"schemaVersion\":2,\"operation\":\"evaluate\",\"family\":\"sumCages\",\"recipeVersion\":2,"
+                +"\"difficulty\":\""+band+"\",\"seed\":\""+sumCagesShown.substring(ls,lse)+"\",\"entries\":"
+                +sumCagesShown.substring(lg,lge+1)+"}").getBytes(StandardCharsets.UTF_8);
+            check(Arrays.equals(sumCagesBoard,PuzzleMechanicsNative.handlePracticeV2(replay)),"Sum Cages accepted-seed replay "+band);
+            check(json(PuzzleMechanicsNative.handlePractice(sumCages)).contains("\"error\":\"invalidRequest\""),"V1 rejects Sum Cages V2");
+        }
+        byte[] badSumCages=("{\"schemaVersion\":2,\"operation\":\"evaluate\",\"family\":\"sumCages\",\"recipeVersion\":2,"
+            +"\"difficulty\":\"beginner\",\"seed\":\"314\",\"entries\":[1]}").getBytes(StandardCharsets.UTF_8);
+        String sumCagesDenied=json(PuzzleMechanicsNative.handlePracticeV2(badSumCages));
+        check(sumCagesDenied.contains("\"error\":\"invalidInput\"")&&!sumCagesDenied.contains("\"numeric\""),"wrong Sum Cages cardinality rejected");
+        System.out.println("Sum Cages V2 JNI smoke: two real bands, C byte parity, replay and shape rejection passed.");
         System.out.println("Sudoku V2 JNI smoke: actual answer-free C parity, exact entry replay and shape rejection passed.");
         System.out.println("Practice v2 JNI smoke: actual answer-free bytes match direct C, mutual schema rejection and bounded ownership passed.");
         System.out.println("Practice JNI smoke: direct C byte parity, independent buffer, legacy separation and bounded errors passed.");
