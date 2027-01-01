@@ -9,7 +9,7 @@ import UIKit
 public final class FeelPlayer {
     private let isHapticsOn: @MainActor () -> Bool
     private let isSoundOn: @MainActor () -> Bool
-    private let haptics = SystemHaptics()
+    private let haptics: SystemHaptics
     private var gate = FeelGate()
     private var sound: AVAudioPlayer?
     private var soundTier: HapticTier = .ambient
@@ -19,6 +19,7 @@ public final class FeelPlayer {
     public init(isHapticsOn: @escaping @MainActor () -> Bool, isSoundOn: @escaping @MainActor () -> Bool) {
         self.isHapticsOn = isHapticsOn
         self.isSoundOn = isSoundOn
+        haptics = SystemHaptics()
     }
 
     public func play<Event: FeelEvent>(_ event: Event) {
@@ -63,9 +64,14 @@ private final class SystemHaptics {
     private let supportsCustomPatterns = CHHapticEngine.capabilitiesForHardware().supportsHaptics
     private var engine: CHHapticEngine?
     private var custom: (any CHHapticPatternPlayer)?
-    private let selection = UISelectionFeedbackGenerator()
-    private let notification = UINotificationFeedbackGenerator()
+    private let selection: UISelectionFeedbackGenerator
+    private let notification: UINotificationFeedbackGenerator
     private var impacts: [HapticImpact: UIImpactFeedbackGenerator] = [:]
+
+    init() {
+        selection = UISelectionFeedbackGenerator()
+        notification = UINotificationFeedbackGenerator()
+    }
 
     func play(_ pattern: HapticPattern) {
         switch pattern {
