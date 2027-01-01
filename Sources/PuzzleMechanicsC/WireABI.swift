@@ -63,6 +63,32 @@ public func practiceCheckV1Handle(
                maximumRequestBytes: PracticeCheckV1.maximumRequestBytes, handler: PracticeCheckV1.handle)
 }
 
+/// Request-free, read-only versioned mechanical capability inventory.
+/// The caller owns the count and buffer exactly as for the existing wires.
+@_cdecl("practice_capabilities_v1_read")
+public func practiceCapabilitiesV1Read(
+    _ response: UnsafeMutablePointer<UInt8>?,
+    _ responseCapacity: UInt32,
+    _ responseBytes: UnsafeMutablePointer<UInt32>?
+) -> Int32 {
+    guard let responseBytes else { return WireABIStatus.invalidArguments.rawValue }
+    responseBytes.pointee = 0
+    guard responseCapacity == 0 || response != nil else {
+        return WireABIStatus.invalidArguments.rawValue
+    }
+    guard let payload = try? PracticeCapabilities.encodedJSON(), !payload.isEmpty,
+          payload.count <= maximumResponseBytes else {
+        return WireABIStatus.responseTooLarge.rawValue
+    }
+    let required = UInt32(payload.count)
+    responseBytes.pointee = required
+    guard responseCapacity >= required, let response else {
+        return WireABIStatus.insufficientCapacity.rawValue
+    }
+    payload.copyBytes(to: response, count: Int(required))
+    return WireABIStatus.ok.rawValue
+}
+
 private func handleWire(
     _ request: UnsafePointer<UInt8>?, _ requestBytes: UInt32,
     _ response: UnsafeMutablePointer<UInt8>?, _ responseCapacity: UInt32,

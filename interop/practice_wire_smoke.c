@@ -83,7 +83,34 @@ static void check_cage_math(int argc, char **argv) {
     puts("Cage Math Check C ABI: one true digit, count-only preview, confirmed remove and exact ownership.");
 }
 
+static void check_capabilities(int argc, char **argv) {
+    uint32_t n=123,m=456;
+    memset(a,0xA5,sizeof a); memset(b,0xA5,sizeof b);
+    assert(practice_capabilities_v1_read(NULL,0,&n)==PUZZLE_WIRE_V1_INSUFFICIENT_CAPACITY);
+    assert(n>0 && n<PUZZLE_WIRE_V1_MAX_RESPONSE_BYTES);
+    assert(practice_capabilities_v1_read(a,n-1,&m)==PUZZLE_WIRE_V1_INSUFFICIENT_CAPACITY && n==m);
+    for(uint32_t i=0;i<n;i++)assert(a[i]==0xA5);
+    assert(practice_capabilities_v1_read(NULL,1,&m)==PUZZLE_WIRE_V1_INVALID_ARGUMENTS && m==0);
+    assert(practice_capabilities_v1_read(a,n,NULL)==PUZZLE_WIRE_V1_INVALID_ARGUMENTS);
+    assert(a[0]==0xA5);
+    assert(practice_capabilities_v1_read(a,n,&m)==PUZZLE_WIRE_V1_OK && n==m && a[m]==0xA5);
+    assert(practice_capabilities_v1_read(b,PUZZLE_WIRE_V1_MAX_RESPONSE_BYTES,&m)==PUZZLE_WIRE_V1_OK && n==m);
+    assert(memcmp(a,b,n)==0 && b[m]==0xA5);
+    assert(contains(a,n,"\"schemaVersion\":1") && contains(a,n,"\"families\":") &&
+           contains(a,n,"\"id\":\"takuzu\"") && contains(a,n,"\"family\":\"binaryPuzzle\"") &&
+           !contains(a,n,"\"solution\":") && !contains(a,n,"\"seed\":"));
+    if(argc==2) {
+        char sidecar[4096];
+        int length=snprintf(sidecar,sizeof sidecar,"%s.capabilities",argv[1]);
+        assert(length>0 && (size_t)length<sizeof sidecar);
+        FILE *fixture=fopen(sidecar,"wb");
+        assert(fixture!=NULL && fwrite(a,1,n,fixture)==n && fclose(fixture)==0);
+    }
+    puts("Capability C ABI: request-free, deterministic, bounded ownership and metadata only.");
+}
+
 int main(int argc,char **argv) {
+    check_capabilities(argc,argv);
     const char *request="{\"schemaVersion\":1,\"operation\":\"generate\",\"family\":\"huntGraph\",\"recipeVersion\":1,\"difficulty\":\"beginner\",\"seed\":\"18446744073709551615\"}";
     uint32_t n=0,m=0;
     memset(a,0xA5,sizeof a);memset(b,0xA5,sizeof b);
