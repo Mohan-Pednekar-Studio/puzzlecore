@@ -50,6 +50,19 @@ public func practiceWireV2Handle(
                maximumRequestBytes: PracticeWireV2.maximumRequestBytes, handler: PracticeWireV2.handle)
 }
 
+/// Separate explicit Check API with the existing bounded caller-owned ABI.
+@_cdecl("practice_check_v1_handle")
+public func practiceCheckV1Handle(
+    _ request: UnsafePointer<UInt8>?,
+    _ requestBytes: UInt32,
+    _ response: UnsafeMutablePointer<UInt8>?,
+    _ responseCapacity: UInt32,
+    _ responseBytes: UnsafeMutablePointer<UInt32>?
+) -> Int32 {
+    handleWire(request, requestBytes, response, responseCapacity, responseBytes,
+               maximumRequestBytes: PracticeCheckV1.maximumRequestBytes, handler: PracticeCheckV1.handle)
+}
+
 private func handleWire(
     _ request: UnsafePointer<UInt8>?, _ requestBytes: UInt32,
     _ response: UnsafeMutablePointer<UInt8>?, _ responseCapacity: UInt32,
