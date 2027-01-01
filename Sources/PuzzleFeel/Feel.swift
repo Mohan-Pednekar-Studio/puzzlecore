@@ -1,0 +1,251 @@
+import Foundation
+
+// The shared feel of the puzzle games: what a vibration and a cue are, described without any
+// platform API. App code names an event; `FeelPlayer` turns it into a vibration and a sound.
+// A game with moments of its own (flights, leagues) conforms its own enum to `FeelEvent`.
+
+/// How much an event matters. Higher tiers win over lower ones and briefly shield themselves.
+public enum HapticTier: Int, Comparable, Sendable {
+    case ambient, feedback, signal, celebration
+    public static func < (lhs: HapticTier, rhs: HapticTier) -> Bool { lhs.rawValue < rhs.rawValue }
+}
+
+public enum HapticImpact: String, Sendable { case light, medium, heavy, soft, rigid }
+public enum HapticNotification: String, Sendable { case success, warning, error }
+
+/// One beat of a custom pattern. `duration == 0` is a transient tap.
+public struct HapticPulse: Hashable, Sendable {
+    public let time: TimeInterval
+    public let intensity: Double
+    public let sharpness: Double
+    public let duration: TimeInterval
+
+    public init(at time: TimeInterval, intensity: Double, sharpness: Double, duration: TimeInterval = 0) {
+        self.time = time
+        self.intensity = intensity
+        self.sharpness = sharpness
+        self.duration = duration
+    }
+}
+
+public indirect enum HapticPattern: Hashable, Sendable {
+    case selection
+    case impact(HapticImpact, intensity: Double)
+    case notification(HapticNotification)
+    case custom([HapticPulse], fallback: HapticPattern)
+
+    public var duration: TimeInterval {
+        guard case .custom(let pulses, _) = self else { return 0 }
+        return pulses.map { $0.time + $0.duration }.max() ?? 0
+    }
+}
+
+public struct HapticSpec: Hashable, Sendable {
+    public let tier: HapticTier
+    public let pattern: HapticPattern
+    /// Played instead of `pattern` when the player asks for less motion.
+    public let reducedPattern: HapticPattern
+    /// The same event doesn't repeat faster than this.
+    public let minimumInterval: TimeInterval
+    /// After playing, events of a lower tier are dropped for this long.
+    public let hold: TimeInterval
+
+    public init(tier: HapticTier, pattern: HapticPattern, reducedPattern: HapticPattern? = nil,
+                minimumInterval: TimeInterval = 0.05, hold: TimeInterval = 0) {
+        self.tier = tier
+        self.pattern = pattern
+        self.reducedPattern = reducedPattern ?? pattern
+        self.minimumInterval = minimumInterval
+        self.hold = hold
+    }
+}
+
+/// One oscillator sweep of a synthesized cue.
+public struct SoundTone: Hashable, Sendable {
+    public let at: Double
+    public let length: Double
+    public let from: Double
+    public let to: Double
+    public let gain: Double
+
+    public init(_ at: Double, _ length: Double, _ from: Double, _ to: Double? = nil, _ gain: Double = 0.30) {
+        self.at = at
+        self.length = length
+        self.from = from
+        self.to = to ?? from
+        self.gain = gain
+    }
+}
+
+/// Anything a game can make the player feel and hear.
+public protocol FeelEvent: Hashable, Sendable {
+    var spec: HapticSpec { get }
+    var tones: [SoundTone] { get }
+}
+
+/// The moments every puzzle game has.
+public enum BoardFeel: String, CaseIterable, FeelEvent {
+    /// Focus moved to a cell or piece.
+    case select
+    /// A value was written into the board.
+    case place
+    /// A value was removed.
+    case clear
+    /// A light annotation, such as a pencil note.
+    case mark
+    case undo
+    case hint
+    /// A move broke a rule, or isn't legal.
+    case conflict
+    case lineComplete
+    case checkClean
+    case solved
+    /// A mode or switch changed, or a sheet opened.
+    case toggle
+    /// A primary action starts something.
+    case confirm
+    /// An action throws progress away.
+    case destructive
+    /// Something new opens or is earned.
+    case reward
+    /// A piece moved or a pit was sown.
+    case move
+
+    public var spec: HapticSpec {
+        switch self {
+        case .select:
+            HapticSpec(tier: .ambient, pattern: .selection, minimumInterval: 0.04)
+        case .place:
+            HapticSpec(tier: .feedback, pattern: .impact(.rigid, intensity: 0.6), minimumInterval: 0.04)
+        case .clear:
+            HapticSpec(tier: .feedback, pattern: .impact(.soft, intensity: 0.5), minimumInterval: 0.04)
+        case .mark:
+            HapticSpec(tier: .ambient, pattern: .impact(.soft, intensity: 0.35), minimumInterval: 0.04)
+        case .undo:
+            HapticSpec(tier: .feedback, pattern: .impact(.soft, intensity: 0.6), minimumInterval: 0.06)
+        case .hint:
+            HapticSpec(tier: .feedback,
+                       pattern: .custom([HapticPulse(at: 0, intensity: 0.45, sharpness: 0.3),
+                                         HapticPulse(at: 0.07, intensity: 0.7, sharpness: 0.6)],
+                                        fallback: .impact(.medium, intensity: 0.6)),
+                       minimumInterval: 0.15)
+        case .conflict:
+            HapticSpec(tier: .signal, pattern: .notification(.warning), minimumInterval: 0.25, hold: 0.2)
+        case .lineComplete:
+            HapticSpec(tier: .signal,
+                       pattern: .custom([HapticPulse(at: 0, intensity: 0.5, sharpness: 0.4),
+                                         HapticPulse(at: 0.06, intensity: 0.85, sharpness: 0.7)],
+                                        fallback: .impact(.medium, intensity: 0.9)),
+                       minimumInterval: 0.12, hold: 0.12)
+        case .checkClean:
+            HapticSpec(tier: .signal, pattern: .notification(.success), minimumInterval: 0.3, hold: 0.3)
+        case .solved:
+            // Three rising taps that settle into a warm swell.
+            HapticSpec(tier: .celebration,
+                       pattern: .custom([HapticPulse(at: 0, intensity: 0.45, sharpness: 0.35),
+                                         HapticPulse(at: 0.09, intensity: 0.65, sharpness: 0.5),
+                                         HapticPulse(at: 0.18, intensity: 0.9, sharpness: 0.7),
+                                         HapticPulse(at: 0.28, intensity: 0.6, sharpness: 0.2, duration: 0.3)],
+                                        fallback: .notification(.success)),
+                       reducedPattern: .notification(.success), minimumInterval: 1, hold: 0.8)
+        case .toggle:
+            HapticSpec(tier: .ambient, pattern: .selection, minimumInterval: 0.05)
+        case .confirm:
+            HapticSpec(tier: .feedback, pattern: .impact(.medium, intensity: 0.7), minimumInterval: 0.2)
+        case .destructive:
+            HapticSpec(tier: .feedback, pattern: .impact(.heavy, intensity: 0.8), minimumInterval: 0.3)
+        case .reward:
+            HapticSpec(tier: .signal,
+                       pattern: .custom([HapticPulse(at: 0, intensity: 0.5, sharpness: 0.9),
+                                         HapticPulse(at: 0.05, intensity: 0.65, sharpness: 0.9),
+                                         HapticPulse(at: 0.1, intensity: 0.8, sharpness: 1)],
+                                        fallback: .impact(.light, intensity: 1)),
+                       reducedPattern: .impact(.light, intensity: 1), minimumInterval: 0.1, hold: 0.15)
+        case .move:
+            HapticSpec(tier: .feedback,
+                       pattern: .custom([HapticPulse(at: 0, intensity: 0.7, sharpness: 0.7),
+                                         HapticPulse(at: 0.08, intensity: 0.45, sharpness: 0.3)],
+                                        fallback: .impact(.rigid, intensity: 0.7)),
+                       minimumInterval: 0.08)
+        }
+    }
+
+    public var tones: [SoundTone] {
+        switch self {
+        case .select: [SoundTone(0, 0.034, 700, 900, 0.12)]
+        case .place: [SoundTone(0, 0.070, 520, 740, 0.26)]
+        case .clear: [SoundTone(0, 0.075, 620, 380, 0.20)]
+        case .mark: [SoundTone(0, 0.042, 980, 780, 0.10)]
+        case .undo: [SoundTone(0, 0.09, 680, 400, 0.23)]
+        case .hint: [SoundTone(0, 0.09, 580), SoundTone(0.09, 0.14, 880)]
+        case .conflict: [SoundTone(0, 0.11, 330, 260, 0.23), SoundTone(0.09, 0.10, 220, nil, 0.12)]
+        case .lineComplete: [SoundTone(0, 0.11, 660), SoundTone(0.08, 0.17, 990)]
+        case .checkClean: [SoundTone(0, 0.11, 720), SoundTone(0.10, 0.20, 1080)]
+        case .solved: [SoundTone(0, 0.15, 523), SoundTone(0.12, 0.19, 659), SoundTone(0.25, 0.27, 784)]
+        case .toggle: [SoundTone(0, 0.045, 620, 820, 0.13)]
+        case .confirm: [SoundTone(0, 0.12, 440, 660, 0.23)]
+        case .destructive: [SoundTone(0, 0.15, 320, 160, 0.25)]
+        case .reward: [SoundTone(0, 0.12, 660), SoundTone(0.09, 0.18, 880), SoundTone(0.19, 0.22, 1320, nil, 0.20)]
+        case .move: [SoundTone(0, 0.06, 340, 460, 0.20), SoundTone(0.055, 0.085, 260, nil, 0.16)]
+        }
+    }
+}
+
+/// Keeps rapid taps from buzzing and small events from muddying a celebration.
+public struct FeelGate {
+    private var lastPlayed: [AnyHashable: TimeInterval] = [:]
+    private var shieldTier: HapticTier?
+    private var shieldUntil: TimeInterval = 0
+
+    public init() {}
+
+    public mutating func admit<Event: FeelEvent>(_ event: Event, at now: TimeInterval) -> Bool {
+        let spec = event.spec
+        if let tier = shieldTier, now < shieldUntil, spec.tier < tier { return false }
+        let key = AnyHashable(event)
+        if let last = lastPlayed[key], now - last < spec.minimumInterval { return false }
+        lastPlayed[key] = now
+        if spec.hold > 0, shieldTier.map({ now >= shieldUntil || spec.tier >= $0 }) ?? true {
+            shieldTier = spec.tier
+            shieldUntil = now + spec.hold
+        }
+        return true
+    }
+}
+
+/// Original cues made from oscillators and envelopes: no recordings or downloads.
+public enum SoundSynth {
+    public static let sampleRate = 22_050
+
+    /// A mono PCM16 wave with short attack and release envelopes.
+    public static func wav(_ tones: [SoundTone], pitch: Double = 1, brightness: Double = 0.10) -> Data {
+        let duration = tones.map { $0.at + $0.length }.max() ?? 0
+        let count = Int(ceil(duration * Double(sampleRate))) + 1
+        var mix = [Double](repeating: 0, count: count)
+        for tone in tones {
+            let start = Int((tone.at * Double(sampleRate)).rounded())
+            let length = Int((tone.length * Double(sampleRate)).rounded())
+            guard length > 1 else { continue }
+            let attack = min(0.012, tone.length * 0.20), release = min(0.045, tone.length * 0.35)
+            for offset in 0..<length where start + offset < count {
+                let time = Double(offset) / Double(sampleRate)
+                let edge = max(0, min(1, time / attack, (tone.length - time) / release))
+                let envelope = edge * edge * exp(-2 * time / tone.length)
+                let phase = 2 * Double.pi * pitch * (tone.from * time + (tone.to - tone.from) * time * time / (2 * tone.length))
+                mix[start + offset] += tone.gain * envelope * (sin(phase) + brightness * sin(phase * 2))
+            }
+        }
+        var data = Data()
+        func put<T: FixedWidthInteger>(_ value: T) {
+            var little = value.littleEndian
+            withUnsafeBytes(of: &little) { data.append(contentsOf: $0) }
+        }
+        data.append(contentsOf: "RIFF".utf8); put(UInt32(36 + count * 2)); data.append(contentsOf: "WAVEfmt ".utf8)
+        put(UInt32(16)); put(UInt16(1)); put(UInt16(1)); put(UInt32(sampleRate)); put(UInt32(sampleRate * 2)); put(UInt16(2)); put(UInt16(16))
+        data.append(contentsOf: "data".utf8); put(UInt32(count * 2))
+        for sample in mix {
+            put(Int16((max(-0.6, min(0.6, sample * 0.45)) * Double(Int16.max)).rounded()))
+        }
+        return data
+    }
+}
