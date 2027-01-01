@@ -151,6 +151,22 @@ enum PandiagonalSquare {
         }
         return nil
     }
+    /// Three or four clues: unique boards beyond the two local deduction
+    /// classes. The common reasoning ladder alone decides their band.
+    static func generateSparse(seed: UInt64, band: Difficulty, attemptLimit: Int = 1024)
+        -> (clues: [Int], solution: [Int])? {
+        var rng = SeededRandom(seed: seed)
+        for _ in 0..<attemptLimit {
+            let solution = solutions[rng.int(below: solutions.count)]
+            let chosen = Set(rng.shuffled(Array(0..<16)).prefix(3+rng.int(below:2)))
+            let clues = solution.indices.map { chosen.contains($0) ? solution[$0] : 0 }
+            if compatible(clues).count == 1,
+               LogicalDifficultyCalibration.assessPandiagonal(clues: clues, solution: solution) == band {
+                return (clues, solution)
+            }
+        }
+        return nil
+    }
     static func classify(_ clues: [Int]) -> DeductionClass? {
         let matches = compatible(clues)
         guard matches.count == 1 else { return nil }
@@ -208,20 +224,23 @@ public struct PandiagonalPracticePuzzle: Equatable, Sendable {
 
 public enum PandiagonalPracticeGenerator {
     public static let recipeVersion = 1
-    public static let supportedDifficulties: [Difficulty] = [.beginner, .easy]
+    public static let supportedDifficulties: [Difficulty] = [.beginner, .easy, .medium, .hard]
 
     public static func generate(difficulty: Difficulty, seed: UInt64) -> PandiagonalPracticePuzzle? {
-        let deduction: PandiagonalSquare.DeductionClass
+        let found: (clues: [Int], solution: [Int])?
         switch difficulty {
-        case .beginner: deduction = .direct
-        case .easy: deduction = .lineCandidates
-        default: return nil
+        case .beginner, .easy:
+            let deduction: PandiagonalSquare.DeductionClass = difficulty == .beginner ? .direct : .lineCandidates
+            found = PandiagonalSquare.generate(seed: seed, deduction: deduction).flatMap { candidate in
+                LogicalDifficultyCalibration.assessPandiagonal(clues: candidate.clues, solution: candidate.solution) == difficulty
+                    ? (candidate.clues, candidate.solution) : nil
+            }
+        case .medium, .hard: found = PandiagonalSquare.generateSparse(seed: seed, band: difficulty)
+        case .expert: found = nil
         }
-        guard let candidate = PandiagonalSquare.generate(seed: seed, deduction: deduction),
-              LogicalDifficultyCalibration.assessPandiagonal(clues: candidate.clues, solution: candidate.solution) == difficulty
-        else { return nil }
+        guard let found else { return nil }
         return .init(recipeVersion: recipeVersion, seed: seed, difficulty: difficulty,
-                     givens: candidate.clues.map { $0 == 0 ? nil : $0 }, solution: candidate.solution)
+                     givens: found.clues.map { $0 == 0 ? nil : $0 }, solution: found.solution)
     }
     public static func replay(recipeVersion version: Int, difficulty: Difficulty, seed: UInt64) -> PandiagonalPracticePuzzle? {
         guard version == recipeVersion else { return nil }

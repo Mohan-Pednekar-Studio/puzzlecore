@@ -65,6 +65,7 @@ package enum RelaySowing {
         guard p.side==0,let legal=moves(p),legal.count>=2 else{return nil}
         let direct=legal.map(\.gained),maxOne=direct.max() ?? 0
         if band == .beginner{return maxOne>=2 && direct.filter{$0==maxOne}.count==1 ? maxOne:nil}
+        if band == .medium{return deepTarget(p,legal:legal)}
         guard band == .easy else{return nil}
         var totals=[Int]()
         for move in legal {
@@ -79,6 +80,40 @@ package enum RelaySowing {
         guard let best=totals.max(),best>maxOne,totals.filter({$0==best}).count==1 else{return nil}
         return best
     }
+    /// The most the player can guarantee from `move` over `turns` turns.
+    static func guaranteed(_ move:Step,turns:Int)->Int? {
+        if turns==1{return move.gained}
+        guard let replies=moves(move.after),!replies.isEmpty else{return move.gained}
+        var least=Int.max
+        for reply in replies {
+            guard let follow=moves(reply.after) else{return nil}
+            var best=0
+            for next in follow {
+                guard let value=guaranteed(next,turns:turns-1) else{return nil}
+                best=max(best,value)
+            }
+            least=min(least,move.gained+best)
+        }
+        return least
+    }
+    private static func deepTarget(_ p:Position,legal:[Step])->Int? {
+        var two=0,totals=[Int]()
+        for move in legal {
+            guard let short=guaranteed(move,turns:2),let long=guaranteed(move,turns:3) else{return nil}
+            two=max(two,short);totals.append(long)
+        }
+        guard let best=totals.max(),best>two,totals.filter({$0==best}).count==1 else{return nil}
+        return best
+    }
+    /// Whether the player, to move, can guarantee `need` more seeds within `turns`.
+    static func canReach(_ p:Position,need:Int,turns:Int)->Bool? {
+        guard let legal=moves(p) else{return nil}
+        for move in legal {
+            guard let value=guaranteed(move,turns:turns) else{return nil}
+            if value>=need{return true}
+        }
+        return false
+    }
     struct Candidate {let position:Position;let target:Int;let history:[Int]}
     static func generate(seed:UInt64,band:Difficulty)->Candidate? {
         var rng=SeededRandom(seed:seed)
@@ -86,7 +121,8 @@ package enum RelaySowing {
             var p=Position(seeds:initial,held:[0,0],side:0),history=[Int]()
             for _ in 0..<44 {
                 if p.side==0,(4...24).contains(p.seeds.reduce(0,+)),
-                   let target=target(p,band:band),MoveDifficultyProof.assessRelaySowing(p,target:target).band==band {
+                   let target=target(p,band:band),
+                   MoveDifficultyProof.assessRelaySowing(p,target:target,turns:band == .medium ? 3:2).band==band {
                     return Candidate(position:p,target:target,history:history)
                 }
                 guard let legal=moves(p),!legal.isEmpty else{break}
@@ -102,7 +138,8 @@ extension MoveDifficultyProof {
     /// Bounded complete tactical proof, classified by necessary decisions rather
     /// than number of seed drops or time to perform the relay.
     static func assessRelaySowing(_ p:RelaySowing.Position,target:Int,
-                                 operationLimit:Int=LogicalDifficultyCalibration.maxOperations)->SpatialDifficultyProof.Result {
+                                 operationLimit:Int=LogicalDifficultyCalibration.maxOperations,
+                                 turns:Int=2)->SpatialDifficultyProof.Result {
         let limit=max(0,operationLimit);var remaining=limit
         func spend(_ n:Int)->Bool {guard remaining>=n else{remaining=0;return false};remaining-=n;return true}
         func result(_ status:LogicalDifficultyCalibration.Status,band:Difficulty?=nil,decisions:Int=0)->SpatialDifficultyProof.Result {
@@ -128,7 +165,14 @@ extension MoveDifficultyProof {
             }
             if guaranteed{forced+=1}
         }
-        return forced==1 ? result(.measured,band:.easy,decisions:1):result(.outsideProofBudget)
+        if forced==1{return result(.measured,band:.easy,decisions:1)}
+        guard forced==0,turns==3 else{return result(.outsideProofBudget)}
+        var openings=0
+        for step in legal {
+            guard let value=RelaySowing.guaranteed(step,turns:3) else{return result(.outsideProofBudget)}
+            if value>=target{openings+=1}
+        }
+        return openings==1 ? result(.measured,band:.medium,decisions:2):result(.outsideProofBudget)
     }
 }
 
@@ -145,7 +189,7 @@ public struct RelaySowingPracticePuzzle:Equatable,Sendable {
 }
 public enum RelaySowingPracticeGenerator {
     public static let recipeVersion=1
-    public static let supportedDifficulties:[Difficulty]=[.beginner,.easy]
+    public static let supportedDifficulties:[Difficulty]=[.beginner,.easy,.medium]
     public static func generate(difficulty:Difficulty,seed:UInt64)->RelaySowingPracticePuzzle?{
         guard supportedDifficulties.contains(difficulty),let c=RelaySowing.generate(seed:seed,band:difficulty) else{return nil}
         return .init(seed:seed,difficulty:difficulty,recipeVersion:recipeVersion,target:c.target,initial:c.position)
@@ -174,7 +218,11 @@ public struct RelaySowingPracticeSession:Sendable{
     public private(set)var turnsRemaining:Int
     public init(puzzle:RelaySowingPracticePuzzle){
         self.puzzle=puzzle;self.position=puzzle.initial
-        turnsRemaining=puzzle.difficulty == .beginner ? 1:2
+        switch puzzle.difficulty {
+        case .beginner:turnsRemaining=1
+        case .easy:turnsRemaining=2
+        default:turnsRemaining=3
+        }
     }
     public var pits:[Int]{position.seeds}
     public var held:[Int]{position.held}
@@ -188,9 +236,16 @@ public struct RelaySowingPracticeSession:Sendable{
         if collected>=puzzle.target{status = .won}
         else if turnsRemaining==0{status = .failed}
         else if let replies=RelaySowing.moves(position),!replies.isEmpty{
-            // The opponent chooses the least achievable future capture; stable
-            // topology order breaks ties. A wrong first choice is not rescued.
-            let sorted=replies.map{r in
+            // The opponent takes a reply that keeps the target out of reach in
+            // the turns left, then the least achievable next capture; stable
+            // topology order breaks ties. A wrong choice is not rescued.
+            var pool=replies
+            if turnsRemaining>1 {
+                let need=puzzle.target-collected
+                let refuting=replies.filter{RelaySowing.canReach($0.after,need:need,turns:turnsRemaining) == false}
+                if !refuting.isEmpty{pool=refuting}
+            }
+            let sorted=pool.map{r in
                 (r,RelaySowing.moves(r.after)?.map(\.gained).max() ?? 0)
             }
             let worst=sorted.min{a,b in a.1==b.1 ? a.0.pit<b.0.pit:a.1<b.1}!.0

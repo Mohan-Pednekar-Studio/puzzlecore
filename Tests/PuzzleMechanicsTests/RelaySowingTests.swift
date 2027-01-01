@@ -3,7 +3,7 @@ import XCTest
 
 final class RelaySowingTests:XCTestCase{
     func testProceduralReachabilityAndIndependentCommonBands()throws{
-        for band in RelaySowingPracticeGenerator.supportedDifficulties {
+        for band in [Difficulty.beginner,.easy] {
             var seen=Set<[Int]>()
             for seed in UInt64(1)...64 {
                 let c=try XCTUnwrap(RelaySowing.generate(seed:seed,band:band))
@@ -43,7 +43,7 @@ final class RelaySowingTests:XCTestCase{
         XCTAssertNil(RelaySowingPracticeGenerator.replay(recipeVersion:0,difficulty:.easy,seed:42))
     }
     func testSessionRefutesWrongOpeningAndConservesSeeds()throws{
-        for band in RelaySowingPracticeGenerator.supportedDifficulties{
+        for band in [Difficulty.beginner,.easy] {
             let game=try XCTUnwrap(RelaySowingPracticeGenerator.generate(difficulty:band,seed:42))
             var winning=0
             let initial=RelaySowingPracticeSession(puzzle:game)

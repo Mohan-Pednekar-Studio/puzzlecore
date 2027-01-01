@@ -35,7 +35,8 @@ enum MoveDifficultyProof {
     /// Neutral adversarial-tactical candidate. Same lower planning bands as
     /// other move families: direct completion versus one prerequisite plan.
     /// Proof requires all legal replies, never a favourable opponent.
-    static func assessHuntGraph(_ p: HuntGraph.Position, operationLimit: Int = LogicalDifficultyCalibration.maxOperations) -> SpatialDifficultyProof.Result {
+    static func assessHuntGraph(_ p: HuntGraph.Position, operationLimit: Int = LogicalDifficultyCalibration.maxOperations,
+                                turns: Int = 2) -> SpatialDifficultyProof.Result {
         let limit=max(0,operationLimit)
         var budget=limit
         func spend(_ n:Int=1)->Bool { guard budget>=n else {budget=0;return false};budget-=n;return true }
@@ -81,7 +82,14 @@ enum MoveDifficultyProof {
         }
         // A necessary prerequisite + forced response certificate, rather than
         // a longer sequence of identical direct captures.
-        return forced.count==1 ? result(.measured,band:.easy,decisions:1) : result(.outsideProofBudget)
+        if forced.count==1 { return result(.measured,band:.easy,decisions:1) }
+        guard forced.isEmpty,turns==3 else { return result(.outsideProofBudget) }
+        var deep=0
+        for m in legal {
+            guard spend() else {return result(.outsideProofBudget)}
+            if HuntGraph.forces(p,m,turns:3) { deep+=1 }
+        }
+        return deep==1 ? result(.measured,band:.medium,decisions:2) : result(.outsideProofBudget)
     }
 
     static func assess(_ p: Puzzle, operationLimit: Int) -> SpatialDifficultyProof.Result {
