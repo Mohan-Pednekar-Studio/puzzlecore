@@ -26,6 +26,10 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+      - name: Compile actual dedicated Android framework storage and instrumentable witness
+        shell: bash
+        run: bash tools/android-framework-proof.sh "$GITHUB_WORKSPACE" "${ANDROID_HOME:?runner must provide installed SDK}" "$RUNNER_TEMP/dedicated-framework-compile"
+
       - name: Verify runner's existing NDK and prepare pinned Swift SDK
         shell: bash
         run: |
