@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {createClueLoopController} from '../controller.mjs';
+import {confirmClueLoopRestart} from '../view.mjs';
 import {hostWire} from './host-wire.mjs';
 const identity={recipeVersion:1,difficulty:'beginner',seed:'931'};
 const occurrence='test:2027-01-02:beginner';
@@ -105,7 +106,7 @@ test('source-only visible control and compact layout contract',async()=>{
   assert.match(view,/commitUnknown:'Save outcome unknown\. Reload authoritative progress before continuing\.'/);
   assert.match(view,/const canMark=!controller\.reloadReason&&/);
   assert.match(view,/\(\)=>controller\.undo\(\),!!controller\.reloadReason/);
-  assert.match(view,/\(\)=>controller\.restart\(\),!!controller\.reloadReason/);
+  assert.match(view,/\(\)=>confirmClueLoopRestart\(\{controller,confirm,isCurrent:\(\)=>!removed\}\),!!controller\.reloadReason/);
   assert.match(view,/messages\[controller\.reloadReason\?\?error\?\.code\]/);
 });
 
@@ -140,4 +141,36 @@ test('ambiguous durable save is fenced until a new authoritative controller open
   const unknown=createClueLoopController(config({commit:()=>undefined}));
   await unknown.open();await assert.rejects(unknown.mark(2),e=>e.code==='commitUnknown');
   assert.equal(unknown.reloadReason,'commitUnknown');
+});
+
+test('restart confirmation precedes engine/CAS: cancel, destroy, stale open, history ABA, duplicate approval',async()=>{
+  let saved=[],commits=0,requests=[];
+  const c=createClueLoopController(config({request:text=>{requests.push(JSON.parse(text));return hostWire(text);},
+    commit:({previous,next})=>{assert.deepEqual(previous,saved);saved=next;commits++;return true;}}));
+  await c.open();await c.mark(2);
+  const prior=c.current,version=c.observationVersion,requestCount=requests.length;
+  for(const confirm of [()=>false,()=>undefined,()=>{throw Error('cancelled');},()=>Promise.reject(Error('cancelled'))]){
+    assert.equal(await confirmClueLoopRestart({controller:c,confirm,isCurrent:()=>true}),null);
+    assert.deepEqual(c.current,prior);assert.equal(c.observationVersion,version);
+    assert.equal(c.reloadReason,null);assert.equal(commits,1);assert.equal(requests.length,requestCount);
+  }
+  let resolveDialog,alive=true;
+  const destroyed=confirmClueLoopRestart({controller:c,confirm:()=>new Promise(r=>{resolveDialog=r;}),isCurrent:()=>alive});
+  alive=false;resolveDialog(true);assert.equal(await destroyed,null);assert.equal(commits,1);assert.equal(requests.length,requestCount);
+  const reopened=confirmClueLoopRestart({controller:c,confirm:()=>new Promise(r=>{resolveDialog=r;}),isCurrent:()=>true});
+  await c.open();assert.deepEqual(c.current,prior);assert.notEqual(c.observationVersion,version);
+  const afterOpen=requests.length;resolveDialog(true);assert.equal(await reopened,null);
+  assert.equal(commits,1);assert.equal(requests.length,afterOpen);assert.equal(c.reloadReason,null);
+  const stale=confirmClueLoopRestart({controller:c,confirm:()=>new Promise(r=>{resolveDialog=r;}),isCurrent:()=>true});
+  await c.mark(1);await c.undo();assert.deepEqual(c.current,prior);
+  const afterABA=requests.length;resolveDialog(true);assert.equal(await stale,null);
+  assert.equal(commits,3);assert.equal(requests.length,afterABA);assert.equal(c.reloadReason,null);
+  let resolveOld,resolveNew;
+  const old=confirmClueLoopRestart({controller:c,confirm:()=>new Promise(r=>{resolveOld=r;}),isCurrent:()=>true});
+  const fresh=confirmClueLoopRestart({controller:c,confirm:()=>new Promise(r=>{resolveNew=r;}),isCurrent:()=>true});
+  resolveNew(true);resolveNew(true);const result=await fresh;
+  assert.deepEqual(result.board.marks,result.board.fixed);assert.deepEqual(saved,[]);
+  resolveOld(true);assert.equal(await old,null);
+  assert.equal(requests.filter(r=>r.operation==='restart').length,1);
+  assert.equal(commits,4);assert.equal(c.reloadReason,null);
 });

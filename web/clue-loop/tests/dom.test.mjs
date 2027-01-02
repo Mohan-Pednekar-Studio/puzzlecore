@@ -18,7 +18,8 @@ test('DOM structure and event wiring use actual C projection; no browser layout 
     commit:({previous,next})=>{assert.deepEqual(previous,saved);saved=next;return true;}});
   const second=createClueLoopController({identity,occurrence:'two',request:hostWire,
     commit:({next})=>{otherSaved=next;return true;}});
-  const a=mountClueLoop({root,controller:c}),b=mountClueLoop({root:other,controller:second});
+  let approveRestart=false,confirmations=0;
+  const a=mountClueLoop({root,controller:c,confirmRestart:()=>{confirmations++;return approveRestart;}}),b=mountClueLoop({root:other,controller:second});
   await Promise.all([a.ready,b.ready]);
   const controls=()=>Array.from(root.querySelectorAll('button'));
   const find=label=>controls().find(e=>e.getAttribute('aria-label')===label);
@@ -47,7 +48,9 @@ test('DOM structure and event wiring use actual C projection; no browser layout 
   await click('Exclude');assert.deepEqual(saved,[[first,2],[first,1]]);
   await click('Clear');assert.deepEqual(saved,[[first,2],[first,1],[first,0]]);
   await click('Undo');assert.deepEqual(saved,[[first,2],[first,1]]);
-  await click('Restart');assert.deepEqual(saved,[]);
+  await click('Restart');assert.deepEqual(saved,[[first,2],[first,1]]);
+  assert.equal(c.reloadReason,null);assert.equal(root.querySelector('[role="status"]').textContent,'Restart cancelled.');
+  approveRestart=true;await click('Restart');assert.deepEqual(saved,[]);assert.equal(confirmations,2);
   assert.ok(find('Undo').disabled&&find('Restart').disabled);assert.deepEqual(otherSaved,[]);
   assert.deepEqual(second.history,[]);
   const css=await readFile(new URL('../style.css',import.meta.url),'utf8');
