@@ -85,9 +85,44 @@ public final class NativePracticeSmoke {
         check(json(PuzzleMechanicsNative.handlePracticeV2(generate)).contains("\"error\""),"old practice route remains distinct");
         System.out.println("Picture-piece jigsaw JNI: exact C byte parity, legal placement, undo and bounded ownership.");
     }
+    private static void checkClueLoop(String fixture) throws Exception {
+        String identity="\"schemaVersion\":1,\"family\":\"clueLoopFence\",\"recipeVersion\":1,\"difficulty\":\"beginner\",\"seed\":\"42\"";
+        byte[] generate=("{"+identity+",\"operation\":\"generate\"}").getBytes(StandardCharsets.UTF_8);
+        byte[] original=generate.clone(), direct=Files.readAllBytes(Paths.get(fixture+".clue-loop.generate"));
+        byte[] board=PuzzleMechanicsNative.handleClueLoopFenceV1(generate);
+        check(Arrays.equals(board,direct)&&Arrays.equals(original,generate),"clue-loop C/JNI and input ownership");
+        byte[] mark=("{"+identity+",\"operation\":\"mark\",\"history\":[],\"input\":[23,1]}").getBytes(StandardCharsets.UTF_8);
+        byte[] changed=PuzzleMechanicsNative.handleClueLoopFenceV1(mark);
+        check(Arrays.equals(changed,Files.readAllBytes(Paths.get(fixture+".clue-loop.mark"))),"clue-loop mark C/JNI exact replay bytes");
+        byte[] undo=("{"+identity+",\"operation\":\"undo\",\"history\":[[23,1]]}").getBytes(StandardCharsets.UTF_8);
+        check(Arrays.equals(board,PuzzleMechanicsNative.handleClueLoopFenceV1(undo)),"clue-loop undo exact root");
+        StringBuilder full=new StringBuilder("{"+identity+",\"operation\":\"open\",\"history\":[");
+        for(int i=0;i<4096;i++) {
+            if(i!=0)full.append(',');
+            full.append("[23,").append(i%2==0?1:0).append(']');
+        }
+        full.append("]}");
+        check(full.length()>28000&&full.length()<32768,"actual full input size");
+        while(full.length()<32768)full.append(' ');
+        byte[] fullBytes=full.toString().getBytes(StandardCharsets.UTF_8), copy=fullBytes.clone();
+        byte[] fullResult=PuzzleMechanicsNative.handleClueLoopFenceV1(fullBytes);
+        check(Arrays.equals(fullResult,Files.readAllBytes(Paths.get(fixture+".clue-loop.full")))&&Arrays.equals(fullBytes,copy),"full exact C/JNI response and copied input");
+        check(json(fullResult).contains("\"editableEdgeIDs\":[]")&&!json(fullResult).contains("\"error\""),"real 4096-action bound");
+        fullResult[0]^=1;
+        check(Arrays.equals(PuzzleMechanicsNative.handleClueLoopFenceV1(fullBytes),Files.readAllBytes(Paths.get(fixture+".clue-loop.full"))),"independent response ownership");
+        check(json(PuzzleMechanicsNative.handleClueLoopFenceV1(new byte[32769])).contains("\"requestTooLarge\""),"dedicated oversized input");
+        check(json(PuzzleMechanicsNative.handlePractice(fullBytes)).contains("\"requestTooLarge\""),"old V1 bound");
+        check(json(PuzzleMechanicsNative.handlePracticeV2(fullBytes)).contains("\"requestTooLarge\""),"old V2 bound");
+        check(json(PuzzleMechanicsNative.handlePracticeCheckV1(fullBytes)).contains("\"requestTooLarge\""),"old Check bound");
+        check(json(PuzzleMechanicsNative.handlePictureJigsawV1(fullBytes)).contains("\"requestTooLarge\""),"old jigsaw bound");
+        try { PuzzleMechanicsNative.handleClueLoopFenceV1(null); throw new AssertionError("null accepted"); }
+        catch(NullPointerException expected) {}
+        System.out.println("Clue-loop JNI actual 4096-action 32KiB C byte parity, old bounds and memory ownership.");
+    }
     public static void main(String[] args) throws Exception {
         check(args.length==1,"C fixture path");
         checkPictureJigsaw(args[0]);
+        checkClueLoop(args[0]);
         byte[] catalog=PuzzleMechanicsNative.readPracticeCapabilitiesV1();
         byte[] directCatalog=Files.readAllBytes(Paths.get(args[0]+".capabilities"));
         check(Arrays.equals(catalog,directCatalog),"capability C/JNI byte parity");

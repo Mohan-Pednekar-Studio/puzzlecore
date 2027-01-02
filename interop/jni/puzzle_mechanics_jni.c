@@ -98,6 +98,37 @@ Java_com_mohanpednekar_puzzlemechanics_PuzzleMechanicsNative_handlePictureJigsaw
     return handle_wire(env, request, picture_jigsaw_wire_v1_handle);
 }
 
+/* Separate request copier: the old handle_wire retains its 4096-byte
+ * buffer and symbols. This method alone accepts the dedicated 32 KiB bound. */
+JNIEXPORT jbyteArray JNICALL
+Java_com_mohanpednekar_puzzlemechanics_PuzzleMechanicsNative_handleClueLoopFenceV1(
+    JNIEnv *env, jclass clazz, jbyteArray request) {
+    (void)clazz;
+    if (request == NULL)
+        return throw_java(env, "java/lang/NullPointerException", "Clue loop wire request");
+    jsize length = (*env)->GetArrayLength(env, request);
+    uint8_t *input = NULL;
+    if (length > 0 && (uint32_t)length <= CLUE_LOOP_FENCE_WIRE_V1_MAX_REQUEST_BYTES) {
+        input = malloc((size_t)length);
+        if (input == NULL)
+            return throw_java(env, "java/lang/OutOfMemoryError", "Clue loop wire request");
+        (*env)->GetByteArrayRegion(env, request, 0, length, (jbyte *)input);
+        if ((*env)->ExceptionCheck(env)) { free(input); return NULL; }
+    }
+    uint8_t *output = malloc(PUZZLE_WIRE_V1_MAX_RESPONSE_BYTES);
+    if (output == NULL) {
+        free(input);
+        return throw_java(env, "java/lang/OutOfMemoryError", "Clue loop wire response");
+    }
+    uint32_t count = 0;
+    // Oversized requests reach the wire with a null pointer and actual length:
+    // the common C ABI produces requestTooLarge without borrowing/reading it.
+    int32_t status = clue_loop_fence_wire_v1_handle(input, (uint32_t)length,
+        output, PUZZLE_WIRE_V1_MAX_RESPONSE_BYTES, &count);
+    free(input);
+    return finish_response(env, output, count, status);
+}
+
 JNIEXPORT jbyteArray JNICALL
 Java_com_mohanpednekar_puzzlemechanics_PuzzleMechanicsNative_readPracticeCapabilitiesV1(
     JNIEnv *env, jclass clazz) {
