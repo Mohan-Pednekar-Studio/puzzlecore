@@ -163,7 +163,8 @@ public enum PracticeCheckV1 {
                 var result: [Value] = []
                 if take(93) { return .array(result) }
                 repeat {
-                    guard result.count < 36, let item = value(depth: depth + 1) else { return nil }
+                    // The largest qualified Cage Math board is 7×7.
+                    guard result.count < 49, let item = value(depth: depth + 1) else { return nil }
                     result.append(item)
                     if take(93) { return .array(result) }
                 } while take(44)
