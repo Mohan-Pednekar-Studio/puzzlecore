@@ -16,3 +16,45 @@ The ordinary Linux CI compiles the pure Java codec and schema guard, exercises t
 - Before integrating either game, snapshot existing legacy numeric/tactical/spatial/graph files byte-for-byte and all unrelated product slots; verify after dedicated play and process relaunch. Actual scoped store exercised through ordinary visible controls, cancellation, accepted restart/undo, app relaunch on both games. No purchase/reward/ranking/sync changes. APK/device parity separately.
 
 Reference: [SQLiteDatabase](https://developer.android.com/reference/android/database/sqlite/SQLiteDatabase), [AtomicFile](https://developer.android.com/reference/android/util/AtomicFile), [SharedPreferences](https://developer.android.com/reference/android/content/SharedPreferences). Existing AtomicFile stores intentionally only guarantee a process lock; do not repurpose those files or SharedPreferences for new cross-connection CAS.
+
+## Framework-open safety and instrumentable proof
+
+The dedicated database uses SQLite's default BINARY collation for fixed ASCII
+scope keys. Open with `NO_LOCALIZED_COLLATORS` (Android API 1) consistently:
+Android's connection initialization otherwise may create/delete/insert
+`android_metadata` and reindex before this adapter checks schema. An unexpected
+metadata trigger could change another scope before rejection. This flag skips
+that framework locale initialization; the existing optional canonical metadata
+table is still recognized but never rewritten by this adapter. See
+[Android SQLiteDatabase flags](https://developer.android.com/reference/android/database/sqlite/SQLiteDatabase#NO_LOCALIZED_COLLATORS)
+and [AOSP SQLiteConnection locale initialization](https://android.googlesource.com/platform/frameworks/base/%2B/c00df6d/core/java/android/database/sqlite/SQLiteConnection.java).
+SQLite itself may still perform normal recovery/journaling; this is not a claim
+that every file header byte remains unchanged during an open.
+
+The existing Android ABI job invokes `tools/android-framework-proof.sh` with its
+installed SDK and JDK 17. The script verifies the SDK platform API identity,
+prints the jar hash, compiles the actual store and Android instrumentation
+witness using Java 8, and explicitly reports missing API26 versus available API35.
+It downloads nothing and does not build, sign, install or run an APK.
+
+`DedicatedSqliteInstrumentedWitness` is a real framework instrumentation entry
+point, **not executed by the compile job**. A future independently approved
+neutral disposable target package `com.mohanpednekar.puzzlemechanics.proof`
+must bundle the exact neutral JNI/Swift libraries and register the witness with
+`android:targetPackage` equal to that exact target. It rejects a product target
+and writes only a fresh UUID subdirectory in the target's private no-backup
+directory. Use a neutral test-only manifest and isolated device/emulator.
+No product manifest, store pin, signing or packaging is changed here.
+
+The witness uses actual engine-accepted histories for both families/bands,
+then two independent store instances racing actual SQLite create and update,
+exact winner readback, ABA and scope/epoch rejection. It also injects a lost
+ACK only after an actual SQLite commit and verifies fresh engine replay. Its
+hostile schema fixture creates a canonical old locale table with deliberately
+different locale then adds DELETE/INSERT triggers targeting other records.
+Read and CAS must fail closed before the triggers can run; direct SQLite
+readback verifies metadata, revision and bytes remain unchanged.
+Run on API26 and a current Android version before consumer admission. Separate
+process-kill/relaunch before ACK and independent-process racing remain pending;
+this witness proves neither until actually instrumented, and it is not a
+product visible-control test.

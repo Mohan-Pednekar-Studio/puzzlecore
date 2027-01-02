@@ -30,7 +30,10 @@ public final class DedicatedSqliteStore implements Store {
   if(path.exists()&&!path.isFile())throw new IOException("Private database path unavailable");
   // The Android default database error handler may delete corrupt databases.
   // Stop rather than delete/recreate/auto-recover a structurally corrupt store.
-  SQLiteDatabase db=SQLiteDatabase.openDatabase(path.getAbsolutePath(),null,SQLiteDatabase.CREATE_IF_NECESSARY,
+  // Our ASCII scope uses SQLite BINARY collation. Do not let framework locale
+  // initialization rewrite metadata/reindex before the strict schema fence.
+  SQLiteDatabase db=SQLiteDatabase.openDatabase(path.getAbsolutePath(),null,
+    SQLiteDatabase.CREATE_IF_NECESSARY|SQLiteDatabase.NO_LOCALIZED_COLLATORS,
     corrupt->{throw new SQLiteDatabaseCorruptException("Dedicated database corrupt; recovery requires intervention");});
   try{
    // API26-compatible: explicitly request FULL before BEGIN, then verify
