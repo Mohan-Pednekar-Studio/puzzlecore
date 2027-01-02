@@ -1,0 +1,26 @@
+.pc-bridge { color: CanvasText; background: Canvas; min-width:0; font: inherit; }
+.pc-bridge-board { width:100%; max-width:640px; aspect-ratio:1; position:relative; margin-inline:auto; }
+.pc-bridge-drawing { display:block; width:100%; height:100%; overflow:visible; }
+.pc-bridge-line { stroke:currentColor; stroke-width:.035; stroke-linecap:round; }
+.pc-bridge-line[data-count="0"] { stroke-opacity:.45; stroke-width:.018; stroke-dasharray:.05 .06; }
+.pc-bridge-line[data-count="1"], .pc-bridge-line[data-count="2"] { stroke:var(--pc-bridge-color, #357cce); }
+.pc-bridge-focus-line { stroke:var(--pc-bridge-focus, #357cce); stroke-opacity:.35; stroke-width:.14; stroke-linecap:round; }
+.pc-bridge-island { fill:Canvas; stroke:currentColor; stroke-width:.02; }
+.pc-bridge-endpoint { stroke:var(--pc-bridge-focus,#357cce); stroke-width:.045; }
+.pc-bridge-conflict { stroke:var(--pc-bridge-conflict,#c52e2e); stroke-width:.048; }
+.pc-bridge-clue { fill:currentColor; text-anchor:middle; dominant-baseline:central; font-size:.24px; font-weight:bold; }
+.pc-bridge-clue-conflict, .pc-bridge-warning { fill:var(--pc-bridge-conflict,#c52e2e); }
+.pc-bridge-warning { font-size:.18px; font-weight:bold; text-anchor:middle; dominant-baseline:central; }
+.pc-bridge-direct { position:absolute; inset:0; pointer-events:none; }
+.pc-bridge-direct[hidden] { display:none; }
+.pc-bridge button { box-sizing:border-box; min-width:44px; min-height:44px; font:inherit; cursor:pointer; }
+.pc-bridge button:disabled { cursor:default; }
+.pc-bridge button:focus-visible { outline:3px solid Highlight; outline-offset:2px; }
+.pc-bridge-edge { position:absolute; width:44px; height:44px; min-width:44px; min-height:44px;
+  transform:translate(-50%,-50%); pointer-events:auto; border:1px solid currentColor; border-radius:50%; background:Canvas; color:CanvasText; }
+.pc-bridge-edge[aria-pressed="true"] { border:3px solid var(--pc-bridge-focus,#357cce); }
+.pc-bridge-controls { display:flex; flex-wrap:wrap; gap:8px; margin-block:8px; }
+.pc-bridge-current { overflow-wrap:anywhere; }
+@media (prefers-contrast:more) {
+  .pc-bridge-line[data-count="0"] { stroke-opacity:.8; }
+}
