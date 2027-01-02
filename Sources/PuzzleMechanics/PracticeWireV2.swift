@@ -1052,7 +1052,16 @@ public enum PracticeWireV2 {
                 Set(object.keys).isSubset(of: !request.family.acceptsMoves ? fields : fields.union(["moves"])),
                 (object["moves"] == nil || (request.family.acceptsMoves &&
                     (object["moves"] as? [[String: Any]])?.allSatisfy({ Set($0.keys) == ["from", "to"] }) == true)) {
-            response = execute(request)
+            // Before V2 admitted these two V1 family names, any request
+            // using them on this ABI was rejected as invalidRequest. Keep
+            // the existing wrong-schema wire response byte-for-byte while
+            // admitting only explicitly versioned V2 requests.
+            if request.schemaVersion != schemaVersion,
+               request.family == .pandiagonal || request.family == .huntGraph {
+                response = .rejected(.invalidRequest)
+            } else {
+                response = execute(request)
+            }
         } else { response = .rejected(.invalidRequest) }
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
