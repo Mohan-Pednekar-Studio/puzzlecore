@@ -318,7 +318,9 @@ public final class PictureJigsawScene {
         int unitsPerCell = JigsawJson.requireInt(obj, "unitsPerCell");
         int pictureWidth = JigsawJson.requireInt(obj, "pictureWidth");
         int pictureHeight = JigsawJson.requireInt(obj, "pictureHeight");
-        Map<String, Object> selObj = JigsawJson.requireNullableObject(obj, "selection");
+        // Swift Codable omits nil optional keys (rather than always encoding null).
+        Map<String, Object> selObj = obj.containsKey("selection")
+                ? JigsawJson.requireNullableObject(obj, "selection") : null;
         PictureJigsawSelection selection = selObj == null ? null : new PictureJigsawSelection(
                 JigsawJson.requireInt(selObj, "pieceID"),
                 JigsawJson.requireInt(selObj, "quarterTurns"));
@@ -353,7 +355,8 @@ public final class PictureJigsawScene {
         for (Object item : rawList) {
             Map<String, Object> obj = JigsawJson.asObject(item, "drawing");
             int pieceID = JigsawJson.requireInt(obj, "pieceID");
-            Integer cell = JigsawJson.requireNullableInt(obj, "cell");
+            Integer cell = expectPlaced || obj.containsKey("cell")
+                    ? JigsawJson.requireNullableInt(obj, "cell") : null;
             if (expectPlaced) {
                 if (cell == null || cell.intValue() < 0 || cell.intValue() >= cellCount) {
                     throw new IllegalArgumentException("Placed drawing has invalid cell: " + cell);

@@ -111,7 +111,17 @@ public final class PictureJigsawClient {
         }
         requireIdentityMatch(root, identity);
         Map<String, Object> sceneObj = JigsawJson.requireObject(root, "presentation");
-        return PictureJigsawWireResult.ok(PictureJigsawScene.fromJson(sceneObj));
+        PictureJigsawScene scene = PictureJigsawScene.fromJson(sceneObj);
+        if (!Objects.equals(scene.getSelection(), selection) || scene.getPlaced().size() != placements.size()) {
+            throw new IllegalArgumentException("Projection does not match requested selection or history");
+        }
+        for (PictureJigsawPlacement placement : placements) {
+            if (placement.getCell() < 0 || placement.getCell() >= scene.getCells().size()
+                    || !Integer.valueOf(placement.getPieceID()).equals(scene.getCells().get(placement.getCell()))) {
+                throw new IllegalArgumentException("Projection does not match accepted placement");
+            }
+        }
+        return PictureJigsawWireResult.ok(scene);
     }
 
     private PictureJigsawWireResult<PictureJigsawWireResult.BoardState> sendHistoryBoard(

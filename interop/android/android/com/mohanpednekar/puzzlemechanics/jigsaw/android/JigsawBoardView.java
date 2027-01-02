@@ -16,11 +16,14 @@ import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.accessibility.AccessibilityNodeInfo;
+import android.view.accessibility.AccessibilityEvent;
+import android.view.accessibility.AccessibilityManager;
 import android.view.accessibility.AccessibilityNodeProvider;
 import android.widget.Button;
 
 import com.mohanpednekar.puzzlemechanics.jigsaw.JigsawLabels;
 import com.mohanpednekar.puzzlemechanics.jigsaw.JigsawViewportMath;
+import com.mohanpednekar.puzzlemechanics.jigsaw.JigsawVirtualFocus;
 import com.mohanpednekar.puzzlemechanics.jigsaw.PictureJigsawScene;
 
 import java.util.List;
@@ -52,6 +55,8 @@ public final class JigsawBoardView extends View {
     private final int[] screenLocation = new int[2];
 
     private PictureJigsawScene scene;
+    private PictureJigsawScene touchScene;
+    private Object dragContext;
     private JigsawImageProvider imageProvider;
     private JigsawLabels labels = new JigsawLabels.Defaults();
     private JigsawStyle style = JigsawStyle.neutralDefaults();
@@ -59,6 +64,7 @@ public final class JigsawBoardView extends View {
     private JigsawViewportMath.FitTransform boardFit =
             new JigsawViewportMath.FitTransform(0f, 0f, 0f, 0f, 0f, 0f, 0f);
     private int focusedCell = 0;
+    private final JigsawVirtualFocus virtualFocus = new JigsawVirtualFocus();
 
     private final AccessibilityNodeProvider nodeProvider = new BoardAccessibilityProvider();
 
@@ -86,6 +92,8 @@ public final class JigsawBoardView extends View {
     public void setStyle(JigsawStyle nextStyle) {
         this.style = Objects.requireNonNull(nextStyle, "nextStyle");
         applyStyle(nextStyle);
+        recomputeFit();
+        invalidateVirtualCells();
         invalidate();
     }
 
@@ -102,12 +110,15 @@ public final class JigsawBoardView extends View {
 
     public void setImageProvider(JigsawImageProvider provider) {
         this.imageProvider = provider;
+        updateBoardDescription();
+        invalidateVirtualCells();
         invalidate();
     }
 
     public void setLabels(JigsawLabels nextLabels) {
         this.labels = Objects.requireNonNull(nextLabels, "nextLabels");
         updateBoardDescription();
+        invalidateVirtualCells();
         invalidate();
     }
 
@@ -115,8 +126,14 @@ public final class JigsawBoardView extends View {
         this.cellListener = listener;
     }
 
+    public void setDragContext(Object context) { dragContext = context; }
+
     public void setScene(PictureJigsawScene nextScene) {
+        if (scene != null && (nextScene == null || scene.getRows() != nextScene.getRows()
+                || scene.getColumns() != nextScene.getColumns())) clearVirtualFocus();
         this.scene = nextScene;
+        touchScene = null;
+        dragContext = null;
         if (nextScene != null) {
             int maxCells = nextScene.getRows() * nextScene.getColumns();
             if (focusedCell < 0 || focusedCell >= maxCells) {
@@ -126,6 +143,7 @@ public final class JigsawBoardView extends View {
         recomputeFit();
         updateBoardDescription();
         requestLayout();
+        invalidateVirtualCells();
         invalidate();
     }
 
@@ -191,6 +209,7 @@ public final class JigsawBoardView extends View {
     protected void onSizeChanged(int w, int h, int oldw, int oldh) {
         super.onSizeChanged(w, h, oldw, oldh);
         recomputeFit();
+        invalidateVirtualCells();
     }
 
     private void recomputeFit() {
@@ -261,9 +280,10 @@ public final class JigsawBoardView extends View {
         }
 
         // Draw visible focus indicator for keyboard/D-pad cell navigation.
-        if (isFocused() && !scene.isSolved()) {
-            int r = focusedCell / cols;
-            int c = focusedCell % cols;
+        if ((isFocused() && !scene.isSolved()) || virtualFocus.accessibilityCell() >= 0) {
+            int highlighted = virtualFocus.accessibilityCell() >= 0 ? virtualFocus.accessibilityCell() : focusedCell;
+            int r = highlighted / cols;
+            int c = highlighted % cols;
             float left = boardFit.getLeft() + c * cellW;
             float top = boardFit.getTop() + r * cellH;
             canvas.drawRect(left, top, left + cellW, top + cellH, focusPaint);
@@ -305,9 +325,14 @@ public final class JigsawBoardView extends View {
         }
         int action = event.getActionMasked();
         if (action == MotionEvent.ACTION_DOWN) {
+            touchScene = scene;
             return true;
         }
+        if (action == MotionEvent.ACTION_CANCEL) touchScene = null;
         if (action == MotionEvent.ACTION_UP) {
+            boolean sameScene=touchScene==scene;
+            touchScene=null;
+            if(!sameScene)return false;
             int cell = JigsawViewportMath.cellAtPoint(
                     boardFit, scene.getRows(), scene.getColumns(), event.getX(), event.getY());
             if (cell >= 0) {
@@ -339,16 +364,16 @@ public final class JigsawBoardView extends View {
         int c = focusedCell % cols;
         switch (keyCode) {
             case KeyEvent.KEYCODE_DPAD_LEFT:
-                if (c > 0) { focusedCell = r * cols + (c - 1); invalidate(); return true; }
+                if (c > 0) { moveKeyboardFocus(r * cols + (c - 1)); return true; }
                 return super.onKeyDown(keyCode, event);
             case KeyEvent.KEYCODE_DPAD_RIGHT:
-                if (c + 1 < cols) { focusedCell = r * cols + (c + 1); invalidate(); return true; }
+                if (c + 1 < cols) { moveKeyboardFocus(r * cols + (c + 1)); return true; }
                 return super.onKeyDown(keyCode, event);
             case KeyEvent.KEYCODE_DPAD_UP:
-                if (r > 0) { focusedCell = (r - 1) * cols + c; invalidate(); return true; }
+                if (r > 0) { moveKeyboardFocus((r - 1) * cols + c); return true; }
                 return super.onKeyDown(keyCode, event);
             case KeyEvent.KEYCODE_DPAD_DOWN:
-                if (r + 1 < rows) { focusedCell = (r + 1) * cols + c; invalidate(); return true; }
+                if (r + 1 < rows) { moveKeyboardFocus((r + 1) * cols + c); return true; }
                 return super.onKeyDown(keyCode, event);
             case KeyEvent.KEYCODE_DPAD_CENTER:
             case KeyEvent.KEYCODE_ENTER:
@@ -363,8 +388,15 @@ public final class JigsawBoardView extends View {
         }
     }
 
+    private void moveKeyboardFocus(int cell) {
+        focusedCell=cell;
+        if(isFocused())sendVirtualEvent(cell,AccessibilityEvent.TYPE_VIEW_FOCUSED);
+        invalidate();
+    }
+
     private boolean handleDragEvent(DragEvent event) {
-        if (scene == null || scene.isSolved() || cellListener == null) {
+        if (scene == null || scene.isSolved() || cellListener == null || dragContext == null
+                || event.getLocalState() != dragContext) {
             return false;
         }
         switch (event.getAction()) {
@@ -407,6 +439,91 @@ public final class JigsawBoardView extends View {
         invalidate();
     }
 
+    private AccessibilityManager accessibilityManager() {
+        return (AccessibilityManager) getContext().getSystemService(Context.ACCESSIBILITY_SERVICE);
+    }
+
+    /** Clip to actually visible board area, including ancestor clipping/scroll. */
+    private Rect visibleCellBounds(int cell) {
+        if (scene == null || boardFit.isEmpty() || cell < 0
+                || cell >= scene.getRows() * scene.getColumns() || !isShown()
+                || getWindowVisibility() != VISIBLE) return null;
+        int row = cell / scene.getColumns(), col = cell % scene.getColumns();
+        float cellW = (boardFit.getRight() - boardFit.getLeft()) / scene.getColumns();
+        float cellH = (boardFit.getBottom() - boardFit.getTop()) / scene.getRows();
+        Rect rect = new Rect((int)Math.floor(boardFit.getLeft()+col*cellW),
+                (int)Math.floor(boardFit.getTop()+row*cellH),
+                (int)Math.ceil(boardFit.getLeft()+(col+1)*cellW),
+                (int)Math.ceil(boardFit.getTop()+(row+1)*cellH));
+        Rect visible = new Rect();
+        return getLocalVisibleRect(visible) && rect.intersect(visible) && !rect.isEmpty() ? rect : null;
+    }
+
+    private CharSequence cellDescription(int cell) {
+        if (scene == null || cell < 0 || cell >= scene.getCells().size()) return "";
+        int row=cell/scene.getColumns(), col=cell%scene.getColumns();
+        Integer piece=scene.getCells().get(cell);
+        return piece==null?labels.emptyCellDescription(row,col,scene.getSelection()!=null):
+                labels.occupiedCellDescription(row,col,piece.intValue());
+    }
+
+    @SuppressWarnings("deprecation")
+    private boolean sendVirtualEvent(int cell, int type) {
+        AccessibilityManager manager=accessibilityManager();
+        if(cell<0||manager==null||!manager.isEnabled()||getParent()==null)return false;
+        AccessibilityEvent event=AccessibilityEvent.obtain(type);
+        event.setPackageName(getContext().getPackageName());
+        event.setClassName(Button.class.getName());
+        event.setSource(this,cell+1);
+        event.setContentDescription(cellDescription(cell));
+        event.setEnabled(true);
+        return getParent().requestSendAccessibilityEvent(this,event);
+    }
+
+    private void clearVirtualFocus() {
+        int old=virtualFocus.accessibilityCell(), hover=virtualFocus.hoverCell();
+        if(virtualFocus.clearAccessibility(old))sendVirtualEvent(old,AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUS_CLEARED);
+        if(virtualFocus.setHover(JigsawVirtualFocus.NONE))sendVirtualEvent(hover,AccessibilityEvent.TYPE_VIEW_HOVER_EXIT);
+    }
+    private void invalidateVirtualCells() {
+        int focused=virtualFocus.accessibilityCell(), hover=virtualFocus.hoverCell();
+        if(focused>=0&&visibleCellBounds(focused)==null&&virtualFocus.clearAccessibility(focused))
+            sendVirtualEvent(focused,AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUS_CLEARED);
+        if(hover>=0&&visibleCellBounds(hover)==null&&virtualFocus.setHover(JigsawVirtualFocus.NONE))
+            sendVirtualEvent(hover,AccessibilityEvent.TYPE_VIEW_HOVER_EXIT);
+        sendAccessibilityEvent(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED);
+    }
+
+    @Override
+    public boolean dispatchHoverEvent(MotionEvent event) {
+        AccessibilityManager manager=accessibilityManager();
+        if(manager==null||!manager.isEnabled()||!manager.isTouchExplorationEnabled()||scene==null)
+            return super.dispatchHoverEvent(event);
+        int previous=virtualFocus.hoverCell(), next=JigsawVirtualFocus.NONE;
+        switch(event.getActionMasked()){
+            case MotionEvent.ACTION_HOVER_ENTER:
+            case MotionEvent.ACTION_HOVER_MOVE:
+                int cell=JigsawViewportMath.cellAtPoint(boardFit,scene.getRows(),scene.getColumns(),event.getX(),event.getY());
+                Rect bounds=visibleCellBounds(cell);
+                if(bounds!=null&&bounds.contains((int)event.getX(),(int)event.getY()))next=cell;
+                break;
+            case MotionEvent.ACTION_HOVER_EXIT:
+                break;
+            default:return super.dispatchHoverEvent(event);
+        }
+        if(virtualFocus.setHover(next)){
+            if(previous>=0)sendVirtualEvent(previous,AccessibilityEvent.TYPE_VIEW_HOVER_EXIT);
+            if(next>=0)sendVirtualEvent(next,AccessibilityEvent.TYPE_VIEW_HOVER_ENTER);
+        }
+        return previous>=0||next>=0||super.dispatchHoverEvent(event);
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        clearVirtualFocus();
+        super.onDetachedFromWindow();
+    }
+
     @Override
     public AccessibilityNodeProvider getAccessibilityNodeProvider() {
         return nodeProvider;
@@ -438,21 +555,17 @@ public final class JigsawBoardView extends View {
 
         @Override
         public AccessibilityNodeInfo createAccessibilityNodeInfo(int virtualViewId) {
-            if (scene == null) {
-                return null;
-            }
-            int rows = scene.getRows();
-            int cols = scene.getColumns();
-            int cellCount = rows * cols;
             if (virtualViewId == HOST_VIEW_ID) {
                 AccessibilityNodeInfo info = obtainNode(JigsawBoardView.this);
                 onInitializeAccessibilityNodeInfo(info);
                 info.setContentDescription(getContentDescription());
-                for (int i = 0; i < cellCount; i++) {
+                if(scene!=null)for (int i = 0; i < scene.getCells().size(); i++) {
                     info.addChild(JigsawBoardView.this, i + 1);
                 }
                 return info;
             }
+            if(scene==null)return null;
+            int rows=scene.getRows(), cols=scene.getColumns(), cellCount=rows*cols;
             int cell = virtualViewId - 1;
             if (cell < 0 || cell >= cellCount) {
                 return null;
@@ -461,7 +574,9 @@ public final class JigsawBoardView extends View {
             int c = cell % cols;
             Integer occupyingPiece = scene.getCells().get(cell);
             boolean hasSelection = scene.getSelection() != null;
-            boolean canPlace = occupyingPiece == null && hasSelection && !scene.isSolved();
+            Rect bounds = visibleCellBounds(cell);
+            boolean visible = bounds != null;
+            boolean canPlace = visible && occupyingPiece == null && hasSelection && !scene.isSolved();
 
             AccessibilityNodeInfo info = obtainVirtualNode(JigsawBoardView.this, virtualViewId);
             info.setPackageName(getContext().getPackageName());
@@ -469,7 +584,10 @@ public final class JigsawBoardView extends View {
             info.setSource(JigsawBoardView.this, virtualViewId);
             info.setClassName(Button.class.getName());
             info.setEnabled(true);
-            info.setVisibleToUser(true);
+            info.setVisibleToUser(visible);
+            info.setFocusable(visible);
+            info.setFocused(visible&&isFocused()&&focusedCell==cell);
+            info.setAccessibilityFocused(virtualFocus.accessibilityCell()==cell);
             info.setClickable(canPlace);
             if (occupyingPiece == null) {
                 info.setContentDescription(labels.emptyCellDescription(r, c, hasSelection));
@@ -479,40 +597,64 @@ public final class JigsawBoardView extends View {
             if (canPlace) {
                 info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_CLICK);
             }
-            info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_ACCESSIBILITY_FOCUS);
-            info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_CLEAR_ACCESSIBILITY_FOCUS);
-
-            if (!boardFit.isEmpty()) {
-                float cellW = (boardFit.getRight() - boardFit.getLeft()) / cols;
-                float cellH = (boardFit.getBottom() - boardFit.getTop()) / rows;
-                int localL = Math.round(boardFit.getLeft() + c * cellW);
-                int localT = Math.round(boardFit.getTop() + r * cellH);
-                int localR = Math.round(localL + cellW);
-                int localB = Math.round(localT + cellH);
-                applyLegacyBoundsInParent(info, new Rect(localL, localT, localR, localB));
+            if (virtualFocus.accessibilityCell()==cell) {
+                info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_CLEAR_ACCESSIBILITY_FOCUS);
+            } else if (visible) {
+                info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_ACCESSIBILITY_FOCUS);
+            }
+            if (visible) {
+                info.addAction(isFocused()&&focusedCell==cell
+                        ?AccessibilityNodeInfo.AccessibilityAction.ACTION_CLEAR_FOCUS
+                        :AccessibilityNodeInfo.AccessibilityAction.ACTION_FOCUS);
+                applyLegacyBoundsInParent(info,bounds);
                 getLocationOnScreen(screenLocation);
-                info.setBoundsInScreen(new Rect(
-                        screenLocation[0] + localL, screenLocation[1] + localT,
-                        screenLocation[0] + localR, screenLocation[1] + localB));
+                Rect screen=new Rect(bounds);
+                screen.offset(screenLocation[0],screenLocation[1]);
+                info.setBoundsInScreen(screen);
             }
             return info;
         }
 
         @Override
+        public AccessibilityNodeInfo findFocus(int focus) {
+            int cell=focus==AccessibilityNodeInfo.FOCUS_ACCESSIBILITY?virtualFocus.accessibilityCell()
+                    :focus==AccessibilityNodeInfo.FOCUS_INPUT&&isFocused()?focusedCell:JigsawVirtualFocus.NONE;
+            return cell>=0&&visibleCellBounds(cell)!=null?createAccessibilityNodeInfo(cell+1):null;
+        }
+
+        @Override
         public boolean performAction(int virtualViewId, int action, Bundle arguments) {
-            if (scene == null) {
-                return false;
-            }
-            if (virtualViewId == HOST_VIEW_ID) {
-                return performAccessibilityAction(action, arguments);
-            }
+            if (virtualViewId == HOST_VIEW_ID) return performAccessibilityAction(action, arguments);
+            if (scene == null) return false;
             int cell = virtualViewId - 1;
             int cellCount = scene.getRows() * scene.getColumns();
             if (cell < 0 || cell >= cellCount) {
                 return false;
             }
+            if(action==AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS){
+                AccessibilityManager manager=accessibilityManager();
+                if(manager==null||!manager.isEnabled()||!manager.isTouchExplorationEnabled())return false;
+                int old=virtualFocus.accessibilityCell();
+                if(!virtualFocus.requestAccessibility(cell,visibleCellBounds(cell)!=null))return false;
+                if(old>=0)sendVirtualEvent(old,AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUS_CLEARED);
+                sendVirtualEvent(cell,AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED);
+                invalidate();return true;
+            }
+            if(action==AccessibilityNodeInfo.ACTION_CLEAR_ACCESSIBILITY_FOCUS){
+                if(!virtualFocus.clearAccessibility(cell))return false;
+                sendVirtualEvent(cell,AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUS_CLEARED);
+                invalidate();return true;
+            }
+            if(action==AccessibilityNodeInfo.ACTION_FOCUS){
+                if(visibleCellBounds(cell)==null||(isFocused()&&focusedCell==cell)||!requestFocus())return false;
+                focusedCell=cell;sendVirtualEvent(cell,AccessibilityEvent.TYPE_VIEW_FOCUSED);invalidate();return true;
+            }
+            if(action==AccessibilityNodeInfo.ACTION_CLEAR_FOCUS){
+                if(!isFocused()||focusedCell!=cell)return false;
+                clearFocus();invalidate();return true;
+            }
             if (action == AccessibilityNodeInfo.ACTION_CLICK) {
-                boolean canPlace = scene.getCells().get(cell) == null
+                boolean canPlace = visibleCellBounds(cell)!=null && scene.getCells().get(cell) == null
                         && scene.getSelection() != null
                         && !scene.isSolved();
                 if (canPlace && cellListener != null) {

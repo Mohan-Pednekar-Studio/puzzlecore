@@ -29,6 +29,7 @@ public final class JigsawPieceView extends View {
     private final Matrix drawMatrix = new Matrix();
 
     private PictureJigsawScene.Drawing drawing;
+    private Object dragContext;
     private int pictureWidth;
     private int pictureHeight;
     private boolean canRotate;
@@ -46,11 +47,11 @@ public final class JigsawPieceView extends View {
         setOnLongClickListener(new OnLongClickListener() {
             @Override
             public boolean onLongClick(View v) {
-                if (drawing == null) {
+                if (drawing == null || dragContext == null) {
                     return false;
                 }
                 ClipData data = ClipData.newPlainText("pieceID", Integer.toString(drawing.getPieceID()));
-                return startDragAndDrop(data, new DragShadowBuilder(v), drawing.getPieceID(), 0);
+                return startDragAndDrop(data, new DragShadowBuilder(v), dragContext, 0);
             }
         });
     }
@@ -76,6 +77,9 @@ public final class JigsawPieceView extends View {
         setContentDescription(labels.trayPieceDescription(nextDrawing, selected, rotationAllowed));
         invalidate();
     }
+
+    /** Token shared with the current board render; stale or external drags are refused. */
+    public void setDragContext(Object context) { dragContext = context; }
 
     public int getPieceID() {
         return drawing != null ? drawing.getPieceID() : -1;

@@ -51,12 +51,15 @@ public final class PictureJigsawView extends LinearLayout {
     private final LinearLayout trayContainer;
 
     private PictureJigsawController controller;
+    private PictureJigsawController.Listener attachedListener;
+    private long attachmentGeneration;
     private JigsawImageProvider imageProvider;
     private JigsawLabels labels = new JigsawLabels.Defaults();
     private JigsawStyle style = JigsawStyle.neutralDefaults();
     private RestartConfirmationHandler restartConfirmationHandler;
     private PersistenceHandler persistenceHandler;
     private boolean lastAllowsRotation;
+    private PictureJigsawIdentity lastRenderedIdentity;
 
     public PictureJigsawView(Context context) {
         super(context);
@@ -135,9 +138,7 @@ public final class PictureJigsawView extends LinearLayout {
                 if (controller == null) {
                     return;
                 }
-                PictureJigsawSelection sel = controller.getSelection();
-                int turns = (sel != null && sel.getPieceID() == pieceID) ? sel.getQuarterTurns() : 0;
-                controller.placePieceAtCell(pieceID, cell, turns);
+                controller.dropPieceAtCell(pieceID, cell);
             }
         });
 
@@ -166,21 +167,56 @@ public final class PictureJigsawView extends LinearLayout {
                     return;
                 }
                 final PictureJigsawController target = controller;
-                restartConfirmationHandler.requestRestartConfirmation(new Runnable() {
+                final long generation = attachmentGeneration;
+                final RestartConfirmationHandler confirmation = restartConfirmationHandler;
+                final PictureJigsawController.RestartTicket ticket = target.captureRestartTicket();
+                if (ticket == null) return;
+                confirmation.requestRestartConfirmation(new Runnable() {
                     @Override
                     public void run() {
-                        target.restart(true);
+                        if (isAttachment(target, generation) && restartConfirmationHandler == confirmation) target.restart(ticket, true);
                     }
                 });
             }
         });
     }
 
+    private boolean isAttachment(PictureJigsawController expected, long generation) {
+        return controller == expected && attachmentGeneration == generation;
+    }
+
+    public void detachController() {
+        attachmentGeneration++;
+        if (controller != null && attachedListener != null) controller.detachListener(attachedListener);
+        controller = null;
+        attachedListener = null;
+        clearScene();
+    }
+
+    private void clearScene() {
+        lastAllowsRotation = false;
+        lastRenderedIdentity = null;
+        boardView.setScene(null);
+        boardView.setDragContext(null);
+        rotateButton.setVisibility(GONE);
+        rotateButton.setEnabled(false);
+        undoButton.setEnabled(false);
+        restartButton.setEnabled(false);
+        statusView.setText("");
+        trayContainer.removeAllViews();
+    }
+
     public void attachController(PictureJigsawController nextController) {
-        this.controller = Objects.requireNonNull(nextController, "nextController");
-        nextController.setListener(new PictureJigsawController.Listener() {
+        Objects.requireNonNull(nextController, "nextController");
+        detachController();
+        this.controller = nextController;
+        final long generation = attachmentGeneration;
+        final PictureJigsawController target = nextController;
+        final PersistenceHandler persistence = persistenceHandler;
+        attachedListener = new PictureJigsawController.Listener() {
             @Override
             public void onSceneUpdated(PictureJigsawScene scene, boolean allowsRotation) {
+                if (!isAttachment(target, generation)) return;
                 lastAllowsRotation = allowsRotation;
                 renderScene(scene, allowsRotation);
             }
@@ -189,24 +225,28 @@ public final class PictureJigsawView extends LinearLayout {
             public void onDurablePlacementsChanged(PictureJigsawIdentity identity,
                                                    List<PictureJigsawPlacement> acceptedPlacements,
                                                    boolean solved) {
-                if (persistenceHandler != null) {
-                    persistenceHandler.onDurablePlacementsChanged(identity, acceptedPlacements, solved);
-                }
+                if (!isAttachment(target, generation)) throw new IllegalStateException("Stale puzzle attachment");
+                if (persistence == null || persistenceHandler != persistence) throw new IllegalStateException("Puzzle persistence unavailable");
+                persistence.onDurablePlacementsChanged(identity, acceptedPlacements, solved);
             }
 
             @Override
             public void onPlacementRejected(String errorCode) {
+                if (!isAttachment(target, generation)) return;
                 // statusView uses ACCESSIBILITY_LIVE_REGION_POLITE so TalkBack announces the update.
                 statusView.setText(labels.statusPlacementRejected(errorCode));
             }
 
             @Override
             public void onError(String message) {
-                if (persistenceHandler != null) {
-                    persistenceHandler.onError(message);
+                if (!isAttachment(target, generation)) return;
+                statusView.setText(labels.statusError());
+                if (persistence != null && persistenceHandler == persistence) {
+                    persistence.onError(message);
                 }
             }
-        });
+        };
+        nextController.setListener(attachedListener);
         PictureJigsawScene existing = nextController.getCurrentScene();
         if (existing != null) {
             lastAllowsRotation = nextController.allowsRotation();
@@ -245,7 +285,10 @@ public final class PictureJigsawView extends LinearLayout {
     }
 
     public void setPersistenceHandler(PersistenceHandler handler) {
+        if (this.persistenceHandler == handler) return;
         this.persistenceHandler = handler;
+        // A candidate prepared for a previous consumer cannot write to a new one.
+        if (controller != null) attachController(controller);
     }
 
     private void applyLabels(JigsawLabels l) {
@@ -255,7 +298,12 @@ public final class PictureJigsawView extends LinearLayout {
     }
 
     private void renderScene(PictureJigsawScene scene, boolean allowsRotation) {
+        PictureJigsawIdentity identity = controller == null ? null : controller.getIdentity();
+        if (!Objects.equals(lastRenderedIdentity, identity)) boardView.setScene(null);
+        lastRenderedIdentity = identity;
         boardView.setScene(scene);
+        final Object dragContext = new Object();
+        boardView.setDragContext(dragContext);
         rotateButton.setVisibility(allowsRotation ? VISIBLE : GONE);
         rotateButton.setEnabled(scene.canRotate());
         undoButton.setEnabled(scene.canUndo());
@@ -273,6 +321,8 @@ public final class PictureJigsawView extends LinearLayout {
         }
 
         trayContainer.removeAllViews();
+        final PictureJigsawController target = controller;
+        final long generation = attachmentGeneration;
         float density = density();
         int tileSize = Math.round(Math.max(48f, style.trayTileSizeDp) * density);
         int gap = Math.round(6f * density);
@@ -283,11 +333,12 @@ public final class PictureJigsawView extends LinearLayout {
             JigsawPieceView pieceView = new JigsawPieceView(getContext());
             pieceView.bind(drawing, scene.getPictureWidth(), scene.getPictureHeight(),
                     selected, allowsRotation, imageProvider, labels, style);
+            pieceView.setDragContext(dragContext);
             pieceView.setOnClickListener(new OnClickListener() {
                 @Override
                 public void onClick(View v) {
-                    if (controller != null) {
-                        controller.selectPiece(drawing.getPieceID());
+                    if (target != null && isAttachment(target, generation)) {
+                        target.selectPiece(drawing.getPieceID());
                     }
                 }
             });

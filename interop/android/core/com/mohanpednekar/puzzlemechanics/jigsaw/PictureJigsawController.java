@@ -1,24 +1,24 @@
 package com.mohanpednekar.puzzlemechanics.jigsaw;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
+import java.util.Queue;
 import java.util.concurrent.Executor;
 
 /**
- * UI-neutral controller coordinating the authoritative {@link PictureJigsawClient}
- * with a native presentation view. Engine work runs on the injected worker
- * {@link Executor}; callbacks fire on the injected delivery {@link Executor}.
- * Stale out-of-order responses are discarded using a monotonic request token.
- *
- * <p>Only accepted durable {@code placements} are emitted to
- * {@link Listener#onDurablePlacementsChanged(PictureJigsawIdentity, List, boolean)}.
- * Ephemeral tray selection and rotation never alter saved history.
+ * Serializes engine intents and their delivery on independently injected
+ * executors. A candidate is not committed to the controller until its
+ * delivery transaction (including the consumer's persistence callback) succeeds.
+ * The next intent reads that committed state, never a stale enqueue-time pose.
+ * Ephemeral selections never emit durable changes.
  */
 public final class PictureJigsawController {
     public interface Listener {
         void onSceneUpdated(PictureJigsawScene scene, boolean allowsRotation);
+        /** Commit this exact immutable candidate synchronously, or throw on failure. */
         void onDurablePlacementsChanged(PictureJigsawIdentity identity,
                                         List<PictureJigsawPlacement> acceptedPlacements,
                                         boolean solved);
@@ -26,456 +26,263 @@ public final class PictureJigsawController {
         void onError(String message);
     }
 
-    private final PictureJigsawClient client;
-    private final Executor workerExecutor;
-    private final Executor deliveryExecutor;
+    /** Opaque one-use confirmation of the exact identity, history and attachment. */
+    public static final class RestartTicket {
+        private final PictureJigsawController owner;
+        private final PictureJigsawIdentity identity;
+        private final long revision, attachment;
+        private boolean used;
+        private RestartTicket(PictureJigsawController owner, PictureJigsawIdentity identity,
+                              long revision, long attachment) {
+            this.owner = owner; this.identity = identity;
+            this.revision = revision; this.attachment = attachment;
+        }
+    }
+    private interface Work { Outcome run(State state); }
+    private static final class State {
+        final PictureJigsawIdentity identity;
+        final List<PictureJigsawPlacement> placements;
+        final PictureJigsawScene scene;
+        final long revision;
+        State(PictureJigsawIdentity identity, List<PictureJigsawPlacement> placements,
+              PictureJigsawScene scene, long revision) {
+            this.identity=identity; this.placements=placements; this.scene=scene; this.revision=revision;
+        }
+    }
+    private static final class Outcome {
+        final PictureJigsawWireResult.BoardState board;
+        final PictureJigsawScene scene;
+        final boolean persist, rejected;
+        final String error;
+        Outcome(PictureJigsawWireResult.BoardState board, PictureJigsawScene scene,
+                boolean persist, boolean rejected, String error) {
+            this.board=board; this.scene=scene; this.persist=persist; this.rejected=rejected; this.error=error;
+        }
+        static Outcome error(String error, boolean rejected) {
+            return new Outcome(null,null,false,rejected,error);
+        }
+    }
+    private static final class Command {
+        final long attachment;
+        final boolean replacement;
+        final Work work;
+        Command(long attachment, boolean replacement, Work work) {
+            this.attachment=attachment; this.replacement=replacement; this.work=work;
+        }
+    }
 
+    private final PictureJigsawClient client;
+    private final Executor workerExecutor, deliveryExecutor;
     private final Object stateLock = new Object();
-    private long requestSequence;
+    private final Queue<Command> commands = new ArrayDeque<Command>();
+    private boolean running;
+    private int pendingReplacements;
+    private long attachment, revision;
     private PictureJigsawIdentity identity;
     private boolean allowsRotation;
     private List<PictureJigsawPlacement> durablePlacements = Collections.emptyList();
-    private PictureJigsawSelection selection;
     private PictureJigsawScene currentScene;
     private Listener listener;
 
-    public PictureJigsawController(PictureJigsawClient client,
-                                   Executor workerExecutor,
+    public PictureJigsawController(PictureJigsawClient client, Executor workerExecutor,
                                    Executor deliveryExecutor) {
-        this.client = Objects.requireNonNull(client, "client");
-        this.workerExecutor = Objects.requireNonNull(workerExecutor, "workerExecutor");
-        this.deliveryExecutor = Objects.requireNonNull(deliveryExecutor, "deliveryExecutor");
+        this.client=Objects.requireNonNull(client,"client");
+        this.workerExecutor=Objects.requireNonNull(workerExecutor,"workerExecutor");
+        this.deliveryExecutor=Objects.requireNonNull(deliveryExecutor,"deliveryExecutor");
     }
-
-    public void setListener(Listener listener) {
-        synchronized (stateLock) {
-            this.listener = listener;
+    public void setListener(Listener next) {
+        synchronized(stateLock) {
+            if(listener!=next){listener=next; attachment++;}
         }
     }
-
-    public PictureJigsawIdentity getIdentity() {
-        synchronized (stateLock) {
-            return identity;
+    /** Detach an exact listener without removing a newer attachment. */
+    public void detachListener(Listener expected) {
+        synchronized(stateLock) {
+            if(listener==expected&&listener!=null){listener=null; attachment++;}
         }
     }
-
-    public List<PictureJigsawPlacement> getDurablePlacements() {
-        synchronized (stateLock) {
-            return durablePlacements;
-        }
-    }
-
-    public PictureJigsawSelection getSelection() {
-        synchronized (stateLock) {
-            return selection;
-        }
-    }
-
-    public PictureJigsawScene getCurrentScene() {
-        synchronized (stateLock) {
-            return currentScene;
-        }
-    }
-
-    public boolean allowsRotation() {
-        synchronized (stateLock) {
-            return allowsRotation;
-        }
-    }
+    public PictureJigsawIdentity getIdentity(){synchronized(stateLock){return identity;}}
+    public List<PictureJigsawPlacement> getDurablePlacements(){synchronized(stateLock){return durablePlacements;}}
+    public PictureJigsawSelection getSelection(){synchronized(stateLock){return currentScene==null?null:currentScene.getSelection();}}
+    public PictureJigsawScene getCurrentScene(){synchronized(stateLock){return currentScene;}}
+    public boolean allowsRotation(){synchronized(stateLock){return allowsRotation;}}
+    public boolean isReplacementPending(){synchronized(stateLock){return pendingReplacements>0;}}
 
     public void generate(final PictureJigsawIdentity nextIdentity) {
-        Objects.requireNonNull(nextIdentity, "nextIdentity");
-        final long token = nextToken();
-        workerExecutor.execute(new Runnable() {
-            @Override
-            public void run() {
-                try {
-                    PictureJigsawWireResult<PictureJigsawWireResult.BoardState> boardResult =
-                            client.generate(nextIdentity);
-                    if (!boardResult.isOk()) {
-                        deliverError(token, boardResult.getError());
-                        return;
-                    }
-                    PictureJigsawWireResult.BoardState board = boardResult.getValue();
-                    PictureJigsawWireResult<PictureJigsawScene> sceneResult =
-                            client.presentation(nextIdentity, board.getPlacements(), null);
-                    if (!sceneResult.isOk()) {
-                        deliverError(token, sceneResult.getError());
-                        return;
-                    }
-                    commitBoardAndScene(token, board, sceneResult.getValue(), null, true);
-                } catch (RuntimeException e) {
-                    deliverError(token, safeMessage(e));
-                }
-            }
-        });
+        Objects.requireNonNull(nextIdentity,"nextIdentity");
+        enqueue(true, state -> boardOutcome(client.generate(nextIdentity),true,false));
+    }
+    public void open(final PictureJigsawIdentity nextIdentity, final List<PictureJigsawPlacement> savedPlacements) {
+        Objects.requireNonNull(nextIdentity,"nextIdentity");
+        final List<PictureJigsawPlacement> snapshot=Collections.unmodifiableList(
+                new ArrayList<PictureJigsawPlacement>(Objects.requireNonNull(savedPlacements,"savedPlacements")));
+        enqueue(true, state -> boardOutcome(client.open(nextIdentity,snapshot),false,false));
     }
 
-    public void open(final PictureJigsawIdentity nextIdentity,
-                     final List<PictureJigsawPlacement> savedPlacements) {
-        Objects.requireNonNull(nextIdentity, "nextIdentity");
-        final List<PictureJigsawPlacement> snapshot =
-                Collections.unmodifiableList(new ArrayList<PictureJigsawPlacement>(
-                        Objects.requireNonNull(savedPlacements, "savedPlacements")));
-        final long token = nextToken();
-        workerExecutor.execute(new Runnable() {
-            @Override
-            public void run() {
-                try {
-                    PictureJigsawWireResult<PictureJigsawWireResult.BoardState> boardResult =
-                            client.open(nextIdentity, snapshot);
-                    if (!boardResult.isOk()) {
-                        deliverError(token, boardResult.getError());
-                        return;
-                    }
-                    PictureJigsawWireResult.BoardState board = boardResult.getValue();
-                    PictureJigsawWireResult<PictureJigsawScene> sceneResult =
-                            client.presentation(nextIdentity, board.getPlacements(), null);
-                    if (!sceneResult.isOk()) {
-                        deliverError(token, sceneResult.getError());
-                        return;
-                    }
-                    commitBoardAndScene(token, board, sceneResult.getValue(), null, false);
-                } catch (RuntimeException e) {
-                    deliverError(token, safeMessage(e));
-                }
-            }
-        });
-    }
-
-    /** Selects an unplaced tray piece with ephemeral zero relative rotation. */
     public void selectPiece(final int pieceID) {
-        final PictureJigsawIdentity id;
-        final List<PictureJigsawPlacement> placements;
-        final PictureJigsawScene scene;
-        synchronized (stateLock) {
-            id = identity;
-            placements = durablePlacements;
-            scene = currentScene;
-        }
-        if (id == null || scene == null || scene.isSolved()) {
-            return;
-        }
-        if (scene.findTrayDrawing(pieceID) == null) {
-            return;
-        }
-        if (selectionMatches(pieceID)) {
-            clearSelection();
-            return;
-        }
-        requestSelection(id, placements, new PictureJigsawSelection(pieceID, 0));
+        enqueue(false, state -> {
+            if(!playable(state)||state.scene.findTrayDrawing(pieceID)==null)return null;
+            PictureJigsawSelection prev=state.scene.getSelection();
+            return selectionOutcome(state,prev!=null&&prev.getPieceID()==pieceID
+                    ?null:new PictureJigsawSelection(pieceID,0));
+        });
     }
-
     public void clearSelection() {
-        final PictureJigsawIdentity id;
-        final List<PictureJigsawPlacement> placements;
-        final PictureJigsawScene scene;
-        synchronized (stateLock) {
-            id = identity;
-            placements = durablePlacements;
-            scene = currentScene;
-            if (selection == null) {
-                return;
-            }
-        }
-        if (id == null || scene == null) {
-            return;
-        }
-        requestSelection(id, placements, null);
+        enqueue(false,state -> !playable(state)||state.scene.getSelection()==null?null:selectionOutcome(state,null));
     }
-
-    /** Rotates the currently selected tray piece 90 degrees clockwise when allowed. */
     public void rotateSelectedClockwise() {
-        final PictureJigsawIdentity id;
-        final List<PictureJigsawPlacement> placements;
-        final PictureJigsawScene scene;
-        final PictureJigsawSelection currentSelection;
-        synchronized (stateLock) {
-            id = identity;
-            placements = durablePlacements;
-            scene = currentScene;
-            currentSelection = selection;
-        }
-        if (id == null || scene == null || currentSelection == null || !scene.canRotate()) {
-            return;
-        }
-        PictureJigsawSelection rotated = new PictureJigsawSelection(
-                currentSelection.getPieceID(),
-                (currentSelection.getQuarterTurns() + 1) % 4);
-        requestSelection(id, placements, rotated);
+        enqueue(false,state -> {
+            if(!playable(state)||!state.scene.canRotate())return null;
+            PictureJigsawSelection selected=state.scene.getSelection();
+            if(selected==null)return null;
+            return selectionOutcome(state,new PictureJigsawSelection(selected.getPieceID(),
+                    (selected.getQuarterTurns()+1)%4));
+        });
     }
-
-    /** Submits the currently selected piece and relative turns to the engine for validation. */
-    public void placeSelectedAtCell(int cell) {
-        final PictureJigsawSelection currentSelection;
-        synchronized (stateLock) {
-            currentSelection = selection;
-        }
-        if (currentSelection == null) {
-            return;
-        }
-        placePieceAtCell(currentSelection.getPieceID(), cell, currentSelection.getQuarterTurns());
+    public void placeSelectedAtCell(final int cell) {
+        enqueue(false,state -> {
+            if(!playable(state)||state.scene.getSelection()==null)return null;
+            PictureJigsawSelection sel=state.scene.getSelection();
+            return placeOutcome(state,new PictureJigsawPlacement(sel.getPieceID(),cell,sel.getQuarterTurns()));
+        });
     }
-
-    /** Submits a candidate placement to the engine; never mutates state on rejection. */
+    /** A drag uses the latest committed orientation at execution, not an old UI pose. */
+    public void dropPieceAtCell(final int pieceID, final int cell) {
+        enqueue(false,state -> {
+            if(!playable(state))return null;
+            PictureJigsawSelection sel=state.scene.getSelection();
+            int turns=sel!=null&&sel.getPieceID()==pieceID?sel.getQuarterTurns():0;
+            return placeOutcome(state,new PictureJigsawPlacement(pieceID,cell,turns));
+        });
+    }
     public void placePieceAtCell(final int pieceID, final int cell, final int quarterTurns) {
-        final PictureJigsawIdentity id;
-        final List<PictureJigsawPlacement> placements;
-        final PictureJigsawScene scene;
-        synchronized (stateLock) {
-            id = identity;
-            placements = durablePlacements;
-            scene = currentScene;
-        }
-        if (id == null || scene == null || scene.isSolved()) {
-            return;
-        }
-        final PictureJigsawPlacement proposal = new PictureJigsawPlacement(pieceID, cell, quarterTurns);
-        final long token = nextToken();
-        workerExecutor.execute(new Runnable() {
-            @Override
-            public void run() {
-                try {
-                    PictureJigsawWireResult<PictureJigsawWireResult.BoardState> result =
-                            client.place(id, placements, proposal);
-                    if (!result.isOk()) {
-                        deliverRejection(token, result.getError());
-                        return;
-                    }
-                    PictureJigsawWireResult.BoardState board = result.getValue();
-                    PictureJigsawWireResult<PictureJigsawScene> sceneResult =
-                            client.presentation(id, board.getPlacements(), null);
-                    if (!sceneResult.isOk()) {
-                        deliverError(token, sceneResult.getError());
-                        return;
-                    }
-                    commitBoardAndScene(token, board, sceneResult.getValue(), null, true);
-                } catch (RuntimeException e) {
-                    deliverError(token, safeMessage(e));
-                }
-            }
-        });
+        final PictureJigsawPlacement proposal=new PictureJigsawPlacement(pieceID,cell,quarterTurns);
+        enqueue(false,state -> playable(state)?placeOutcome(state,proposal):null);
     }
-
     public void undo() {
-        final PictureJigsawIdentity id;
-        final List<PictureJigsawPlacement> placements;
-        final PictureJigsawScene scene;
-        synchronized (stateLock) {
-            id = identity;
-            placements = durablePlacements;
-            scene = currentScene;
-        }
-        if (id == null || scene == null || !scene.canUndo()) {
-            return;
-        }
-        final long token = nextToken();
-        workerExecutor.execute(new Runnable() {
-            @Override
-            public void run() {
-                try {
-                    PictureJigsawWireResult<PictureJigsawWireResult.BoardState> result =
-                            client.undo(id, placements);
-                    if (!result.isOk()) {
-                        deliverError(token, result.getError());
-                        return;
-                    }
-                    PictureJigsawWireResult.BoardState board = result.getValue();
-                    PictureJigsawWireResult<PictureJigsawScene> sceneResult =
-                            client.presentation(id, board.getPlacements(), null);
-                    if (!sceneResult.isOk()) {
-                        deliverError(token, sceneResult.getError());
-                        return;
-                    }
-                    commitBoardAndScene(token, board, sceneResult.getValue(), null, true);
-                } catch (RuntimeException e) {
-                    deliverError(token, safeMessage(e));
-                }
-            }
-        });
+        enqueue(false,state -> playable(state)&&state.scene.canUndo()
+                ?boardOutcome(client.undo(state.identity,state.placements),true,false):null);
     }
 
-    /**
-     * Restarts the active puzzle only when the consumer has explicitly confirmed
-     * replacing the durable progress.
-     */
+    public RestartTicket captureRestartTicket() {
+        synchronized(stateLock) {
+            // No dialog should promise to replace progress that is still changing.
+            return identity==null||running||pendingReplacements>0?null:
+                    new RestartTicket(this,identity,revision,attachment);
+        }
+    }
     public void restart(boolean confirmed) {
-        if (!confirmed) {
-            return;
+        if(confirmed)restart(captureRestartTicket(),true);
+    }
+    public void restart(RestartTicket ticket, boolean confirmed) {
+        if(ticket==null)return;
+        if(!confirmed){synchronized(stateLock){if(ticket.owner==this)ticket.used=true;}return;}
+        boolean launch;
+        synchronized(stateLock) {
+            if(ticket.owner!=this||ticket.used||ticket.attachment!=attachment||ticket.revision!=revision
+                    ||!Objects.equals(ticket.identity,identity)||running||pendingReplacements>0)return;
+            ticket.used=true;
+            // Reserve the replacement intent before releasing the lock.
+            commands.add(new Command(attachment,true,state ->
+                    ticket.revision==state.revision&&ticket.identity.equals(state.identity)
+                            ?boardOutcome(client.restart(state.identity,state.placements),true,false):null));
+            pendingReplacements++;
+            running=true;
+            launch=true;
         }
-        final PictureJigsawIdentity id;
-        final List<PictureJigsawPlacement> placements;
-        synchronized (stateLock) {
-            id = identity;
-            placements = durablePlacements;
+        if(launch)runNext();
+    }
+    private static boolean playable(State state) {
+        return state.identity!=null&&state.scene!=null&&!state.scene.isSolved();
+    }
+    private Outcome placeOutcome(State state,PictureJigsawPlacement proposal) {
+        return boardOutcome(client.place(state.identity,state.placements,proposal),true,true);
+    }
+    private Outcome boardOutcome(PictureJigsawWireResult<PictureJigsawWireResult.BoardState> response,
+                                 boolean persist,boolean rejected) {
+        if(!response.isOk())return Outcome.error(response.getError(),rejected);
+        PictureJigsawWireResult.BoardState board=response.getValue();
+        PictureJigsawWireResult<PictureJigsawScene> next=client.presentation(board.getIdentity(),board.getPlacements(),null);
+        if(!next.isOk())return Outcome.error(next.getError(),false);
+        if(board.isSolved()!=next.getValue().isSolved()||board.canUndo()!=next.getValue().canUndo())
+            return Outcome.error("Board outcome does not match projection",false);
+        return new Outcome(board,next.getValue(),persist,false,null);
+    }
+    private Outcome selectionOutcome(State state,PictureJigsawSelection next) {
+        PictureJigsawWireResult<PictureJigsawScene> response=client.presentation(state.identity,state.placements,next);
+        return response.isOk()?new Outcome(null,response.getValue(),false,false,null):Outcome.error(response.getError(),false);
+    }
+    private void enqueue(boolean replacement,Work work) {
+        boolean launch=false;
+        synchronized(stateLock) {
+            // Stale input from the visible old puzzle cannot act on a pending identity replacement.
+            if(!replacement&&pendingReplacements>0)return;
+            commands.add(new Command(attachment,replacement,work));
+            if(replacement)pendingReplacements++;
+            if(!running){running=true;launch=true;}
         }
-        if (id == null) {
-            return;
+        if(launch)runNext();
+    }
+    private void runNext() {
+        final Command command;
+        synchronized(stateLock) {
+            command=commands.peek();
+            if(command==null){running=false;return;}
         }
-        final long token = nextToken();
-        workerExecutor.execute(new Runnable() {
-            @Override
-            public void run() {
-                try {
-                    PictureJigsawWireResult<PictureJigsawWireResult.BoardState> result =
-                            client.restart(id, placements);
-                    if (!result.isOk()) {
-                        deliverError(token, result.getError());
-                        return;
-                    }
-                    PictureJigsawWireResult.BoardState board = result.getValue();
-                    PictureJigsawWireResult<PictureJigsawScene> sceneResult =
-                            client.presentation(id, board.getPlacements(), null);
-                    if (!sceneResult.isOk()) {
-                        deliverError(token, sceneResult.getError());
-                        return;
-                    }
-                    commitBoardAndScene(token, board, sceneResult.getValue(), null, true);
-                } catch (RuntimeException e) {
-                    deliverError(token, safeMessage(e));
-                }
+        workerExecutor.execute(() -> {
+            final State state;
+            synchronized(stateLock) {
+                state=command.attachment==attachment?new State(identity,durablePlacements,currentScene,revision):null;
             }
+            Outcome outcome=null;
+            if(state!=null) {
+                try {outcome=command.work.run(state);}
+                catch(RuntimeException e){outcome=Outcome.error(safeMessage(e),false);}
+            }
+            final Outcome result=outcome;
+            deliveryExecutor.execute(() -> finish(command,result));
         });
     }
-
-    private void requestSelection(final PictureJigsawIdentity id,
-                                  final List<PictureJigsawPlacement> placements,
-                                  final PictureJigsawSelection nextSelection) {
-        final long token = nextToken();
-        workerExecutor.execute(new Runnable() {
-            @Override
-            public void run() {
-                try {
-                    PictureJigsawWireResult<PictureJigsawScene> sceneResult =
-                            client.presentation(id, placements, nextSelection);
-                    if (!sceneResult.isOk()) {
-                        deliverError(token, sceneResult.getError());
-                        return;
+    private void finish(Command command,Outcome outcome) {
+        try {
+            synchronized(stateLock) {
+                // Listener reassignment before delivery discards an uncommitted
+                // candidate. A committed mutation has already delivered its
+                // one persistence callback, never dropped by a newer intent.
+                if(command.attachment!=attachment||outcome==null)return;
+                Listener active=listener;
+                if(outcome.error!=null) {
+                    if(active!=null){
+                        if(outcome.rejected)active.onPlacementRejected(outcome.error);
+                        else active.onError(outcome.error);
                     }
-                    final PictureJigsawScene scene = sceneResult.getValue();
-                    final Listener activeListener;
-                    final boolean rotationAllowed;
-                    synchronized (stateLock) {
-                        if (token != requestSequence) {
-                            return;
-                        }
-                        selection = nextSelection;
-                        currentScene = scene;
-                        rotationAllowed = allowsRotation;
-                        activeListener = listener;
-                    }
-                    if (activeListener != null) {
-                        deliveryExecutor.execute(new Runnable() {
-                            @Override
-                            public void run() {
-                                if (isCurrent(token)) {
-                                    activeListener.onSceneUpdated(scene, rotationAllowed);
-                                }
-                            }
-                        });
-                    }
-                } catch (RuntimeException e) {
-                    deliverError(token, safeMessage(e));
+                    return;
                 }
-            }
-        });
-    }
-
-    private void commitBoardAndScene(final long token,
-                                     final PictureJigsawWireResult.BoardState board,
-                                     final PictureJigsawScene scene,
-                                     final PictureJigsawSelection nextSelection,
-                                     final boolean notifyPersistence) {
-        final Listener activeListener;
-        synchronized (stateLock) {
-            if (token != requestSequence) {
-                return;
-            }
-            identity = board.getIdentity();
-            allowsRotation = board.allowsRotation();
-            durablePlacements = board.getPlacements();
-            selection = nextSelection;
-            currentScene = scene;
-            activeListener = listener;
-        }
-        if (activeListener != null) {
-            deliveryExecutor.execute(new Runnable() {
-                @Override
-                public void run() {
-                    if (!isCurrent(token)) {
-                        return;
+                if(outcome.board!=null) {
+                    if(outcome.persist&&active!=null) {
+                        try {active.onDurablePlacementsChanged(outcome.board.getIdentity(),
+                                outcome.board.getPlacements(),outcome.board.isSolved());}
+                        catch(RuntimeException e){if(command.attachment==attachment)active.onError(safeMessage(e));return;}
                     }
-                    if (notifyPersistence) {
-                        activeListener.onDurablePlacementsChanged(
-                                board.getIdentity(), board.getPlacements(), board.isSolved());
-                    }
-                    activeListener.onSceneUpdated(scene, board.allowsRotation());
+                    identity=outcome.board.getIdentity();
+                    durablePlacements=outcome.board.getPlacements();
+                    allowsRotation=outcome.board.allowsRotation();
+                    revision++;
                 }
-            });
-        }
-    }
-
-    private void deliverRejection(final long token, final String errorCode) {
-        final Listener activeListener;
-        synchronized (stateLock) {
-            if (token != requestSequence) {
-                return;
+                currentScene=outcome.scene;
+                // A reentrant persistence listener could detach itself.
+                if(active!=null&&command.attachment==attachment)active.onSceneUpdated(currentScene,allowsRotation);
             }
-            activeListener = listener;
-        }
-        if (activeListener != null) {
-            deliveryExecutor.execute(new Runnable() {
-                @Override
-                public void run() {
-                    if (isCurrent(token)) {
-                        activeListener.onPlacementRejected(errorCode);
-                    }
-                }
-            });
-        }
-    }
-
-    private void deliverError(final long token, final String message) {
-        final Listener activeListener;
-        synchronized (stateLock) {
-            if (token != requestSequence) {
-                return;
+        } finally {
+            synchronized(stateLock) {
+                commands.remove();
+                if(command.replacement)pendingReplacements--;
             }
-            activeListener = listener;
-        }
-        if (activeListener != null) {
-            deliveryExecutor.execute(new Runnable() {
-                @Override
-                public void run() {
-                    if (isCurrent(token)) {
-                        activeListener.onError(message);
-                    }
-                }
-            });
+            runNext();
         }
     }
-
-    private long nextToken() {
-        synchronized (stateLock) {
-            requestSequence++;
-            return requestSequence;
-        }
-    }
-
-    private boolean isCurrent(long token) {
-        synchronized (stateLock) {
-            return token == requestSequence;
-        }
-    }
-
-    private boolean selectionMatches(int pieceID) {
-        synchronized (stateLock) {
-            return selection != null && selection.getPieceID() == pieceID;
-        }
-    }
-
     private static String safeMessage(RuntimeException e) {
-        String message = e.getMessage();
-        return (message == null || message.isEmpty()) ? e.getClass().getSimpleName() : message;
+        String message=e.getMessage();
+        return message==null||message.isEmpty()?e.getClass().getSimpleName():message;
     }
 }

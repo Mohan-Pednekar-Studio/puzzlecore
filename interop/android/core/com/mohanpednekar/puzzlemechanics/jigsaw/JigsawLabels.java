@@ -17,6 +17,7 @@ public interface JigsawLabels {
     String statusIdle(int placedCount, int totalCount);
     String statusSelected(int pieceID, int quarterTurns, boolean canRotate);
     String statusPlacementRejected(String errorCode);
+    default String statusError() { return "Puzzle unavailable; progress unchanged"; }
     String statusSolved(int totalCount);
 
     /** Neutral English defaults suitable for host tests and unbranded prototypes. */

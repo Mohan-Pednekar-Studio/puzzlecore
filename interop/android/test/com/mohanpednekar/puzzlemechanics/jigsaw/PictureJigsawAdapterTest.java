@@ -449,7 +449,7 @@ public final class PictureJigsawAdapterTest {
         beginnerCtrl.rotateSelectedClockwise();
         check(beginnerFake.callCount == beforeRot, "rotate no-op when canRotate is false");
 
-        // Stale out-of-order response is discarded.
+        // Only one worker task is issued at a time; replacements resolve in order.
         final Queue<Runnable> queued = new LinkedList<Runnable>();
         Executor manualWorker = new Executor() {
             @Override
@@ -481,12 +481,100 @@ public final class PictureJigsawAdapterTest {
         PictureJigsawIdentity id2 = new PictureJigsawIdentity(1, "easy", "2");
         asyncCtrl.generate(id1);
         asyncCtrl.generate(id2);
-        Runnable first = queued.remove();
-        Runnable second = queued.remove();
-        second.run();
-        first.run(); // stale response must be ignored
-        check(seenIdentities.size() == 1 && seenIdentities.get(0).equals(id2),
-                "stale out-of-order response discarded");
+        check(queued.size()==1, "serial worker exposes only first replacement");
+        queued.remove().run();
+        check(queued.size()==1, "second replacement issued after first delivery");
+        queued.remove().run();
+        check(seenIdentities.size()==2 && seenIdentities.get(0).equals(id1) && seenIdentities.get(1).equals(id2),
+                "replacement identities are delivered in order");
+    }
+
+    private static final class ManualExecutor implements Executor {
+        final Queue<Runnable> tasks=new LinkedList<Runnable>();
+        @Override public void execute(Runnable command){tasks.add(command);}
+        void one(){check(tasks.size()==1,"one outstanding serial task");tasks.remove().run();}
+    }
+    private static final class RecordingListener implements PictureJigsawController.Listener {
+        final List<String> writes=new ArrayList<String>();
+        final List<PictureJigsawScene> scenes=new ArrayList<PictureJigsawScene>();
+        final List<String> errors=new ArrayList<String>();
+        boolean failSave;
+        @Override public void onSceneUpdated(PictureJigsawScene scene,boolean allowsRotation){scenes.add(scene);}
+        @Override public void onDurablePlacementsChanged(PictureJigsawIdentity id,List<PictureJigsawPlacement> placements,boolean solved){
+            if(failSave)throw new IllegalStateException("save conflict");
+            writes.add(id.getSeed()+":"+placements.size());
+        }
+        @Override public void onPlacementRejected(String errorCode){errors.add(errorCode);}
+        @Override public void onError(String message){errors.add(message);}
+    }
+    private static void drain(ManualExecutor worker, ManualExecutor delivery) {
+        int guard=0;
+        while(!worker.tasks.isEmpty()||!delivery.tasks.isEmpty()){
+            check(++guard<100,"bounded queue");
+            if(!worker.tasks.isEmpty())worker.one();
+            if(!delivery.tasks.isEmpty())delivery.one();
+        }
+    }
+    private static void testRapidIntentAndDeliveryTransactions() {
+        ManualExecutor worker=new ManualExecutor(), delivery=new ManualExecutor();
+        PictureJigsawController c=new PictureJigsawController(new PictureJigsawClient(new FakeJigsawTransport(true)),worker,delivery);
+        RecordingListener old=new RecordingListener();c.setListener(old);
+        PictureJigsawIdentity a=new PictureJigsawIdentity(1,"easy","101"),b=new PictureJigsawIdentity(1,"easy","102");
+        c.generate(a);c.selectPiece(0);
+        worker.one();
+        check(c.getIdentity()==null&&c.isReplacementPending(),"unresolved replacement cannot accept old input");
+        check(old.writes.isEmpty(),"worker candidate is not durable before delivery");
+        delivery.one();
+        check(old.writes.equals(Collections.singletonList("101:0"))&&c.getSelection()==null,"generation persists on delivery");
+        c.selectPiece(0);c.rotateSelectedClockwise();c.rotateSelectedClockwise();c.rotateSelectedClockwise();
+        drain(worker,delivery);
+        check(c.getSelection().getQuarterTurns()==3,"rapid rotations apply successively to committed selection");
+        c.placeSelectedAtCell(0);c.selectPiece(1);
+        worker.one();
+        check(old.writes.size()==1&&c.getDurablePlacements().isEmpty(),"new selection cannot erase pending place");
+        delivery.one();
+        check(old.writes.size()==2&&c.getDurablePlacements().size()==1,"accepted place persisted exactly once before selection");
+        drain(worker,delivery);
+        check(c.getSelection().getPieceID()==1&&c.getDurablePlacements().size()==1,"selection follows accepted durable history");
+        PictureJigsawController.RestartTicket stale=c.captureRestartTicket();
+        c.undo();c.selectPiece(0);drain(worker,delivery);
+        check(old.writes.equals(Arrays.asList("101:0","101:1","101:0")),"undo ordered after placement");
+        c.restart(stale,true);check(worker.tasks.isEmpty(),"stale history confirmation rejected");
+        PictureJigsawController.RestartTicket valid=c.captureRestartTicket();
+        c.restart(valid,false);c.restart(valid,true);check(worker.tasks.isEmpty(),"cancelled confirmation sends no request and cannot be reused");
+        valid=c.captureRestartTicket();
+        c.restart(valid,true);c.restart(valid,true);drain(worker,delivery);
+        check(old.writes.size()==4,"confirmation consumed exactly once");
+        // Open replacement while old visual input is still available.
+        c.open(b,Collections.singletonList(new PictureJigsawPlacement(0,0,3)));
+        c.selectPiece(0);c.undo();c.generate(a);c.placePieceAtCell(1,1,0);
+        drain(worker,delivery);
+        check(c.getIdentity().equals(a)&&c.getDurablePlacements().isEmpty(),"replacement order and stale visual input fence");
+        check(old.writes.equals(Arrays.asList("101:0","101:1","101:0","101:0","101:0")),"open never persists and second generation commits once");
+        // Detachment between worker and delivery invalidates an uncommitted candidate.
+        c.placePieceAtCell(0,0,3);worker.one();
+        PictureJigsawController.RestartTicket busy=c.captureRestartTicket();
+        check(busy==null,"no restart confirmation for unresolved state");
+        RecordingListener replacement=new RecordingListener();c.detachListener(old);c.setListener(replacement);
+        c.detachListener(old); // exact old listener cannot remove the newer listener
+        delivery.one();
+        check(replacement.writes.isEmpty()&&old.writes.size()==5&&c.getDurablePlacements().isEmpty(),"detached candidate does not commit or leak callback");
+        replacement.failSave=true;c.placePieceAtCell(0,0,3);drain(worker,delivery);
+        check(c.getDurablePlacements().isEmpty()&&replacement.errors.contains("save conflict"),"persistence failure leaves committed state intact");
+        replacement.failSave=false;c.placePieceAtCell(0,0,3);drain(worker,delivery);
+        check(replacement.writes.equals(Collections.singletonList("101:1")),"new attachment commits once");
+        PictureJigsawController.RestartTicket oldAttachment=c.captureRestartTicket();
+        c.setListener(new RecordingListener());c.restart(oldAttachment,true);
+        check(worker.tasks.isEmpty(),"attachment-bound restart confirmation cannot reset new attachment");
+    }
+
+    private static void testVirtualFocusState() {
+        JigsawVirtualFocus f=new JigsawVirtualFocus();
+        check(f.accessibilityCell()==JigsawVirtualFocus.NONE&&f.hoverCell()==JigsawVirtualFocus.NONE,"initial virtual focus absent");
+        check(!f.requestAccessibility(0,false),"hidden cell cannot acquire accessibility focus");
+        check(f.requestAccessibility(0,true)&&!f.requestAccessibility(0,true),"focus changes once");
+        check(f.requestAccessibility(2,true)&&!f.clearAccessibility(0)&&f.clearAccessibility(2),"clear only exact focused cell");
+        check(f.setHover(0)&&!f.setHover(0)&&f.setHover(2)&&f.setHover(JigsawVirtualFocus.NONE),"hover enter move exit");
     }
 
     private static void testAccessibleLabels() {
@@ -702,6 +790,8 @@ public final class PictureJigsawAdapterTest {
         testClientEncodingAndStrictDecoding();
         testViewportMathAndMatrixComposition();
         testControllerLifecycleAndStaleGuard();
+        testRapidIntentAndDeliveryTransactions();
+        testVirtualFocusState();
         testAccessibleLabels();
         System.out.println("PictureJigsawAdapterTest: " + passed + " checks passed.");
     }
