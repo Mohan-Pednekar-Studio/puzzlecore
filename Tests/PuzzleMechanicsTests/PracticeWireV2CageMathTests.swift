@@ -19,7 +19,7 @@ final class PracticeWireV2CageMathTests: XCTestCase {
     }
 
     func testCalibratedVisibleCagesAndReplay() throws {
-        XCTAssertEqual(Wire.Family.cageMath.supportedDifficulties,[.beginner,.easy])
+        XCTAssertEqual(Wire.Family.cageMath.supportedDifficulties,[.beginner,.easy,.medium,.hard])
         var seen = Set<Cage.Operation>()
         var sizes = Set<Int>()
         var arithmeticWitnesses = Set<Cage.Operation>()
@@ -82,7 +82,7 @@ final class PracticeWireV2CageMathTests: XCTestCase {
     }
 
     func testUnsupportedAndCallerGeometryRejected() throws {
-        XCTAssertEqual(Wire.execute(request(.medium,1)).error,.unsupportedDifficulty)
+        XCTAssertEqual(Wire.execute(request(.expert,1)).error,.unsupportedDifficulty)
         XCTAssertEqual(Wire.execute(request(.beginner,1,.evaluate,entries:Array(repeating:nil,count:25))).error,.invalidInput)
         let raw=Data(#"{"schemaVersion":2,"family":"cageMath","operation":"generate","recipeVersion":2,"difficulty":"beginner","seed":"1","cages":[]}"#.utf8)
         XCTAssertEqual(try JSONDecoder().decode(Wire.Response.self,from:Wire.handle(raw)).error,.invalidRequest)

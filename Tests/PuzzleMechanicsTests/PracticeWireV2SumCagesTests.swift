@@ -22,7 +22,7 @@ final class PracticeWireV2SumCagesTests: XCTestCase {
     }
 
     func testExistingCagesAndActualRuleConflicts() throws {
-        XCTAssertEqual(Wire.Family.sumCages.supportedDifficulties, [.beginner,.easy])
+        XCTAssertEqual(Wire.Family.sumCages.supportedDifficulties, [.beginner,.easy,.medium,.hard])
         var sumWitnesses = 0
         for band in [Difficulty.beginner,.easy] {
             let roots: [UInt64] = band == .beginner ? [1,3] : [1,3,25]
@@ -92,7 +92,7 @@ final class PracticeWireV2SumCagesTests: XCTestCase {
     }
 
     func testAdmissionAndCallerGeometryFailClosed() throws {
-        XCTAssertEqual(Wire.execute(request(.medium,1)).error,.unsupportedDifficulty)
+        XCTAssertEqual(Wire.execute(request(.expert,1)).error,.unsupportedDifficulty)
         XCTAssertEqual(Wire.execute(request(.beginner,1,.evaluate,entries:Array(repeating:nil,count:81))).error,.invalidInput)
         let raw = Data(#"{"schemaVersion":2,"family":"sumCages","operation":"generate","recipeVersion":2,"difficulty":"beginner","seed":"1","cages":[]}"#.utf8)
         XCTAssertEqual(try JSONDecoder().decode(Wire.Response.self,from:Wire.handle(raw)).error,.invalidRequest)

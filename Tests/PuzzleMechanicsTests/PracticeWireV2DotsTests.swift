@@ -20,7 +20,7 @@ final class PracticeWireV2DotsTests: XCTestCase {
     }
 
     func testExistingDotsRoutesPreservePublicGeometryAndEvaluateRealRules() throws {
-        XCTAssertEqual(Wire.Family.dots.supportedDifficulties, [.beginner, .easy])
+        XCTAssertEqual(Wire.Family.dots.supportedDifficulties, [.beginner, .easy, .medium])
         var kinds = Set<Int>()
         for band in [Difficulty.beginner, .easy] {
             let roots: [UInt64] = band == .beginner ? [1,3,23] : [1,10,23,66]
@@ -73,7 +73,7 @@ final class PracticeWireV2DotsTests: XCTestCase {
     }
 
     func testRequestCannotSupplyGeometryOrCrossRouteInputs() throws {
-        XCTAssertEqual(Wire.execute(request(.medium, 1)).error, .unsupportedDifficulty)
+        XCTAssertEqual(Wire.execute(request(.hard, 1)).error, .unsupportedDifficulty)
         XCTAssertEqual(Wire.execute(request(.beginner, 1, .evaluate, entries: Array(repeating: nil, count: 36))).error, .invalidInput)
         let raw = Data(#"{"schemaVersion":2,"family":"dots","operation":"generate","recipeVersion":2,"difficulty":"beginner","seed":"1","dotLayout":[0]}"#.utf8)
         XCTAssertEqual(try JSONDecoder().decode(Wire.Response.self, from: Wire.handle(raw)).error, .invalidRequest)

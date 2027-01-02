@@ -30,7 +30,7 @@ public enum PracticeCheckV1 {
                   case .string(let identity)? = object["recordIdentity"], identity.utf8.count == 64,
                   identity.utf8.allSatisfy({ (48...57).contains($0) || (97...102).contains($0) }),
                   case .array(let values)? = object["entries"],
-                  let size = (difficulty == .beginner ? [4] : [4,5,6]).first(where: { $0 * $0 == values.count })
+                  let size = PracticeWireV2.cageMathSizes(difficulty).first(where: { $0 * $0 == values.count })
             else { return nil }
             var entries: [Int?] = []
             for value in values {
@@ -163,7 +163,8 @@ public enum PracticeCheckV1 {
                 var result: [Value] = []
                 if take(93) { return .array(result) }
                 repeat {
-                    guard result.count < 36, let item = value(depth: depth + 1) else { return nil }
+                    // The largest qualified Cage Math board is 7×7.
+                    guard result.count < 49, let item = value(depth: depth + 1) else { return nil }
                     result.append(item)
                     if take(93) { return .array(result) }
                 } while take(44)

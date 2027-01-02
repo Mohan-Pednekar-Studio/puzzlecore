@@ -26,7 +26,7 @@ final class PracticeWireV2Tests: XCTestCase {
         for family in [Wire.Family.magicSquare, .knightsTour] {
             let kind: PuzzleKind = family == .magicSquare ? .magicSquare : .knightsTour
             let bands: [Difficulty] = family == .magicSquare ? [.beginner, .easy] : [.beginner, .easy, .medium, .hard]
-            XCTAssertEqual(family.supportedDifficulties, bands)
+            XCTAssertEqual(family.supportedDifficulties, CalibratedPuzzleGenerator.availableDifficulties(for: kind))
             for band in bands {
                 let root: UInt64 = family == .magicSquare ? 12345 : 42
                 let start = request(family, band, root)

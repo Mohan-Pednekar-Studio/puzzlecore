@@ -30,7 +30,7 @@ final class PracticeCheckV1Tests: XCTestCase {
     }
 
     func testTrueWrongCountAndConfirmedRemovalPreserveCorrectAndLockedCells() throws {
-        for (band, seed): (Difficulty, UInt64) in [(.beginner,1),(.easy,42),(.easy,597),(.easy,748012510176087423)] {
+        for (band, seed): (Difficulty, UInt64) in [(.beginner,1),(.easy,42),(.easy,597),(.easy,748012510176087423),(.hard,8680445821701490871)] {
             let puzzle = try XCTUnwrap(CalibratedPuzzleGenerator.replay(kind:.cageMath,difficulty:band,seed:seed))
             XCTAssertEqual(puzzle.seed,seed)
             let blanks = puzzle.givens.indices.filter { puzzle.givens[$0] == nil }
@@ -119,6 +119,8 @@ final class PracticeCheckV1Tests: XCTestCase {
         ] {
             var bad = good; bad[field] = value; try rejected(bad)
         }
+        var oversized = good; oversized["entries"] = Array(repeating:NSNull(),count:50)
+        try rejected(oversized)
         var preview = current; preview["wrongCount"] = 0
         let removal = request(current,operation:"removeWrong",preview:preview,confirmed:true)
         let valid = String(decoding:try JSONSerialization.data(withJSONObject:removal,options:[.sortedKeys]),as:UTF8.self)

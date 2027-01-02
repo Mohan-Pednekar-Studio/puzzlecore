@@ -10,6 +10,7 @@ public enum PracticeWireV2 {
     private static let sumCagesMemo = AcceptedNumericPuzzleMemo(capacity: 8)
     private static let cageMathMemo = AcceptedNumericPuzzleMemo(capacity: 8)
     private static let markGridMemo = AcceptedNumericPuzzleMemo(capacity: 8)
+    private static let numericMemo = AcceptedNumericPuzzleMemo(capacity: 8)
     private static let moveBoardMemo = AcceptedNumericPuzzleMemo(capacity: 8)
     public enum Family: String, Codable, CaseIterable, Sendable {
         case magicSquare, knightsTour, relaySowing, millPlacement, sudoku, latinSquare, binaryPuzzle, futoshiki, skyscrapers, dots, jigsawSudoku, sumCages, numberPyramid, pretwa, dashGuti, terhuchu, tigerTrap, seedCapture, ringMaze, cageMath, nonogram, queens, lightUp, loneNumbers, pegSolitaire, sowing, storehouseSowing, towerOfHanoi, waterJugs, slidingTiles
@@ -24,41 +25,23 @@ public enum PracticeWireV2 {
             case .sudoku: [.beginner, .easy, .medium].filter {
                 CalibratedPuzzleGenerator.supports($0, for: .sudoku)
             }
-            case .binaryPuzzle: [.beginner, .medium].filter {
-                CalibratedPuzzleGenerator.supports($0, for: .takuzu)
-            }
-            case .skyscrapers: [.beginner, .easy].filter {
-                CalibratedPuzzleGenerator.supports($0, for: .skyscrapers)
-            }
+            case .binaryPuzzle: CalibratedPuzzleGenerator.availableDifficulties(for: .takuzu)
+            case .skyscrapers: CalibratedPuzzleGenerator.availableDifficulties(for: .skyscrapers)
             case .numberPyramid: NumberPyramidGenerator.supportedDifficulties
             case .pretwa, .dashGuti, .terhuchu: LeapGenerator.supportedDifficulties
             case .tigerTrap: TigerTrapGenerator.supportedDifficulties
             case .seedCapture: SeedCaptureGenerator.supportedDifficulties
             case .ringMaze: RingMazeGenerator.supportedDifficulties
-            case .cageMath: [.beginner, .easy].filter {
-                CalibratedPuzzleGenerator.supports($0, for: .cageMath)
-            }
-            case .sumCages: [.beginner, .easy].filter {
-                CalibratedPuzzleGenerator.supports($0, for: .sumCages)
-            }
-            case .jigsawSudoku: [.beginner, .easy].filter {
-                CalibratedPuzzleGenerator.supports($0, for: .jigsawSudoku)
-            }
-            case .dots: [.beginner, .easy].filter {
-                CalibratedPuzzleGenerator.supports($0, for: .kropki)
-            }
-            case .futoshiki: [.beginner, .easy].filter {
-                CalibratedPuzzleGenerator.supports($0, for: .futoshiki)
-            }
+            case .cageMath: CalibratedPuzzleGenerator.availableDifficulties(for: .cageMath)
+            case .sumCages: CalibratedPuzzleGenerator.availableDifficulties(for: .sumCages)
+            case .jigsawSudoku: CalibratedPuzzleGenerator.availableDifficulties(for: .jigsawSudoku)
+            case .dots: CalibratedPuzzleGenerator.availableDifficulties(for: .kropki)
+            case .futoshiki: CalibratedPuzzleGenerator.availableDifficulties(for: .futoshiki)
             case .latinSquare: [.beginner, .easy].filter {
                 CalibratedPuzzleGenerator.supports($0, for: .latinSquare)
             }
-            case .magicSquare: [.beginner, .easy].filter {
-                CalibratedPuzzleGenerator.supports($0, for: .magicSquare)
-            }
-            case .knightsTour: [.beginner, .easy, .medium, .hard].filter {
-                CalibratedPuzzleGenerator.supports($0, for: .knightsTour)
-            }
+            case .magicSquare: CalibratedPuzzleGenerator.availableDifficulties(for: .magicSquare)
+            case .knightsTour: CalibratedPuzzleGenerator.availableDifficulties(for: .knightsTour)
             case .relaySowing: [.beginner, .easy].filter(RelaySowingPracticeGenerator.supportedDifficulties.contains)
             case .millPlacement: [.beginner, .easy].filter(MillPlacementGenerator.supportedDifficulties.contains)
             }
@@ -532,7 +515,7 @@ public enum PracticeWireV2 {
                 else { return .rejected(.invalidInput) }
             }
             if kind == .skyscrapers {
-                guard let size = skyscraperSizes.first(where: { $0 * $0 == entries.count }),
+                guard let size = skyscraperSizes(request.difficulty).first(where: { $0 * $0 == entries.count }),
                       entries.allSatisfy({ $0.map { (1...size).contains($0) } ?? true })
                 else { return .rejected(.invalidInput) }
             }
@@ -561,7 +544,8 @@ public enum PracticeWireV2 {
             } else if kind == .cageMath, let memoized = cageMathMemo.lookup(kind: kind, band: request.difficulty, seed: seed) {
                 puzzle = memoized
             } else {
-                puzzle = CalibratedPuzzleGenerator.replay(kind: kind, difficulty: request.difficulty, seed: seed)
+                puzzle = numericMemo.lookup(kind: kind, band: request.difficulty, seed: seed)
+                    ?? CalibratedPuzzleGenerator.replay(kind: kind, difficulty: request.difficulty, seed: seed)
             }
         }
         guard let puzzle, puzzle.kind == kind, puzzle.difficulty == request.difficulty,
@@ -583,7 +567,7 @@ public enum PracticeWireV2 {
             else { return .rejected(.unavailable) }
         }
         if kind == .skyscrapers {
-            guard skyscraperSizes.contains(puzzle.size), puzzle.layout == nil, puzzle.cages == nil,
+            guard skyscraperSizes(request.difficulty).contains(puzzle.size), puzzle.layout == nil, puzzle.cages == nil,
                   puzzle.inequalities.isEmpty, puzzle.symbols == Array(1...puzzle.size),
                   validSkyscraperClues(puzzle.rowClues, puzzle.columnClues, size: puzzle.size)
             else { return .rejected(.unavailable) }
@@ -605,7 +589,7 @@ public enum PracticeWireV2 {
                   puzzle.layout == nil, puzzle.inequalities.isEmpty,
                   puzzle.rowClues.isEmpty, puzzle.columnClues.isEmpty,
                   puzzle.symbols == Array(1...puzzle.size),
-                  let cages = puzzle.cages, validCageMath(cages, size: puzzle.size)
+                  let cages = puzzle.cages, validCageMath(cages, size: puzzle.size, difficulty: request.difficulty)
             else { return .rejected(.unavailable) }
             cageMathMemo.remember(puzzle)
         }
@@ -633,6 +617,7 @@ public enum PracticeWireV2 {
         // The calibrated generator proves uniqueness. The engine's solution
         // is used internally only for exact completion, as native practice
         // already does; no answer is exported anywhere in the response.
+        numericMemo.remember(puzzle)
         let target = kind == .magicSquare ? puzzle.size * (puzzle.cellCount + 1) / 2 : nil
         let regions: [Int]?
         switch kind {
@@ -672,23 +657,24 @@ public enum PracticeWireV2 {
     }
 
     // Existing calibrated Cage Math uses Latin rows/columns, not Sudoku boxes.
-    private static func cageMathSizes(_ difficulty: Difficulty) -> [Int] {
+    static func cageMathSizes(_ difficulty: Difficulty) -> [Int] {
         switch difficulty {
         case .beginner: [4]
         case .easy: [4, 5, 6]
+        case .medium, .hard: [5, 6, 7]
         default: []
         }
     }
 
-    private static func validCageMath(_ cages: [Cage], size: Int) -> Bool {
+    private static func validCageMath(_ cages: [Cage], size: Int, difficulty: Difficulty) -> Bool {
         guard !cages.isEmpty, cages.count <= size * size,
               SumCages.coversGrid(n: size, cages: cages) else { return false }
         return cages.allSatisfy { cage in
             let count = cage.cells.count
-            guard (1...3).contains(count) else { return false }
+            guard (1...((difficulty == .beginner || difficulty == .easy) ? 3 : size)).contains(count) else { return false }
             switch cage.operation {
             case .add: return (count...count * size).contains(cage.target)
-            case .multiply: return count >= 2 && (1...(count == 2 ? size * size : size * size * size)).contains(cage.target)
+            case .multiply: return count >= 2 && (1...(0..<count).reduce(1) { product, _ in product * size }).contains(cage.target)
             case .subtract: return count == 2 && (1..<size).contains(cage.target)
             case .divide: return count == 2 && (2...size).contains(cage.target)
             }
@@ -699,7 +685,7 @@ public enum PracticeWireV2 {
     private static func sumCagesSizes(_ difficulty: Difficulty) -> [Int] {
         switch difficulty {
         case .beginner: [6]
-        case .easy: [6, 9]
+        case .easy, .medium, .hard: [6, 9]
         default: []
         }
     }
@@ -720,6 +706,8 @@ public enum PracticeWireV2 {
         switch difficulty {
         case .beginner: [6]
         case .easy: [6, 7, 8]
+        case .medium: [8]
+        case .hard: [8, 9]
         default: []
         }
     }
@@ -730,6 +718,7 @@ public enum PracticeWireV2 {
         switch difficulty {
         case .beginner: [4, 5]
         case .easy: [4, 5, 6, 7]
+        case .medium: [6, 7]
         default: []
         }
     }
@@ -745,7 +734,14 @@ public enum PracticeWireV2 {
 
     // Both exposed Skyscrapers bands use legacy Beginner/Easy (4x4),
     // Hard (6x6) and Expert (7x7), not a synthetic 5x5 variant.
-    private static let skyscraperSizes = [4, 6, 7]
+    private static func skyscraperSizes(_ difficulty: Difficulty) -> [Int] {
+        switch difficulty {
+        case .beginner, .easy: [4, 6, 7]
+        case .medium: [4, 5, 7]
+        case .hard: [5, 6, 7]
+        case .expert: [7]
+        }
+    }
 
     private static func validSkyscraperClues(_ rows: [[Int]], _ columns: [[Int]], size: Int) -> Bool {
         guard rows.count == size, columns.count == size else { return false }
@@ -761,6 +757,7 @@ public enum PracticeWireV2 {
         switch difficulty {
         case .beginner: [4, 5]
         case .easy: [5, 6, 7]
+        case .medium, .hard: [6, 7]
         default: []
         }
     }
@@ -785,7 +782,7 @@ public enum PracticeWireV2 {
     private static func binary(_ request: Request, seed: UInt64) -> Response {
         guard request.inputs == nil else { return .rejected(.invalidInput) }
         // Actual calibrated sources: Beginner legacy 6/8, Medium legacy 10/12.
-        let sizes: [Int] = request.difficulty == .beginner ? [6, 8] : [10, 12]
+        let sizes: [Int] = request.difficulty == .beginner ? [6, 8] : (request.difficulty == .expert ? [12] : [10, 12])
         let puzzle: Puzzle?
         switch request.operation {
         case .generate:
@@ -795,7 +792,8 @@ public enum PracticeWireV2 {
                   sizes.contains(where: { $0 * $0 == entries.count }),
                   entries.allSatisfy({ $0.map { $0 == 0 || $0 == 1 } ?? true })
             else { return .rejected(.invalidInput) }
-            puzzle = CalibratedPuzzleGenerator.replay(kind: .takuzu, difficulty: request.difficulty, seed: seed)
+            puzzle = numericMemo.lookup(kind: .takuzu, band: request.difficulty, seed: seed)
+                ?? CalibratedPuzzleGenerator.replay(kind: .takuzu, difficulty: request.difficulty, seed: seed)
         }
         guard let puzzle, puzzle.kind == .takuzu, puzzle.difficulty == request.difficulty,
               request.operation == .generate || puzzle.seed == seed,
@@ -807,6 +805,7 @@ public enum PracticeWireV2 {
               zip(puzzle.givens, entries).allSatisfy({ $0 == nil || $0 == $1 }),
               entries.allSatisfy({ $0.map { $0 == 0 || $0 == 1 } ?? true })
         else { return .rejected(.invalidInput) }
+        numericMemo.remember(puzzle)
         return .accepted(request, seed: puzzle.seed, numeric: .init(size: puzzle.size, symbols: puzzle.symbols,
             target: nil, givens: puzzle.givens, regions: nil, inequalities: nil,
             rowClues: nil, columnClues: nil, dotLayout: nil, cages: nil, conflicts: Rules.conflicts(in: puzzle, entries: entries).sorted(),

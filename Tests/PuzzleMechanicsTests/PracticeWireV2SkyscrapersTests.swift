@@ -21,7 +21,7 @@ final class PracticeWireV2SkyscrapersTests: XCTestCase {
     }
 
     func testCalibratedRealCluesAndExactReplayInBothBands() throws {
-        XCTAssertEqual(Wire.Family.skyscrapers.supportedDifficulties, [.beginner, .easy])
+        XCTAssertEqual(Wire.Family.skyscrapers.supportedDifficulties, Difficulty.allCases)
         XCTAssertEqual(Wire.Family.skyscrapers.recipeVersion, CalibratedPuzzleGenerator.version)
         for band in [Difficulty.beginner, .easy] {
             var witness: Wire.Response?
@@ -136,9 +136,7 @@ final class PracticeWireV2SkyscrapersTests: XCTestCase {
     }
 
     func testRejectsInvalidInputsAndCallerClues() throws {
-        for band in [Difficulty.medium,.hard,.expert] {
-            XCTAssertEqual(Wire.execute(request(band, 1)).error, .unsupportedDifficulty)
-        }
+        XCTAssertEqual(Wire.Family.skyscrapers.supportedDifficulties,Difficulty.allCases)
         for count in [0, 9, 25, 64, 100] {
             XCTAssertEqual(Wire.execute(request(.beginner, 1, .evaluate, entries: Array(repeating: nil, count: count))).error, .invalidInput)
         }

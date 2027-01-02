@@ -22,7 +22,7 @@ final class PracticeWireV2BinaryPuzzleTests: XCTestCase {
     }
 
     func testActualCalibratedSizesAndBinaryInputSemantics() throws {
-        XCTAssertEqual(Wire.Family.binaryPuzzle.supportedDifficulties, [.beginner, .medium])
+        XCTAssertEqual(Wire.Family.binaryPuzzle.supportedDifficulties, [.beginner, .medium, .hard, .expert])
         XCTAssertEqual(Wire.Family.binaryPuzzle.recipeVersion, CalibratedPuzzleGenerator.version)
         // These witnessed roots in the existing calibrated generator cover
         // all four board sizes, including an advanced Medium accepted seed.
@@ -82,7 +82,7 @@ final class PracticeWireV2BinaryPuzzleTests: XCTestCase {
     }
 
     func testInvalidShapesAndSymbolsFailClosed() throws {
-        for band in [Difficulty.easy, .hard, .expert] {
+        for band in [Difficulty.easy] {
             XCTAssertEqual(Wire.execute(request(band, 1)).error, .unsupportedDifficulty)
         }
         for (band, validCounts) in [(Difficulty.beginner, [36, 64]), (.medium, [100, 144])] {
