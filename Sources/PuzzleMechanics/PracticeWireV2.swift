@@ -14,7 +14,7 @@ public enum PracticeWireV2 {
     private static let spatialMemo = AcceptedNumericPuzzleMemo(capacity: 8)
     private static let moveBoardMemo = AcceptedNumericPuzzleMemo(capacity: 8)
     public enum Family: String, Codable, CaseIterable, Sendable {
-        case magicSquare, knightsTour, relaySowing, millPlacement, sudoku, latinSquare, binaryPuzzle, futoshiki, skyscrapers, dots, jigsawSudoku, sumCages, numberPyramid, pretwa, dashGuti, terhuchu, tigerTrap, seedCapture, ringMaze, cageMath, nonogram, queens, lightUp, loneNumbers, pegSolitaire, sowing, storehouseSowing, towerOfHanoi, waterJugs, slidingTiles, pandiagonal, huntGraph, mapColouring, shapeFit, maze
+        case magicSquare, knightsTour, relaySowing, millPlacement, sudoku, latinSquare, binaryPuzzle, futoshiki, skyscrapers, dots, jigsawSudoku, sumCages, numberPyramid, pretwa, dashGuti, terhuchu, tigerTrap, seedCapture, ringMaze, cageMath, nonogram, queens, lightUp, loneNumbers, pegSolitaire, sowing, storehouseSowing, towerOfHanoi, waterJugs, slidingTiles, pandiagonal, huntGraph, mapColouring, shapeFit, maze, mineLogic
         // Exposed on-demand transport bands, not a claim that other engine
         // calibration or future expensive/prewarmed bands are impossible.
         public var supportedDifficulties: [Difficulty] {
@@ -26,7 +26,7 @@ public enum PracticeWireV2 {
             case .maze: CalibratedPuzzleGenerator.availableDifficulties(for: .maze)
             case .pegSolitaire, .sowing, .storehouseSowing, .towerOfHanoi, .waterJugs, .slidingTiles:
                 moveBoardKind.map(CalibratedPuzzleGenerator.availableDifficulties(for:)) ?? []
-            case .nonogram, .queens, .lightUp, .loneNumbers:
+            case .nonogram, .queens, .lightUp, .loneNumbers, .mineLogic:
                 markGridKind.map(CalibratedPuzzleGenerator.availableDifficulties(for:)) ?? []
             case .sudoku: [.beginner, .easy, .medium].filter {
                 CalibratedPuzzleGenerator.supports($0, for: .sudoku)
@@ -69,6 +69,7 @@ public enum PracticeWireV2 {
             case .queens: .queens
             case .lightUp: .lightUp
             case .loneNumbers: .loneNumbers
+            case .mineLogic: .mineLogic
             default: nil
             }
         }
@@ -83,7 +84,7 @@ public enum PracticeWireV2 {
         fileprivate var acceptsMoves: Bool { leapGame != nil || self == .tigerTrap || self == .huntGraph || moveBoardKind != nil }
         public var recipeVersion: Int {
             switch self {
-            case .magicSquare, .knightsTour, .sudoku, .latinSquare, .binaryPuzzle, .futoshiki, .skyscrapers, .dots, .jigsawSudoku, .sumCages, .cageMath, .nonogram, .queens, .lightUp, .loneNumbers, .pegSolitaire, .sowing, .storehouseSowing, .towerOfHanoi, .waterJugs, .slidingTiles, .mapColouring, .shapeFit, .maze: 2
+            case .magicSquare, .knightsTour, .sudoku, .latinSquare, .binaryPuzzle, .futoshiki, .skyscrapers, .dots, .jigsawSudoku, .sumCages, .cageMath, .nonogram, .queens, .lightUp, .loneNumbers, .pegSolitaire, .sowing, .storehouseSowing, .towerOfHanoi, .waterJugs, .slidingTiles, .mapColouring, .shapeFit, .maze, .mineLogic: 2
             case .pandiagonal: PandiagonalPracticeGenerator.recipeVersion
             case .huntGraph: HuntPracticeGenerator.recipeVersion
             case .numberPyramid: NumberPyramidGenerator.recipeVersion
@@ -326,7 +327,7 @@ public enum PracticeWireV2 {
         case .pegSolitaire, .sowing, .storehouseSowing, .towerOfHanoi, .waterJugs, .slidingTiles:
             guard let kind = request.family.moveBoardKind else { return .rejected(.invalidRequest) }
             return moveBoard(request, seed: seed, kind: kind)
-        case .nonogram, .queens, .lightUp, .loneNumbers:
+        case .nonogram, .queens, .lightUp, .loneNumbers, .mineLogic:
             guard let kind = request.family.markGridKind else { return .rejected(.invalidRequest) }
             return markGrid(request, seed: seed, kind: kind)
         case .sudoku:
@@ -575,6 +576,7 @@ public enum PracticeWireV2 {
         case .queens: sizes = [5, 6, 7, 8, 10]
         case .lightUp: sizes = [6, 7, 8, 10, 12]
         case .loneNumbers: sizes = [5, 6, 8, 10]
+        case .mineLogic: sizes = [5, 6]
         default: return .rejected(.invalidRequest)
         }
         let puzzle: Puzzle?
@@ -624,6 +626,13 @@ public enum PracticeWireV2 {
             else { return .rejected(.unavailable) }
             layout = walls; rows = nil; cols = nil
             lit = Rules.litCells(in: puzzle, entries: entries).sorted()
+        case .mineLogic:
+            guard let numbers=puzzle.layout,numbers.count==puzzle.cellCount,
+                  numbers.allSatisfy({(-1...8).contains($0)}),
+                  zip(numbers,puzzle.givens).allSatisfy({$0 == -1 ? $1 == nil : $1 == 0}),
+                  puzzle.rowClues.isEmpty,puzzle.columnClues.isEmpty
+            else{return .rejected(.unavailable)}
+            layout=numbers;rows=nil;cols=nil;lit=nil
         case .loneNumbers:
             guard let numbers = puzzle.layout, numbers.count == puzzle.cellCount,
                   numbers.allSatisfy({ (1...puzzle.size).contains($0) }),
@@ -1099,12 +1108,12 @@ public enum PracticeWireV2 {
                 Set(object.keys).isSubset(of: !request.family.acceptsMoves ? fields : fields.union(["moves"])),
                 (object["moves"] == nil || (request.family.acceptsMoves &&
                     (object["moves"] as? [[String: Any]])?.allSatisfy({ Set($0.keys) == ["from", "to"] }) == true)) {
-            // Before V2 admitted these two V1 family names, any request
+            // Before V2 admitted these family names, any request
             // using them on this ABI was rejected as invalidRequest. Keep
             // the existing wrong-schema wire response byte-for-byte while
             // admitting only explicitly versioned V2 requests.
             if request.schemaVersion != schemaVersion,
-               request.family == .pandiagonal || request.family == .huntGraph {
+               [.pandiagonal,.huntGraph,.mineLogic].contains(request.family) {
                 response = .rejected(.invalidRequest)
             } else {
                 response = execute(request)

@@ -31,6 +31,7 @@
     "TigerTrap.swift",
     "SeedCapture.swift",
     "RingMaze.swift",
+    "MineLogic.swift",
     "MoveDifficultyProof.swift",
     "Moves.swift",
     "Nonogram.swift",

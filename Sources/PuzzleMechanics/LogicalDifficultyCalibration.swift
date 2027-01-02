@@ -202,7 +202,7 @@ public enum LogicalDifficultyCalibration {
     public static let instrumentedFamilies: Set<PuzzleKind> = [
         .sudoku, .latinSquare, .futoshiki, .kropki, .jigsawSudoku, .skyscrapers, .sumCages, .cageMath,
         .queens, .mapColouring, .takuzu, .nonogram, .lightUp, .loneNumbers, .magicSquare, .knightsTour,
-        .maze, .shapeFit, .pegSolitaire, .sowing, .storehouseSowing, .towerOfHanoi, .waterJugs, .slidingTiles,
+        .maze, .shapeFit, .pegSolitaire, .sowing, .storehouseSowing, .towerOfHanoi, .waterJugs, .slidingTiles, .mineLogic,
     ]
 
     private typealias Mask = UInt64
@@ -333,7 +333,7 @@ public enum LogicalDifficultyCalibration {
                 check = { colours in colours.count == graph.count && edges.allSatisfy { colours[$0.0] != colours[$0.1] } }
                 return
             }
-            if [.takuzu, .nonogram, .lightUp, .loneNumbers].contains(p.kind) {
+            if [.takuzu, .nonogram, .lightUp, .loneNumbers, .mineLogic].contains(p.kind) {
                 guard p.givens.allSatisfy({ $0 == nil || $0 == 0 || $0 == 1 }),
                       p.solution.allSatisfy({ $0 == 0 || $0 == 1 }) else { return nil }
                 n = 2; units = []
@@ -370,6 +370,20 @@ public enum LogicalDifficultyCalibration {
                     }
                     combinedRule = Self.binaryRule { LightUp.propagate(board, &$0) }
                     check = { LightUp.isValidSolution(n: size, $0.map { $0 - 1 }, layout: layout) }
+                case .mineLogic:
+                    guard let layout = p.layout, layout.count == size*size,
+                          layout.allSatisfy({ (-1...8).contains($0) }),
+                          p.givens.indices.allSatisfy({ (layout[$0] != MineLogic.open) ? p.givens[$0] == 0 : true }) else { return nil }
+                    let board = MineLogic.Board(n: size, layout: layout)
+                    directRule = Self.binaryRule { grid in
+                        switch MineLogic.next(board, grid, pairs: false) {
+                        case .contradiction?: return false
+                        case .deduce(let d)?: grid[d.cell] = d.mine ? 1 : 0; return true
+                        case nil: return true
+                        }
+                    }
+                    combinedRule = Self.binaryRule { MineLogic.propagate(board, &$0) }
+                    check = { MineLogic.isValidSolution(n: size, $0.map { $0 - 1 }, layout: layout) }
                 case .loneNumbers:
                     guard let numbers = p.layout, numbers.count == size*size, size >= 3 else { return nil }
                     directRule = Self.binaryRule { Self.loneStep(&$0, size: size, numbers: numbers, combined: false) }

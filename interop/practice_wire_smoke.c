@@ -721,8 +721,8 @@ int main(int argc,char **argv) {
             FILE *fixture=fopen(sidecar,"wb");assert(fixture!=NULL);assert(fwrite(a,1,n,fixture)==n);assert(fclose(fixture)==0);
         }
     }
-    const char *mark_families[]={"nonogram","queens","lightUp","loneNumbers"};
-    const char *mark_bands[]={"beginner","beginner","easy","easy"};
+    const char *mark_families[]={"nonogram","queens","lightUp","loneNumbers","mineLogic","mineLogic"};
+    const char *mark_bands[]={"beginner","beginner","easy","easy","beginner","easy"};
     for(size_t i=0;i<sizeof mark_families/sizeof mark_families[0];i++){
         char mark_request[4096];
         int length=snprintf(mark_request,sizeof mark_request,
@@ -740,7 +740,7 @@ int main(int argc,char **argv) {
             FILE *fixture=fopen(sidecar,"wb");assert(fixture!=NULL);assert(fwrite(a,1,n,fixture)==n);assert(fclose(fixture)==0);
         }
     }
-    puts("Four shared mark-grid C ABI witnesses: answer-free deterministic bytes.");
+    puts("Six shared mark-grid C ABI witnesses: answer-free deterministic bytes.");
     const char *move_families[]={"pegSolitaire","sowing","storehouseSowing","towerOfHanoi","waterJugs","slidingTiles"};
     for(size_t i=0;i<sizeof move_families/sizeof move_families[0];i++){
         char move_request[4096];

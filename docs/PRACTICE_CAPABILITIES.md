@@ -117,3 +117,14 @@ can call these same primitives through the existing V2 ABI. No separate
 placement solver or answer is needed. The C smoke can exercise public
 accepted boards without Swift/Android UI or a private solution:
 `python tools/spatial-input-c-smoke.py /path/to/libPuzzleMechanicsC.so`.
+
+Mine Logic adds two mechanically qualified preview bands through the existing
+mark-grid V2 input route. It publishes only actual visible numbers, fixed
+cells, player-mark conflicts and completion; the solution and logical
+deduction state stay internal. Product admission remains separate (no public
+release implied). The historical seed generator and calibrated recipe remain
+compatible with the original product implementation.
+Exercise both exact Mine Logic bands against the built C library:
+`python tools/mine-logic-c-smoke.py /path/to/libPuzzleMechanicsC.so`.
+The standard C/JNI smoke also compares both real generation/replay byte
+fixtures against the same engine.

@@ -94,6 +94,7 @@ public enum PuzzleGenerator {
         case .lightUp: return LightUp.generate(difficulty: difficulty, seed: seed)
         case .loneNumbers: return LoneNumbers.generate(difficulty: difficulty, seed: seed)
         case .slidingTiles: return SlidingTiles.generate(difficulty: difficulty, seed: seed)
+        case .mineLogic: return MineLogic.generate(difficulty:difficulty,seed:seed)
         }
     }
 }
@@ -174,6 +175,10 @@ public enum PuzzleValidator {
         case .knightsTour: rulesOK = KnightsTour.isValidSolution(n: n, p.solution)
         case .storehouseSowing: rulesOK = StorehouseSowing.isWellFormed(p)
         case .towerOfHanoi: rulesOK = TowerOfHanoi.isWellFormed(p)
+        case .mineLogic:
+            let layout = p.layout ?? []
+            rulesOK = MineLogic.isValidSolution(n: n, p.solution, layout: layout)
+                && p.givens.indices.allSatisfy { (p.givens[$0] != nil) == (layout[$0] != MineLogic.open) && (p.givens[$0] ?? 0) == 0 }
         case .slidingTiles: rulesOK = SlidingTiles.isWellFormed(p)
         case .waterJugs: rulesOK = WaterJugs.isWellFormed(p)
         case .skyscrapers:
@@ -237,6 +242,7 @@ public enum PuzzleValidator {
         case .knightsTour: count = KnightsTour.countSolutions(n: n, grid: p.givens.map { $0 ?? 0 })
         case .storehouseSowing: count = rulesOK && StorehouseSowing.isSolvable(p) ? 1 : 0
         case .towerOfHanoi: count = rulesOK && TowerOfHanoi.isSolvable(p) ? 1 : 0
+        case .mineLogic: count = rulesOK ? MineLogic.countSolutions(MineLogic.board(p)) : 0
         case .slidingTiles: count = rulesOK ? 1 : 0
         case .waterJugs: count = rulesOK && WaterJugs.isSolvable(p) ? 1 : 0
         case .skyscrapers:
@@ -292,6 +298,8 @@ public enum PuzzleValidator {
                 logicOK = CageMath.solvableByLogic(n: n, grid: p.givens.map { $0 ?? 0 }, cages: p.cages ?? [])
             case .lightUp:
                 logicOK = LightUp.solvableByLogic(LightUp.board(p))
+            case .mineLogic:
+                logicOK = MineLogic.solves(MineLogic.board(p), depth: MineLogic.depth(for: p.calibratedRecipe?.sourceDifficulty ?? p.difficulty))
             case .loneNumbers:
                 logicOK = LoneNumbers.solvableByLogic(n: n, numbers: p.layout ?? [])
             case .knightsTour:
@@ -348,6 +356,7 @@ public enum Rules {
         case .cageMath: CageMath.conflicts(in: p, entries: entries)
         case .lightUp: LightUp.conflicts(in: p, entries: entries)
         case .loneNumbers: LoneNumbers.conflicts(in: p, entries: entries)
+        case .mineLogic: MineLogic.conflicts(in:p,entries:entries)
         // Every move the board accepts is legal, so a move-based position never breaks a rule.
         case .pegSolitaire, .sowing, .storehouseSowing, .towerOfHanoi, .waterJugs, .slidingTiles: []
         }
@@ -361,7 +370,7 @@ public enum Rules {
         // Mazes, move puzzles, shape fitting, maps, tours, light up and lone numbers have no lines to complete.
         switch p.kind {
         case .maze, .pegSolitaire, .shapeFit, .sowing, .mapColouring, .knightsTour, .storehouseSowing, .towerOfHanoi, .waterJugs,
-             .lightUp, .loneNumbers, .slidingTiles: return []
+             .lightUp, .loneNumbers, .mineLogic, .slidingTiles: return []
         default: break
         }
         var groups = (0..<n).map { r in (0..<n).map { r * n + $0 } }

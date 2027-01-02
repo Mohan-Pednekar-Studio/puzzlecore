@@ -14,7 +14,7 @@ final class SharedBoardOutcomeTests:XCTestCase {
             }
             let exact=p.solution.map(Optional.some)
             XCTAssertTrue(BoardOutcome.isComplete(in:p,entries:exact,mazeEdges:[],movesMade:0),"\(kind)")
-            if [.nonogram,.queens,.lightUp,.loneNumbers].contains(kind){
+            if [.nonogram,.queens,.lightUp,.loneNumbers,.mineLogic].contains(kind){
                 let marked=p.solution.indices.map { p.givens[$0] ?? (p.solution[$0]==1 ? 1 : nil) }
                 XCTAssertTrue(BoardOutcome.isComplete(in:p,entries:marked,mazeEdges:[],movesMade:0))
             }

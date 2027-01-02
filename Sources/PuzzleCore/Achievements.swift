@@ -256,7 +256,7 @@ public enum Achievements {
             return open * 6
         case .takuzu, .loneNumbers:
             return open * 2.5
-        case .nonogram, .lightUp:
+        case .nonogram, .lightUp, .mineLogic:
             return Double(puzzle.cellCount) * 2.5
         case .queens:
             return Double(puzzle.size) * 15
