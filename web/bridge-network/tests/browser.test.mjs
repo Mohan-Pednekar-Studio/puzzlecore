@@ -75,7 +75,16 @@ test('real Chromium: native visible edge/count controls, compact traversal, keyb
     await control(p,'Single').tap();await ready(p);assert.equal(await current(p).textContent(),label(0,1));
     await control(p,'Clear').tap();await ready(p);assert.equal(await current(p).textContent(),label(0,0));
     await control(p,'Undo').tap();await ready(p);assert.equal(await current(p).textContent(),label(0,1));
+    const beforeRestart=requests.filter(r=>r.operation==='restart').length;
+    p.once('dialog',dialog=>dialog.dismiss());
+    await control(p,'Restart').tap();await ready(p);
+    assert.equal(await current(p).textContent(),label(0,1));
+    assert.match(await p.getByRole('status').textContent(),/Restart cancelled/);
+    assert.equal(requests.filter(r=>r.operation==='restart').length,beforeRestart);
+    assert(await control(p,'Double').isEnabled(),'cancel did not fence the board');
+    p.once('dialog',dialog=>dialog.accept());
     await control(p,'Restart').tap();await ready(p);assert.equal(await current(p).textContent(),label(0,0));
+    assert.equal(requests.filter(r=>r.operation==='restart').length,beforeRestart+1);
     const lost=await ctx.newPage();lost.on('pageerror',e=>errors.push(e.message));
     await lost.goto(url+'?slot=lost&lost=1');await ready(lost);
     await control(lost,'Double').tap();await ready(lost);

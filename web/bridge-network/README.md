@@ -28,8 +28,13 @@ rendered only after measuring nonoverlapping actual midpoint targets and clue
 disks; candidate crossings may coincide at any scale. Compact view always
 has ordinary Previous/Next traversing every edge, no hidden edge buttons.
 Keyboard arrows on direct visible controls and native keyboard/touch buttons
-are supported. The consumer can wrap restart confirmation within its action
-policy before durable commit.
+are supported. Visible Restart uses a native browser confirmation by default.
+Consumers may inject `confirmRestart(snapshot) -> boolean | Promise<boolean>`
+for a visible equivalent. Only exact true for the same live observation invokes
+controller.restart; cancellation, dismissal, rejected confirmation, stale or
+destroyed mount never invokes CAS or fences progress. Do not represent UI
+cancellation as a false CAS receipt. Confirmation is serialized with visible
+controls, and a new controller observation invalidates an older dialog.
 
 Test command from repo root (existing native C library required):
 ```

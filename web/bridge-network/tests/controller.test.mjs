@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createBridgeNetworkController} from '../controller.mjs';
-import {supportsDirectControls} from '../view.mjs';
+import {supportsDirectControls,confirmBridgeRestart} from '../view.mjs';
 import {hostWire} from './host-wire.mjs';
 const identity={recipeVersion:1,difficulty:'beginner',seed:'42'}, occurrence='test:bridge:one';
 const config=(extra={})=>({identity,occurrence,request:hostWire,commit:()=>true,...extra});
@@ -107,4 +107,28 @@ test('full4096 actual history and strict caller identity/history snapshots',asyn
   const row=[0,1];Object.defineProperty(row,'1',{get(){reads++;return 1;}});
   assert.throws(()=>createBridgeNetworkController(config({history:[row]})),TypeError);assert.equal(reads,0);
   assert.throws(()=>createBridgeNetworkController(config({identity:{...identity,seed:'42\n'}})),TypeError);
+});
+
+test('restart confirmation is a UI preflight: cancel, stale/destroyed, ABA and exact one true commit',async()=>{
+  let saves=0,saved=[];
+  const c=createBridgeNetworkController(config({commit:({previous,next})=>{
+    assert.deepEqual(previous,saved);saved=next;saves++;return true;
+  }}));
+  await c.open();await c.setCount(2);
+  const prior=c.current,version=c.observationVersion;
+  for(const confirm of [()=>false,()=>undefined,()=>{throw Error('cancelled');}]){
+    assert.equal(await confirmBridgeRestart({controller:c,confirm,isCurrent:()=>true}),null);
+    assert.deepEqual(c.current,prior);assert.equal(c.observationVersion,version);
+    assert.equal(c.reloadReason,null);assert.equal(saves,1);
+  }
+  let resolveDialog,alive=true;
+  const destroyed=confirmBridgeRestart({controller:c,confirm:()=>new Promise(r=>{resolveDialog=r;}),isCurrent:()=>alive});
+  alive=false;resolveDialog(true);assert.equal(await destroyed,null);assert.equal(saves,1);
+  const stale=confirmBridgeRestart({controller:c,confirm:()=>new Promise(r=>{resolveDialog=r;}),isCurrent:()=>true});
+  await c.setCount(1);await c.undo();
+  assert.deepEqual(c.current,prior);assert.notEqual(c.observationVersion,version);
+  resolveDialog(true);assert.equal(await stale,null);assert.equal(saves,3);assert.equal(c.reloadReason,null);
+  const result=await confirmBridgeRestart({controller:c,confirm:()=>true,isCurrent:()=>true});
+  assert.deepEqual(result.board.counts,Array(result.board.edges.length).fill(0));
+  assert.deepEqual(saved,[]);assert.equal(saves,4);assert.equal(c.reloadReason,null);
 });

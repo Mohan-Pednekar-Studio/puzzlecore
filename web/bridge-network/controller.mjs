@@ -124,7 +124,7 @@ export function createBridgeNetworkController({request,identity,occurrence,histo
      typeof occurrence!=='string'||!occurrence.trim()||!initialHistory)
     throw new TypeError('Exact Bridge Network identity, occurrence, history, transport and commit are required.');
   const key=Object.freeze({family,schemaVersion,...immutableIdentity});
-  let accepted=initialHistory,scene=null,focused=null,busy=false,reloadReason=null;
+  let accepted=initialHistory,scene=null,focused=null,busy=false,reloadReason=null,observationVersion=0n;
   const ensureWritable=()=>{if(reloadReason)fail('reloadRequired');};
   const snap=()=>scene===null?null:clone({board:scene,focusedEdgeID:focused});
   function choose(id){
@@ -183,17 +183,19 @@ export function createBridgeNetworkController({request,identity,occurrence,histo
       reloadReason='commitUnknown';fail(reloadReason);
     }
     if(receipt!==true){reloadReason=receipt===false?'commitRejected':'commitUnknown';fail(reloadReason);}
-    accepted=next;scene=replay;
+    accepted=next;scene=replay;observationVersion++;
     return snap();
   }
   const focusAction=fn=>{if(busy)fail('busy');return fn();};
   return Object.freeze({
     get current(){return snap();},get history(){return clone(accepted);},
     get reloadReason(){return reloadReason;},
+    // Ephemeral observation token for a confirmation dialog, not a persisted revision.
+    get observationVersion(){return observationVersion;},
     open:()=>exclusive(async()=>{
       ensureWritable();
       const next=await wire('open',{history:accepted},accepted);
-      scene=next; if(focused===null)focused=scene.edges[0].id;
+      scene=next;observationVersion++; if(focused===null)focused=scene.edges[0].id;
       return snap();
     }),
     focus:id=>focusAction(()=>choose(id)),

@@ -34,9 +34,25 @@ const messages={moveUnavailable:'That move is unavailable.',busy:'Please wait fo
   commitRejected:'Your progress changed elsewhere. This move was not saved. Reload before continuing.',
   commitUnknown:'Save outcome unknown. Reload authoritative progress before continuing.',
   reloadRequired:'Reload authoritative progress before continuing.'};
-export function mountBridgeNetwork({root,controller}){
+/** Confirmation is a UI preflight, never a false CAS receipt. An old
+ * dialog cannot restart a later observation (even if its history returns
+ * to the same bytes), and a destroyed mount cannot emit a mutation. The
+ * normal mount serializes this call with every other visible action. */
+export async function confirmBridgeRestart({controller,confirm,isCurrent}){
+  const current=controller.current,version=controller.observationVersion;
+  if(!isCurrent()||controller.reloadReason||!current?.board.canUndo)return null;
+  let approved;
+  try{approved=await confirm(current);}catch{return null;}
+  if(approved!==true||!isCurrent()||controller.reloadReason||
+     controller.observationVersion!==version)return null;
+  return controller.restart();
+}
+export function mountBridgeNetwork({root,controller,confirmRestart}){
   if(!root?.ownerDocument||!controller)throw new TypeError('Root and controller are required.');
-  const doc=root.ownerDocument,host=set(el(doc,'section'),{'aria-label':'Bridge Network',class:'pc-bridge','aria-busy':'true'});
+  const doc=root.ownerDocument;
+  if(confirmRestart!==undefined&&typeof confirmRestart!=='function')throw new TypeError('confirmRestart must be a function.');
+  const confirm=confirmRestart??(()=>doc.defaultView?.confirm('Restart this puzzle? Your progress on this puzzle will be cleared.')===true);
+  const host=set(el(doc,'section'),{'aria-label':'Bridge Network',class:'pc-bridge','aria-busy':'true'});
   const heading=el(doc,'h2','Connect every island');
   const instructions=el(doc,'p','Choose a bridge, then clear it or draw one or two. Connect every island and match the numbered clues.');
   const live=set(el(doc,'p','Preparing puzzle…'),{role:'status','aria-live':'polite','aria-atomic':'true',tabindex:'-1'});
@@ -131,7 +147,7 @@ export function mountBridgeNetwork({root,controller}){
     }
     const history=set(el(doc,'div'),{class:'pc-bridge-controls',role:'group','aria-label':'History'});
     history.append(button('Undo','undo','Undo',()=>controller.undo(),!!controller.reloadReason||!board.canUndo),
-      button('Restart','restart','Restart',()=>controller.restart(),!!controller.reloadReason||!board.canUndo));
+      button('Restart','restart','Restart',()=>confirmBridgeRestart({controller,confirm,isCurrent:()=>!removed}),!!controller.reloadReason||!board.canUndo));
     content.replaceChildren(boardHost,currentLabel,navigation,countControls,history);
     // Without responsive size observation, stay in the safe sequential mode.
     if(typeof doc.defaultView?.ResizeObserver==='function'){
@@ -143,7 +159,10 @@ export function mountBridgeNetwork({root,controller}){
     if(pending||removed)return;
     pending=true;host.setAttribute('aria-busy','true');
     try{
-      current=await action();render();
+      const next=await action();
+      if(next===null){live.textContent='Restart cancelled.';return;}
+      if(removed)return;
+      current=next;render();
       live.textContent=messages[controller.reloadReason]??(current.board.solved?'Network complete.':edgeLabel(current.board,current.focusedEdgeID));
     }catch(error){
       if(controller.reloadReason&&current)render();
