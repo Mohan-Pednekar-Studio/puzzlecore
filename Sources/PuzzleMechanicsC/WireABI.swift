@@ -63,6 +63,19 @@ public func practiceCheckV1Handle(
                maximumRequestBytes: PracticeCheckV1.maximumRequestBytes, handler: PracticeCheckV1.handle)
 }
 
+/// Separate picture-piece local practice; existing wire and catalog bytes unchanged.
+@_cdecl("picture_jigsaw_wire_v1_handle")
+public func pictureJigsawWireV1Handle(
+    _ request: UnsafePointer<UInt8>?,
+    _ requestBytes: UInt32,
+    _ response: UnsafeMutablePointer<UInt8>?,
+    _ responseCapacity: UInt32,
+    _ responseBytes: UnsafeMutablePointer<UInt32>?
+) -> Int32 {
+    handleWire(request, requestBytes, response, responseCapacity, responseBytes,
+               maximumRequestBytes: PictureJigsawWireV1.maximumRequestBytes, handler: PictureJigsawWireV1.handle)
+}
+
 /// Request-free, read-only versioned mechanical capability inventory.
 /// The caller owns the count and buffer exactly as for the existing wires.
 @_cdecl("practice_capabilities_v1_read")

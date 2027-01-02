@@ -62,6 +62,14 @@ int32_t practice_check_v1_handle(const uint8_t *request,
                                  uint32_t response_capacity,
                                  uint32_t *response_bytes);
 
+/* Separate local picture-piece practice, same caller-owned bounded buffers.
+ * The existing wire schemas/capability inventory are not changed. */
+int32_t picture_jigsaw_wire_v1_handle(const uint8_t *request,
+                                       uint32_t request_bytes,
+                                       uint8_t *response,
+                                       uint32_t response_capacity,
+                                       uint32_t *response_bytes);
+
 /* Request-free catalog. Same caller-owned response contract and status
  * values, 65536-byte bound, deterministic schema-1 metadata only.
  * Does not admit a product, platform, puzzle, or player action. */

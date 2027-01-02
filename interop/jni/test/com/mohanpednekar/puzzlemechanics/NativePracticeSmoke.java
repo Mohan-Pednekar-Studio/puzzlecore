@@ -55,8 +55,36 @@ public final class NativePracticeSmoke {
         check(json(PuzzleMechanicsNative.handlePracticeV2(req)).contains("\"error\""),"existing V2 rejects Check");
         System.out.println("Cage Math true Check JNI: exact C parity, bounded ownership, confirmed removal.");
     }
+    private static void checkPictureJigsaw(String fixture) throws Exception {
+        String identity="\"schemaVersion\":1,\"family\":\"pictureJigsaw\",\"recipeVersion\":1,\"difficulty\":\"easy\",\"seed\":\"42\"";
+        byte[] generate=("{"+identity+",\"operation\":\"generate\"}").getBytes(StandardCharsets.UTF_8);
+        byte[] original=generate.clone(), direct=Files.readAllBytes(Paths.get(fixture+".picture-jigsaw"));
+        byte[] board=PuzzleMechanicsNative.handlePictureJigsawV1(generate);
+        check(Arrays.equals(board,direct) && Arrays.equals(original,generate),"picture jigsaw C/JNI and input ownership");
+        String visible=json(board);
+        check(visible.contains("\"placements\":[]")&&!visible.contains("\"solution\""),"public image fragment geometry");
+        java.util.regex.Matcher piece=java.util.regex.Pattern
+            .compile("\\\"id\\\":0,\\\"imageOrigin\\\":\\{\\\"x\\\":([0-9]+),\\\"y\\\":([0-9]+)\\},\\\"initialQuarterTurns\\\":([0-3])")
+            .matcher(visible);
+        check(piece.find(),"public image crop and tray rotation");
+        int x=Integer.parseInt(piece.group(1)),y=Integer.parseInt(piece.group(2)),turn=Integer.parseInt(piece.group(3));
+        String placement="{\"pieceID\":0,\"cell\":"+(y/1000*4+x/1000)+",\"quarterTurns\":"+((4-turn)%4)+"}";
+        byte[] changed=PuzzleMechanicsNative.handlePictureJigsawV1(("{"+identity+",\"operation\":\"place\",\"placements\":[],\"placement\":"+placement+"}").getBytes(StandardCharsets.UTF_8));
+        check(Arrays.equals(changed,Files.readAllBytes(Paths.get(fixture+".picture-jigsaw.place"))),"direct C placement parity");
+        check(json(changed).contains("\"canUndo\":true"),"real accepted placement");
+        byte[] undone=PuzzleMechanicsNative.handlePictureJigsawV1(("{"+identity+",\"operation\":\"undo\",\"placements\":["+placement+"]}").getBytes(StandardCharsets.UTF_8));
+        check(Arrays.equals(board,undone),"exact undo to generated root");
+        board[0]^=1;
+        check(Arrays.equals(direct,PuzzleMechanicsNative.handlePictureJigsawV1(generate)),"independent response ownership");
+        check(json(PuzzleMechanicsNative.handlePictureJigsawV1(new byte[4097])).contains("\"requestTooLarge\""),"bounded request");
+        try { PuzzleMechanicsNative.handlePictureJigsawV1(null);throw new AssertionError("null accepted"); }
+        catch(NullPointerException expected) {}
+        check(json(PuzzleMechanicsNative.handlePracticeV2(generate)).contains("\"error\""),"old practice route remains distinct");
+        System.out.println("Picture-piece jigsaw JNI: exact C byte parity, legal placement, undo and bounded ownership.");
+    }
     public static void main(String[] args) throws Exception {
         check(args.length==1,"C fixture path");
+        checkPictureJigsaw(args[0]);
         byte[] catalog=PuzzleMechanicsNative.readPracticeCapabilitiesV1();
         byte[] directCatalog=Files.readAllBytes(Paths.get(args[0]+".capabilities"));
         check(Arrays.equals(catalog,directCatalog),"capability C/JNI byte parity");
