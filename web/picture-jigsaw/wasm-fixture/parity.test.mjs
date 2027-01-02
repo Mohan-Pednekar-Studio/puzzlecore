@@ -5,15 +5,23 @@ import {readFileSync, writeFileSync, mkdtempSync, openSync, closeSync, rmSync} f
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import test from 'node:test';
-import {hostWire,witness as expectedPlacement} from '../tests/host-wire.mjs';
+import {fileURLToPath} from 'node:url';
+import {spawnSync} from 'node:child_process';
+import {witness as expectedPlacement} from '../tests/host-wire.mjs';
 
 test('actual WASI wire bytes match the independent native C ABI', async () => {
   const wasmFile=process.env.PUZZLECORE_WASI_BINARY;
   assert.ok(wasmFile,'Set PUZZLECORE_WASI_BINARY to the built fixture WASM');
+  assert.ok(process.env.PUZZLECORE_HOST_LIBRARY,'Set PUZZLECORE_HOST_LIBRARY to the built native C ABI');
+  const script=fileURLToPath(new URL('../tests/host-wire.py',import.meta.url));
   const requests=[], expected=[];
   const compare=text=>{
     const raw=typeof text==='string'?text:JSON.stringify(text);
-    const body=hostWire(raw);
+    const native=spawnSync('python3',[script],{input:raw+'\n',timeout:10000,maxBuffer:131072});
+    assert.equal(native.status,0,native.error?.message??native.stderr?.toString());
+    assert.equal(native.stdout.at(-1),10,'native wire fixture must delimit its byte response');
+    // Remove exactly the test transport delimiter, not arbitrary whitespace.
+    const body=new TextDecoder('utf-8',{fatal:true}).decode(native.stdout.subarray(0,-1));
     requests.push(raw);expected.push(body);
     return JSON.parse(body);
   };
@@ -59,9 +67,13 @@ test('actual WASI wire bytes match the independent native C ABI', async () => {
       const wasi=new WASI({version:'preview1',args:['proof'],env:{},preopens:{},returnOnExit:true,stdin,stdout,stderr:2});
       const instance=await WebAssembly.instantiate(await WebAssembly.compile(bytes),wasi.getImportObject());
       assert.equal(wasi.start(instance),0);
-      const responses=readFileSync(output,'utf8').trimEnd().split('\n');
+      const actualBytes=readFileSync(output);
+      const responses=new TextDecoder('utf-8',{fatal:true}).decode(actualBytes).split('\n');
+      assert.equal(responses.pop(),'','WASI fixture must delimit its final response');
       assert.equal(responses.length,70);
       assert.deepEqual(responses,expected);
+      assert.ok(actualBytes.equals(Buffer.from(expected.join('\n')+'\n','utf8')),
+        'native C and WASI JSON bytes and transport delimiters differ');
       console.log('ACTUAL WASI byte-identical native C / WASM responses:',responses.length);
       console.log('WASM_SHA256='+createHash('sha256').update(bytes).digest('hex'));
     } finally { closeSync(stdin);closeSync(stdout); }
