@@ -55,11 +55,16 @@ public final class ClueLoopClient {
    vertices=tuples(b.get("vertices"),16,"x","y",0,3);
    for(int i=0;i<16;i++)require(vertices.get(i).get(0)==i%4&&vertices.get(i).get(1)==i/4,"Invalid vertex projection");
    edges=tuples(b.get("edges"),24,"from","to",0,15);
-   Set<String> pairs=new HashSet<String>();
-   for(List<Integer> e:edges){
-    int from=e.get(0),to=e.get(1);List<Integer> a=vertices.get(from),z=vertices.get(to);
-    require(Math.abs(a.get(0)-z.get(0))+Math.abs(a.get(1)-z.get(1))==1,"Invalid edge projection");
-    require(pairs.add(Math.min(from,to)+":"+Math.max(from,to)),"Duplicate edge projection");
+   // V1 identity is literal and oriented: row-major horizontal IDs,
+   // followed by row-major vertical IDs. An equivalent geometric permutation
+   // is not the same input/replay identity.
+   int horizontalCount=(rows+1)*columns,vertexColumns=columns+1;
+   for(int id=0;id<edges.size();id++){
+    boolean h=id<horizontalCount;
+    int from=h?(id/columns)*vertexColumns+id%columns:id-horizontalCount;
+    int to=from+(h?1:vertexColumns);
+    List<Integer> e=edges.get(id);
+    require(e.get(0)==from&&e.get(1)==to,"Literal edge identity mismatch");
    }
    List<?> raw=array(b.get("cells"),9,9);ArrayList<List<Integer>> cellList=new ArrayList<List<Integer>>();
    for(int i=0;i<9;i++){Map<?,?> item=object(raw.get(i));keys(item,"id","edges");require(integer(item.get("id"),0,8)==i,"Cell ID mismatch");List<Integer> sides=ints(item.get("edges"),4,4,0,23,false,true);int row=i/columns,col=i%columns;
@@ -71,9 +76,12 @@ public final class ClueLoopClient {
    clueConflicts=ints(b.get("clueConflicts"),0,9,0,8,false,true);vertexConflicts=ints(b.get("vertexConflicts"),0,16,0,15,false,true);
    solved=bool(b.get("solved"));canUndo=bool(b.get("canUndo"));
    for(int id:clueConflicts)require(clues.get(id)!=null,"Conflict references missing clue");
-   for(int i=0;i<24;i++)if(fixed.get(i)!=UNSET)require(fixed.get(i).equals(marks.get(i))&&!editableEdgeIDs.contains(i),"Fixed projection mismatch");
-   require(!solved||editableEdgeIDs.isEmpty(),"Solved board exposes editing");
-   require(record.history.size()<MAX_HISTORY||editableEdgeIDs.isEmpty(),"Full history exposes editing");
+   ArrayList<Integer> expectedEditable=new ArrayList<Integer>();
+   for(int i=0;i<24;i++){
+    if(fixed.get(i)!=UNSET)require(fixed.get(i).equals(marks.get(i)),"Fixed projection mismatch");
+    else if(!solved&&record.history.size()<MAX_HISTORY)expectedEditable.add(i);
+   }
+   require(editableEdgeIDs.equals(expectedEditable),"Incomplete or reordered editable projection");
    require(canUndo==!record.history.isEmpty(),"Undo/history mismatch");
   }
   public boolean samePuzzle(Board other){

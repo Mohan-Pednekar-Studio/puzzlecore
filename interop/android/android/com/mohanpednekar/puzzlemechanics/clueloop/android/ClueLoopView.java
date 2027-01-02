@@ -101,7 +101,7 @@ public final class ClueLoopView extends LinearLayout {
   RadioButton b=new RadioButton(c);b.setId(View.generateViewId());b.setText(labels.text(key));b.setMinHeight(dp(48));b.setMinWidth(dp(48));b.setOnClickListener(v->{if(!busy&&!confirming)mark=value;else restoreMode();});b.setTag(value);return b;
  }
  private void restoreMode(){for(int i=0;i<modes.getChildCount();i++){View b=modes.getChildAt(i);if(Integer.valueOf(mark).equals(b.getTag()))modes.check(b.getId());}}
- private Button button(Context c,String key,Runnable action){Button b=new Button(c);b.setText(labels.text(key));b.setMinHeight(dp(48));b.setOnClickListener(v->action.run());return b;}
+ private Button button(Context c,String key,Runnable action){Button b=new Button(c);b.setText(labels.text(key));b.setMinHeight(dp(48));b.setMinWidth(dp(48));b.setOnClickListener(v->action.run());return b;}
  /** Call on UI thread. Does not replace a different existing puzzle. */
  public void openOrCreate(Identity identity){
   if(busy||confirming)return;

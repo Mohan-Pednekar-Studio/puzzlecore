@@ -27,6 +27,7 @@ public final class ClueLoopNativeWitness {
  }
  static byte[] bytes(String value){return value.getBytes(StandardCharsets.UTF_8);}
  static String raw(byte[] bytes){return new String(bytes,StandardCharsets.UTF_8);}
+ static String replaceExact(String data,String old,String next){check(data.contains(old),"Missing actual fixture field: "+old);return data.replace(old,next);}
  public static void main(String[] args)throws Exception{
   ClueLoopClient client=new ClueLoopClient();client.checkCapabilities();
   StringBuilder a=new StringBuilder("[");
@@ -104,6 +105,15 @@ public final class ClueLoopNativeWitness {
   reject(()->unknown.generate(id),"answer-bearing unexpected field");
   ClueLoopClient wrongSides=new ClueLoopClient(q->bytes(raw(PuzzleMechanicsNative.handleClueLoopFenceV1(q)).replace("\"edges\":[0,13,3,12]","\"edges\":[13,0,3,12]")));
   reject(()->wrongSides.generate(id),"malformed cell-side projection");
+  // Swap literal edges 0/1 *and* their cell references; geometry remains
+  // coherent, so only exact immutable V1 identity detects the permutation.
+  ClueLoopClient swapped=new ClueLoopClient(q->{String data=raw(PuzzleMechanicsNative.handleClueLoopFenceV1(q));
+   data=replaceExact(data,"{\"from\":0,\"id\":0,\"to\":1},{\"from\":1,\"id\":1,\"to\":2}","{\"from\":1,\"id\":0,\"to\":2},{\"from\":0,\"id\":1,\"to\":1}");
+   data=replaceExact(data,"\"edges\":[0,13,3,12]", "\"edges\":[1,13,3,12]");
+   data=replaceExact(data,"\"edges\":[1,14,4,13]", "\"edges\":[0,14,4,13]");return bytes(data);});
+  try{swapped.generate(id);throw new AssertionError("Swapped literal IDs accepted");}catch(IllegalArgumentException e){check("Literal edge identity mismatch".equals(e.getMessage()),"precise literal identity rejection");}
+  ClueLoopClient missingEditable=new ClueLoopClient(q->bytes(replaceExact(raw(PuzzleMechanicsNative.handleClueLoopFenceV1(q)),"\"editableEdgeIDs\":[0,1,","\"editableEdgeIDs\":[1,")));
+  try{missingEditable.generate(id);throw new AssertionError("Incomplete editable accepted");}catch(IllegalArgumentException e){check("Incomplete or reordered editable projection".equals(e.getMessage()),"precise editable projection rejection");}
   System.out.println("Real 4096-action history, exact UInt64 identity, strict legacy/new parser and malformed response fences passed.");
  }
 }
