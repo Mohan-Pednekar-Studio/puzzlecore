@@ -3,7 +3,9 @@
 `openIndexedPracticeCAS({databaseName, scope, identity})` is a standalone,
 dependency-free browser adapter. The consumer chooses an origin-local database
 name and exact scope `{product,slot,occurrence}`. Identity is a nonempty flat
-map of strings or safe integer values, and is fixed per scope. Records include
+map of strings or safe integer values, and is fixed per scope. Caller scope,
+identity and commit envelopes are captured from exact own-data descriptors
+before validation; accessors and non-plain prototypes are rejected. Records include
 canonical JSON input history, an immutable random generation token and a
 strictly increasing positive UInt64 revision encoded as a decimal string.
 No progress or occurrence data leaves the origin. No game-specific policy,
@@ -43,6 +45,9 @@ this local contract. Do not infer a permanent cloud backup or tamper-proof
 server authority. The adapter also fences on version change/close.
 
 Both a confirmed conflict and an unknown result permanently fence the instance.
+Overlapping calls on the same adapter also permanently fence it: the older
+in-flight transaction still returns its genuine outcome and acknowledged record,
+but no later transaction can be started from that instance.
 Do not retry on an old observation, even if input history becomes identical
 again. Observe the authoritative storage anew and create a fresh adapter and
 controller. Scope identity mismatch or malformed storage fails closed; do not
@@ -61,8 +66,13 @@ the stale tab cannot write; fresh authoritative reopen can; an actual
 commit followed by deliberately lost acknowledgment displays unknown/fenced,
 and reload reveals the committed mark. Two simultaneous visible first writes also
 produce exactly one revision-1 winner and one fenced loser. It also checks independent slot
-identity and scope mismatch. It reads actual IndexedDB only for verification;
-it never injects writes or bypasses visible game controls.
+identity and scope mismatch. Separate real-browser storage API adversarial
+probes verify changing scope/identity accessors are never invoked, invalid
+prototypes are rejected before any record creation, and same-instance overlap
+fences further writes while preserving the first real acknowledgment for fresh
+reopen. The ordinary UI scenarios never bypass player controls. Raw IndexedDB inspection
+is read-only; adversarial writes go through the actual storage adapter API,
+not a raw injected database write or hidden gameplay control.
 
 Run from PuzzleCore root in an environment with existing Playwright and a
 real Chromium executable, after building the exact engine and setting

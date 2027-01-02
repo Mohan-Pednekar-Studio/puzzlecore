@@ -8,6 +8,25 @@ const scopedString=(v,max)=>typeof v==='string'&&v.length>0&&v.length<=max&&v.tr
 const validRevision=v=>typeof v==='string'&&/^[1-9][0-9]{0,19}$/.test(v)&&BigInt(v)<=maxRevision;
 const validGeneration=v=>typeof v==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(v);
 
+// Snapshot caller-owned envelopes once, before validation/key derivation.
+// No dynamic getters or inherited values can select a different record.
+function ownDataRecord(value,expected=null){
+  if(!value||typeof value!=='object'||Array.isArray(value))
+    throw new TypeError('Practice envelope must be a plain data object.');
+  const prototype=Object.getPrototypeOf(value),names=Reflect.ownKeys(value);
+  if((prototype!==Object.prototype&&prototype!==null)||names.some(k=>typeof k!=='string')||
+     (expected&&(names.length!==expected.length||expected.some(k=>!names.includes(k)))))
+    throw new TypeError('Practice envelope has invalid own fields or prototype.');
+  const snapshot=Object.create(null);
+  for(const name of names){
+    const property=Object.getOwnPropertyDescriptor(value,name);
+    if(!property||!property.enumerable||!Object.hasOwn(property,'value'))
+      throw new TypeError('Practice envelope must contain only own data fields.');
+    snapshot[name]=property.value;
+  }
+  return Object.freeze(snapshot);
+}
+
 // Canonical data only. No coercion of sparse arrays, nonfinite numbers,
 // functions, enumerable accessors, or object prototypes into durable records.
 function canonical(value,depth=0){
@@ -42,12 +61,10 @@ function historyText(value){
   return text;
 }
 function identityText(value){
-  if(!value||Array.isArray(value)||typeof value!=='object'||Object.keys(value).length===0||
-     Object.keys(value).length>12||Object.keys(value).some(k=>{
-       const d=Object.getOwnPropertyDescriptor(value,k);
-       return !d||!Object.hasOwn(d,'value')||!(typeof d.value==='string'||Number.isSafeInteger(d.value));
-     }))throw new TypeError('Practice identity must be a nonempty flat value map.');
-  const text=canonical(value);
+  const snapshot=ownDataRecord(value),values=Object.values(snapshot);
+  if(values.length===0||values.length>12||values.some(v=>!(typeof v==='string'||Number.isSafeInteger(v))))
+    throw new TypeError('Practice identity must be a nonempty flat value map.');
+  const text=canonical(snapshot);
   if(utf8.encode(text).length>4096)throw new TypeError('Practice identity is too large.');
   return text;
 }
@@ -132,12 +149,13 @@ function writeCandidate(db,key,scope,identity,observed,next){
  * any other failure rejects. Both permanently fence this adapter instance.
  */
 export async function openIndexedPracticeCAS({databaseName,scope,identity,indexedDB=globalThis.indexedDB}){
+  const observedScope=ownDataRecord(scope,['product','slot','occurrence']);
   if(!indexedDB||typeof indexedDB.open!=='function'||!scopedString(databaseName,128)||
-     !keys(scope,['product','slot','occurrence'])||!scopedString(scope.product,128)||
-     !scopedString(scope.slot,128)||!scopedString(scope.occurrence,512))
+     !scopedString(observedScope.product,128)||!scopedString(observedScope.slot,128)||
+     !scopedString(observedScope.occurrence,512))
     throw new TypeError('IndexedDB and exact consumer practice scope are required.');
-  const scopeKey=Object.freeze([scope.product,scope.slot,scope.occurrence]);
-  const scopeText=canonical({product:scope.product,slot:scope.slot,occurrence:scope.occurrence});
+  const scopeKey=Object.freeze([observedScope.product,observedScope.slot,observedScope.occurrence]);
+  const scopeText=canonical(observedScope);
   const id=identityText(identity),db=await openDatabase(indexedDB,databaseName);
   let observed,closed=false,busy=false,fenced=false;
   db.onversionchange=()=>{closed=true;fenced=true;db.close();};
@@ -151,10 +169,18 @@ export async function openIndexedPracticeCAS({databaseName,scope,identity,indexe
     get history(){return JSON.parse(observed?.history??'[]');},
     get revision(){return observed?.revision??null;},
     get fenced(){return fenced||closed;},
-    async commit({occurrence,identity:provided,previous,next}){
-      if(fenced||closed||busy)throw new Error('Practice storage requires a fresh authoritative observation.');
+    async commit(args){
+      if(fenced||closed)throw new Error('Practice storage requires a fresh authoritative observation.');
+      if(busy){
+        // An overlapping call is outside this instance's sequential CAS
+        // contract. Fence it permanently; the already in-flight transaction
+        // still reports its own real outcome (never replace a true ack).
+        fenced=true;
+        throw new Error('Practice storage requires a fresh authoritative observation.');
+      }
       busy=true;
       try{
+        const {occurrence,identity:provided,previous,next}=ownDataRecord(args,['occurrence','identity','previous','next']);
         if(occurrence!==scopeKey[2]||identityText(provided)!==id||
            historyText(previous)!==(observed?.history??'[]'))
           throw new Error('Practice commit does not match the observed record.');

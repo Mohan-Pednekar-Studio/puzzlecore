@@ -126,6 +126,61 @@ test('actual same-origin IndexedDB transactions: ABA fence, two tabs, lost ackno
     assert.equal(await current(raceA),await current(raceB));
     assert.match(await current(raceA),JSON.parse(winner.history)[0][1]===2?/Selected/:/Excluded/);
     assert.deepEqual(await observe(raceB,'race'),winner);
+    // Separate adversarial STORAGE API probes in a real browser. These are
+    // not gameplay controls or UI assertions; the visible flows above remain
+    // untouched. No fake IndexedDB or mocked transaction outcomes.
+    const malicious=await a.evaluate(async({databaseName,scope,identity})=>{
+      const {openIndexedPracticeCAS}=await import('/storage.mjs');
+      let reads=0,accessorRejected=false,prototypeRejected=false,identityRejected=false,identityReads=0;
+      const getterScope={product:scope.product,occurrence:scope.occurrence};
+      Object.defineProperty(getterScope,'slot',{enumerable:true,get(){
+        reads++;return reads===1?'getter-expected':'getter-other';
+      }});
+      try{const bad=await openIndexedPracticeCAS({databaseName,scope:getterScope,identity});bad.close();}
+      catch(e){accessorRejected=e instanceof TypeError;}
+      const prototypeScope=Object.assign(Object.create({undesired:true}),scope,{slot:'prototype-slot'});
+      try{const bad=await openIndexedPracticeCAS({databaseName,scope:prototypeScope,identity});bad.close();}
+      catch(e){prototypeRejected=e instanceof TypeError;}
+      const getterIdentity={recipeVersion:identity.recipeVersion,difficulty:identity.difficulty};
+      Object.defineProperty(getterIdentity,'seed',{enumerable:true,get(){identityReads++;return identity.seed;}});
+      try{const bad=await openIndexedPracticeCAS({databaseName,scope:{...scope,slot:'identity-getter'},identity:getterIdentity});bad.close();}
+      catch(e){identityRejected=e instanceof TypeError;}
+      return {reads,accessorRejected,prototypeRejected,identityRejected,identityReads};
+    },{databaseName,scope,identity});
+    assert.deepEqual(malicious,{reads:0,accessorRejected:true,prototypeRejected:true,identityRejected:true,identityReads:0});
+    for(const slot of ['getter-expected','getter-other','prototype-slot','identity-getter'])
+      assert.equal(await observe(a,slot),null,slot);
+
+    const acceptedHistory=JSON.parse(first.history),emptyHistory=JSON.parse(ab.history);
+    const overlap=await a.evaluate(async({databaseName,scope,identity,acceptedHistory,emptyHistory})=>{
+      const {openIndexedPracticeCAS}=await import('/storage.mjs');
+      const observedScope={...scope,slot:'adapter-overlap'};
+      const storage=await openIndexedPracticeCAS({databaseName,scope:observedScope,identity});
+      const args={occurrence:scope.occurrence,identity,previous:emptyHistory,next:acceptedHistory};
+      // Both calls use one adapter before the asynchronous get/put completes.
+      const first=storage.commit(args),second=storage.commit(args);
+      const results=await Promise.allSettled([first,second]);
+      let laterRejected=false;
+      try{await storage.commit({...args,previous:acceptedHistory,next:emptyHistory});}
+      catch{laterRejected=true;}
+      const prior={fenced:storage.fenced,revision:storage.revision,history:storage.history};
+      storage.close();
+      const fresh=await openIndexedPracticeCAS({databaseName,scope:observedScope,identity});
+      const reopened={revision:fresh.revision,history:fresh.history};
+      const ack=await fresh.commit({...args,previous:acceptedHistory,next:emptyHistory});
+      const after={revision:fresh.revision,history:fresh.history};
+      fresh.close();
+      return {results:results.map(r=>r.status==='fulfilled'?r.value:r.status),laterRejected,prior,reopened,ack,after};
+    },{databaseName,scope,identity,acceptedHistory,emptyHistory});
+    assert.deepEqual(overlap,{
+      results:[true,'rejected'],laterRejected:true,
+      prior:{fenced:true,revision:'1',history:acceptedHistory},
+      reopened:{revision:'1',history:acceptedHistory},ack:true,
+      after:{revision:'2',history:emptyHistory}
+    });
+    const overlapRecord=await observe(a,'adapter-overlap');
+    assert.equal(overlapRecord.revision,'2');
+    assert.deepEqual(JSON.parse(overlapRecord.history),emptyHistory);
     assert.deepEqual(errors,[]);
   }finally{await browser?.close();await new Promise(resolve=>server.close(resolve));}
 });
