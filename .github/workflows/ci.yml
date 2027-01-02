@@ -48,4 +48,13 @@ jobs:
             com.mohanpednekar.puzzlemechanics.NativeWireSmoke "$bin/puzzle-wire-direct.json"
           java -Xcheck:jni -Djava.library.path="$bin" -cp "$bin/jni-classes" \
             com.mohanpednekar.puzzlemechanics.NativePracticeSmoke "$bin/practice-wire-direct.json"
+          # Pure dedicated host and storage codec, plus the existing real JNI engine.
+          javac --release 8 -Xlint:all -Werror -cp "$bin/jni-classes" -d "$bin/jni-classes" \
+            $(find interop/android/core -type f -name '*.java' | sort) \
+            interop/android/test/com/mohanpednekar/puzzlemechanics/dedicated/DedicatedFamilyHostWitness.java \
+            interop/android/test/com/mohanpednekar/puzzlemechanics/dedicated/DedicatedRecordCodecWitness.java
+          java -Xcheck:jni -Djava.library.path="$bin" -cp "$bin/jni-classes" \
+            com.mohanpednekar.puzzlemechanics.dedicated.DedicatedFamilyHostWitness
+          java -cp "$bin/jni-classes" com.mohanpednekar.puzzlemechanics.dedicated.DedicatedRecordCodecWitness
+          python3 interop/android/test/dedicated_sqlite_schema_witness.py "$bin/jni-classes"
       - run: swift test -c release
