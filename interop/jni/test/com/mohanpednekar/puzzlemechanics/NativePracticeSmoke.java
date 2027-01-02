@@ -119,10 +119,60 @@ public final class NativePracticeSmoke {
         catch(NullPointerException expected) {}
         System.out.println("Clue-loop JNI actual 4096-action 32KiB C byte parity, old bounds and memory ownership.");
     }
+
+    private static byte[] bridgeParity(String fixture,String suffix,byte[] request) throws Exception {
+        byte[] copy=request.clone();
+        byte[] direct=Files.readAllBytes(Paths.get(fixture+".bridge-network."+suffix));
+        byte[] result=PuzzleMechanicsNative.handleBridgeNetworkV1(request);
+        check(Arrays.equals(result,direct)&&Arrays.equals(request,copy),"Bridge Network C/JNI exact parity and input ownership: "+suffix);
+        return result;
+    }
+    private static void checkBridgeNetwork(String fixture) throws Exception {
+        String[] bands={"beginner","easy"};
+        String[] solutions={"[[0,1],[1,2],[2,1],[3,1],[4,1],[6,2],[7,1]]",
+                            "[[0,2],[1,1],[2,1],[3,1],[4,1],[5,1],[6,2],[7,1],[9,1]]"};
+        String identity="";
+        for(int i=0;i<2;i++) {
+            identity="\"schemaVersion\":1,\"family\":\"bridgeNetwork\",\"recipeVersion\":1,\"difficulty\":\""+bands[i]+"\",\"seed\":\"42\"";
+            byte[] generated=bridgeParity(fixture,bands[i]+".generate",("{"+identity+",\"operation\":\"generate\"}").getBytes(StandardCharsets.UTF_8));
+            check(json(generated).contains("\"size\":5")&&!json(generated).contains("\"solution\""),"public Bridge Network projection");
+            byte[] moved=bridgeParity(fixture,bands[i]+".set",("{"+identity+",\"operation\":\"setCount\",\"history\":[],\"input\":[0,2]}").getBytes(StandardCharsets.UTF_8));
+            check(json(moved).contains("\"history\":[[0,2]]"),"actual accepted bridge multiplicity");
+            byte[] undo=("{"+identity+",\"operation\":\"undo\",\"history\":[[0,2]]}").getBytes(StandardCharsets.UTF_8);
+            check(Arrays.equals(generated,PuzzleMechanicsNative.handleBridgeNetworkV1(undo)),"Bridge Network exact undo");
+            byte[] finished=bridgeParity(fixture,bands[i]+".terminal",("{"+identity+",\"operation\":\"open\",\"history\":"+solutions[i]+"}").getBytes(StandardCharsets.UTF_8));
+            check(json(finished).contains("\"solved\":true")&&json(finished).contains("\"islandConflicts\":[]"),"actual seeded terminal board");
+            byte[] restart=("{"+identity+",\"operation\":\"restart\",\"history\":"+solutions[i]+"}").getBytes(StandardCharsets.UTF_8);
+            check(Arrays.equals(generated,PuzzleMechanicsNative.handleBridgeNetworkV1(restart)),"Bridge Network exact restart");
+        }
+        byte[] max=bridgeParity(fixture,"max","{\"schemaVersion\":1,\"family\":\"bridgeNetwork\",\"recipeVersion\":1,\"difficulty\":\"easy\",\"seed\":\"18446744073709551615\",\"operation\":\"generate\"}".getBytes(StandardCharsets.UTF_8));
+        check(json(max).contains("\"seed\":\"18446744073709551615\"")&&!json(max).contains("\"error\""),"Bridge Network exact UInt64");
+        StringBuilder full=new StringBuilder("{"+identity+",\"operation\":\"open\",\"history\":[");
+        for(int i=0;i<4096;i++) { if(i!=0)full.append(',');full.append("[0,").append(i%2==0?2:0).append(']'); }
+        full.append("]}");
+        check(full.length()>24000&&full.length()<32768,"actual full input size");
+        while(full.length()<32768)full.append(' ');
+        byte[] fullBytes=full.toString().getBytes(StandardCharsets.UTF_8);
+        byte[] fullResult=bridgeParity(fixture,"full",fullBytes);
+        check(json(fullResult).contains("\"legalCounts\":[[],[],[],[],[],[],[],[],[],[]]")&&!json(fullResult).contains("\"error\""),"real Bridge Network 4096-action bound");
+        fullResult[0]^=1;
+        check(Arrays.equals(PuzzleMechanicsNative.handleBridgeNetworkV1(fullBytes),Files.readAllBytes(Paths.get(fixture+".bridge-network.full"))),"independent response ownership");
+        check(json(bridgeParity(fixture,"oversized",new byte[32769])).contains("\"requestTooLarge\""),"dedicated oversized input");
+        check(json(bridgeParity(fixture,"empty",new byte[0])).contains("\"invalidRequest\""),"empty request");
+        check(json(PuzzleMechanicsNative.handlePractice(fullBytes)).contains("\"requestTooLarge\""),"old V1 bound");
+        check(json(PuzzleMechanicsNative.handlePracticeV2(fullBytes)).contains("\"requestTooLarge\""),"old V2 bound");
+        check(json(PuzzleMechanicsNative.handlePracticeCheckV1(fullBytes)).contains("\"requestTooLarge\""),"old Check bound");
+        check(json(PuzzleMechanicsNative.handlePictureJigsawV1(fullBytes)).contains("\"requestTooLarge\""),"old jigsaw bound");
+        try { PuzzleMechanicsNative.handleBridgeNetworkV1(null); throw new AssertionError("null accepted"); }
+        catch(NullPointerException expected) {}
+        System.out.println("Bridge Network JNI: both seeded terminal boards and full4096-action32KiB exact C parity, old bounds and ownership.");
+    }
+
     public static void main(String[] args) throws Exception {
         check(args.length==1,"C fixture path");
         checkPictureJigsaw(args[0]);
         checkClueLoop(args[0]);
+        checkBridgeNetwork(args[0]);
         byte[] catalog=PuzzleMechanicsNative.readPracticeCapabilitiesV1();
         byte[] directCatalog=Files.readAllBytes(Paths.get(args[0]+".capabilities"));
         check(Arrays.equals(catalog,directCatalog),"capability C/JNI byte parity");

@@ -31,6 +31,9 @@ public final class PuzzleMechanicsNative {
     /** Dedicated clue-loop local practice; independent 32768-byte request. */
     public static native byte[] handleClueLoopFenceV1(byte[] request);
 
+    /** Dedicated bridge-network local practice; independent 32768-byte request. */
+    public static native byte[] handleBridgeNetworkV1(byte[] request);
+
     /** Request-free, neutral capability metadata; no board, answer, or player data. */
     public static native byte[] readPracticeCapabilitiesV1();
 }
