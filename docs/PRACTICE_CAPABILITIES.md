@@ -90,3 +90,30 @@ cell entries. Maze accepts a flat inputs vector of adjacent endpoint pairs
 is equivalent, duplicate/blocked edges are rejected and only the actual drawn
 edge set determines completion. No answer path or piece-placement solution
 crosses the interface. The three routes do not add any renderer eligibility.
+
+### Spatial player input (additive V2 commands)
+
+Map and shape controls can use the same engine decisions on native platforms.
+For `mapColouring`, send `entries` (current exact vector) together with
+`inputs: [cell, colour]`; colour 0 clears the whole unlocked region. The
+engine returns `spatial.editedEntries` and updated conflicts/completion.
+Malformed, unchanged, and given-region edits are rejected.
+
+For `shapeFit`, `spatial.pieceOrientations` lists public normalized
+orientations in stable order, per piece. With current `entries`, submit
+`inputs: [piece, orientationIndex, anchor]` (piece 1-based, orientation and
+anchor 0-based). Anchor -1 queries legal anchors in the current board
+without editing; `[piece, -1, -1]` removes the whole piece. An accepted
+placement returns the edited entries and legal anchors for the selected
+orientation. The engine rejects partial/corrupt starting pieces, overlap,
+outside cells, impossible orientation, unchanged and completed edits.
+Geometry contains only the public piece shapes, board outline and current
+input; never a piece's accepted solution position. Ordinary evaluate on
+entries alone remains available for legacy painters. Maze remains the
+existing literal-edge input contract.
+
+Swift renderers use `SpatialInput` directly, and Java/JNI and WASM clients
+can call these same primitives through the existing V2 ABI. No separate
+placement solver or answer is needed. The C smoke can exercise public
+accepted boards without Swift/Android UI or a private solution:
+`python tools/spatial-input-c-smoke.py /path/to/libPuzzleMechanicsC.so`.
