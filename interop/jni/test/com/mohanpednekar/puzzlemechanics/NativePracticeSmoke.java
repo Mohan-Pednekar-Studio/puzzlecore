@@ -74,6 +74,9 @@ public final class NativePracticeSmoke {
         check(json(changed).contains("\"canUndo\":true"),"real accepted placement");
         byte[] undone=PuzzleMechanicsNative.handlePictureJigsawV1(("{"+identity+",\"operation\":\"undo\",\"placements\":["+placement+"]}").getBytes(StandardCharsets.UTF_8));
         check(Arrays.equals(board,undone),"exact undo to generated root");
+        byte[] scene=PuzzleMechanicsNative.handlePictureJigsawV1(("{"+identity+",\"operation\":\"presentation\",\"placements\":["+placement+"],\"selection\":{\"pieceID\":1,\"quarterTurns\":2}}").getBytes(StandardCharsets.UTF_8));
+        check(Arrays.equals(scene,Files.readAllBytes(Paths.get(fixture+".picture-jigsaw.scene"))),"C/JNI exact shared drawing matrix parity");
+        check(json(scene).contains("\"sourceToScene\":")&&json(scene).contains("\"clipOutline\":")&&!json(scene).contains("\"error\""),"shared picture drawing projection");
         board[0]^=1;
         check(Arrays.equals(direct,PuzzleMechanicsNative.handlePictureJigsawV1(generate)),"independent response ownership");
         check(json(PuzzleMechanicsNative.handlePictureJigsawV1(new byte[4097])).contains("\"requestTooLarge\""),"bounded request");

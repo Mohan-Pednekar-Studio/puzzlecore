@@ -154,6 +154,17 @@ static void check_picture_jigsaw(int argc, char **argv) {
     assert(length>0&&(size_t)length<sizeof request);
     memset(b,0xA5,sizeof b);
     assert(picture_jigsaw_wire_v1_handle(input,(uint32_t)length,b,65536,&m)==0&&m==n&&memcmp(a,b,n)==0&&b[m]==0xA5);
+    length=snprintf(request,sizeof request,"{%s,\"operation\":\"presentation\",\"placements\":[%s],\"selection\":{\"pieceID\":1,\"quarterTurns\":2}}",identity,move);
+    assert(length>0&&(size_t)length<sizeof request);
+    memset(b,0xA5,sizeof b);
+    assert(picture_jigsaw_wire_v1_handle(input,(uint32_t)length,b,65536,&m)==0&&b[m]==0xA5);
+    assert(contains(b,m,"\"pictureWidth\":4000")&&contains(b,m,"\"sourceToScene\":")&&contains(b,m,"\"clipOutline\":")&&!contains(b,m,"\"error\""));
+    assert(picture_jigsaw_wire_v1_handle(input,(uint32_t)length,&guard,1,&needed)==PUZZLE_WIRE_V1_INSUFFICIENT_CAPACITY&&needed==m&&guard==0x7f);
+    if(argc==2) {
+        length=snprintf(sidecar,sizeof sidecar,"%s.picture-jigsaw.scene",argv[1]);
+        assert(length>0&&(size_t)length<sizeof sidecar);
+        FILE *f=fopen(sidecar,"wb");assert(f&&fwrite(b,1,m,f)==m&&fclose(f)==0);
+    }
     assert(picture_jigsaw_wire_v1_handle(NULL,UINT32_MAX,b,65536,&m)==0&&contains(b,m,"\"error\":\"requestTooLarge\""));
     assert(picture_jigsaw_wire_v1_handle(NULL,1,b,65536,&m)==PUZZLE_WIRE_V1_INVALID_ARGUMENTS&&m==0);
     puts("Picture-piece jigsaw C ABI: true crop, rotation placement, exact undo and bounded ownership.");

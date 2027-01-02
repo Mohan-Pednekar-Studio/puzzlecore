@@ -33,6 +33,7 @@
     "SeedCapture.swift",
     "RingMaze.swift",
     "PictureJigsaw.swift",
+    "PictureJigsawPresentation.swift",
     "PictureJigsawWireV1.swift",
     "StrictPracticeJSON.swift",
     "MineLogic.swift",

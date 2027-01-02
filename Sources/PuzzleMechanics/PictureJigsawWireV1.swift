@@ -49,6 +49,15 @@ public enum PictureJigsawWireV1 {
         }
     }
 
+    private struct Presentation: Encodable {
+        let family = PictureJigsawWireV1.family
+        let schemaVersion = PictureJigsawWireV1.schemaVersion
+        let seed: String
+        let recipeVersion: Int
+        let difficulty: Difficulty
+        let presentation: PictureJigsawPresentation
+    }
+
     private static func error(_ name: String) -> Data {
         Data("{\"error\":\"\(name)\",\"schemaVersion\":1}".utf8)
     }
@@ -96,6 +105,7 @@ public enum PictureJigsawWireV1 {
         case "generate": expected = identity
         case "open", "undo", "restart": expected = identity.union(["placements"])
         case "place": expected = identity.union(["placements", "placement"])
+        case "presentation": expected = identity.union(["placements", "selection"])
         default: return error("invalidRequest")
         }
         guard Set(object.keys) == expected,
@@ -121,6 +131,20 @@ public enum PictureJigsawWireV1 {
         else { return error("invalidInput") }
         switch operation {
         case "open": break
+        case "presentation":
+            let selection: PictureJigsawSelection?
+            switch object["selection"] {
+            case .null?: selection = nil
+            case .object(let fields)?:
+                guard Set(fields.keys) == ["pieceID", "quarterTurns"],
+                      case .integer(let piece)? = fields["pieceID"],
+                      case .integer(let turns)? = fields["quarterTurns"] else { return error("invalidInput") }
+                selection = .init(pieceID: piece, quarterTurns: turns)
+            default: return error("invalidInput")
+            }
+            guard let scene = PictureJigsawPresentation.make(session: session, selection: selection)
+            else { return error("invalidInput") }
+            return encode(Presentation(seed: seedText, recipeVersion: recipe, difficulty: difficulty, presentation: scene))
         case "place":
             guard let raw = object["placement"], let action = placement(raw),
                   session.place(action) else { return error("moveUnavailable") }
