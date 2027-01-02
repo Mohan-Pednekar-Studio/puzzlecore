@@ -40,8 +40,14 @@ Previous/Next controls instead, with the same explicit Select, Exclude, Clear,
 Undo and Restart buttons. Direct buttons support normal click/tap and
 directional keyboard focus; mark controls work via normal keyboard/activation.
 Fixed state, focus, marks and conflicts are conveyed with shape and text, not
-colour alone. A consumer owns confirmations, localization and any additional
-hardware integration.
+colour alone. The visible Restart action now confirms before any engine request or CAS,
+using native browser confirmation by default or the consumer's injected
+`confirmRestart(snapshot)` callback. False, rejection, cancellation, destroyed
+mount, or a newer controller observation (including history ABA) cannot restart
+or fence progress. The direct controller `restart()` remains the literal engine
+operation for already-confirmed consumer flows. Confirmation state is never
+persisted or sent to the engine. Localization and additional hardware integration
+remain consumer-owned.
 
 ## Independent proof (not release)
 
@@ -61,7 +67,7 @@ node --test web/clue-loop/tests/browser.test.mjs
 
 The DOM fixture exercises normal non-board control event wiring with real C responses; it cannot prove layout, visibility or accessibility tree semantics. The optional browser fixture serves the renderer and forwards requests to
 the actual native Swift C ABI on localhost, and exercises normal visible
-controls plus a fixture-only local save/reload. It is not a compiled browser
+controls including dismiss/accept of the native Restart dialog, plus a fixture-only local save/reload. It is not a compiled browser
 WASM proof. For WASI, independently run the existing exact
 `web/clue-loop/wasm-fixture/parity.test.mjs` with the official matching Swift
 WASM SDK and both actual binaries. A product's real JavaScriptKit/worker
