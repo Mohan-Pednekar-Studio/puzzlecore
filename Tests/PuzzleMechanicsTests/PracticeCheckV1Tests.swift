@@ -30,7 +30,8 @@ final class PracticeCheckV1Tests: XCTestCase {
     }
 
     func testTrueWrongCountAndConfirmedRemovalPreserveCorrectAndLockedCells() throws {
-        for (band, seed): (Difficulty, UInt64) in [(.beginner,1),(.easy,42),(.easy,597),(.easy,748012510176087423),(.hard,8680445821701490871)] {
+        for (band, seed): (Difficulty, UInt64) in [(.beginner,1),(.easy,42),(.easy,597),(.easy,748012510176087423),(.hard,8680445821701490871),
+            (.easy,770891538066463109),(.easy,9),(.easy,10),(.easy,15),(.easy,26)] {
             let puzzle = try XCTUnwrap(CalibratedPuzzleGenerator.replay(kind:.cageMath,difficulty:band,seed:seed))
             XCTAssertEqual(puzzle.seed,seed)
             let blanks = puzzle.givens.indices.filter { puzzle.givens[$0] == nil }

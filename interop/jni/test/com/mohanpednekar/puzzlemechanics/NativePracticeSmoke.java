@@ -17,16 +17,16 @@ public final class NativePracticeSmoke {
         check(data!=null && data.length>0 && data.length<=65536,"bounded response");
         return new String(data,StandardCharsets.UTF_8);
     }
-    private static void checkCageMath(String fixture) throws Exception {
+    private static void checkCageMath(String fixture,String band,String seed,int size) throws Exception {
         String board=json(PuzzleMechanicsNative.handlePracticeV2(("{\"schemaVersion\":2,\"operation\":\"generate\","
-            +"\"family\":\"cageMath\",\"recipeVersion\":2,\"difficulty\":\"beginner\",\"seed\":\"1\"}").getBytes(StandardCharsets.UTF_8)));
+            +"\"family\":\"cageMath\",\"recipeVersion\":2,\"difficulty\":\""+band+"\",\"seed\":\""+seed+"\"}").getBytes(StandardCharsets.UTF_8)));
         int start=board.indexOf("\"givens\":[")+"\"givens\":".length(), end=board.indexOf(']',start);
         check(start>0&&end>start,"public givens");
         String initial=board.substring(start,end+1);int blank=initial.indexOf("null");check(blank>=0,"blank");
-        String prefix="\"family\":\"cageMath\",\"recipeVersion\":2,\"difficulty\":\"beginner\",\"seed\":\"1\","
+        String prefix="\"family\":\"cageMath\",\"recipeVersion\":2,\"difficulty\":\""+band+"\",\"seed\":\""+seed+"\","
             +"\"recordIdentity\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"entries\":";
         String wrongTuple=null;int correct=0,wrong=0;
-        for(int digit=1;digit<=4;digit++) {
+        for(int digit=1;digit<=size;digit++) {
             String entries=initial.substring(0,blank)+digit+initial.substring(blank+4);
             String tuple=prefix+entries;
             byte[] input=("{\"schemaVersion\":1,\"operation\":\"check\","+tuple+"}").getBytes(StandardCharsets.UTF_8);
@@ -39,7 +39,7 @@ public final class NativePracticeSmoke {
                 wrong++;if(wrongTuple==null)wrongTuple=tuple;
             }
         }
-        check(correct==1&&wrong==3,"true correctness count");
+        check(correct==1&&wrong==size-1,"true correctness count");
         byte[] req=("{\"schemaVersion\":1,\"operation\":\"check\","+wrongTuple+"}").getBytes(StandardCharsets.UTF_8);
         byte[] result=PuzzleMechanicsNative.handlePracticeCheckV1(req);
         check(Arrays.equals(result,Files.readAllBytes(Paths.get(fixture+".check"))),"exact C Check byte parity");
@@ -350,10 +350,11 @@ public final class NativePracticeSmoke {
         String sumCagesDenied=json(PuzzleMechanicsNative.handlePracticeV2(badSumCages));
         check(sumCagesDenied.contains("\"error\":\"invalidInput\"")&&!sumCagesDenied.contains("\"numeric\""),"wrong Sum Cages cardinality rejected");
         System.out.println("Sum Cages V2 JNI smoke: two real bands, C byte parity, replay and shape rejection passed.");
-        checkCageMath(args[0]);
-        String[] cageMathBands={"beginner","easy","easy","easy","easy"};
-        int[] cageMathRoots={1,1,25,42,597};
-        String[] cageMathAccepted={"1","1","748012510176087423","42","597"};
+        checkCageMath(args[0],"beginner","1",4);
+        checkCageMath(args[0]+".solar7","easy","10",7);
+        String[] cageMathBands={"beginner","easy","easy","easy","easy","easy","easy","easy","easy","easy"};
+        int[] cageMathRoots={1,1,25,42,597,3,9,10,15,26};
+        String[] cageMathAccepted={"1","1","748012510176087423","42","597","770891538066463109","9","10","15","26"};
         for(int i=0;i<cageMathBands.length;i++) {
             String band=cageMathBands[i];
             byte[] cageMath=("{\"schemaVersion\":2,\"operation\":\"generate\",\"family\":\"cageMath\",\"recipeVersion\":2,"

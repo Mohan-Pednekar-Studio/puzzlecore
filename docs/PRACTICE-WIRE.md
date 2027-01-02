@@ -260,9 +260,12 @@ Family `ringMaze`, recipe 1, Beginner only (more cells would increase mechanical
 ## Schema 2 input-only Cage Math
 
 Family `cageMath`, recipe 2, exposes the existing calibrated arithmetic-cage
-Latin-square mechanics. Beginner uses 4×4; Easy may use the existing
-4×4–6×6 measured legacy source geometry (larger boards fail closed). Only those two bands enter this on-demand
-route; generation can be unavailable and must run off the UI thread.
+Latin-square mechanics. Beginner uses 4×4; calibrated Easy may replay
+any existing legacy source (4×4–7×7), and Medium/Hard use 5×5–7×7.
+Beginner cages admit up to three cells; Easy also admits four-cell cages
+from the larger legacy tiers (three nominal cells plus one folded singleton).
+All shapes outside those band-specific limits fail closed. Generation can be
+unavailable and must run off the UI thread.
 Unlike Sum Cages, this family has no Sudoku regions and does not impose
 additional distinctness across a cage. Public clues are connected,
 non-overlapping cage cells, an integer target, and the existing operation
@@ -287,8 +290,8 @@ caller-owned 4096-byte request/65536-byte response ABI. It is not an action
 added to either PracticeWire v1 or v2; their existing request and response
 bytes, ABI symbols and operations remain unchanged.
 
-Only `cageMath` recipe 2 and its V2-admitted Beginner/Easy calibrated bands
-and dimensions are supported. The accepted decimal-string seed from V2
+Only `cageMath` recipe 2 and its V2-admitted calibrated bands and dimensions
+described above are supported. The accepted decimal-string seed from V2
 generation/replay is required. Check validates the exact input length, allowed
 symbols, locked givens and accepted recipe using the same V2 replay admission.
 It compares **filled player entries** with the internally certified unique

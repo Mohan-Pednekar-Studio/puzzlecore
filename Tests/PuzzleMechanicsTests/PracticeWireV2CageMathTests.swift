@@ -81,6 +81,55 @@ final class PracticeWireV2CageMathTests: XCTestCase {
         print("Cage Math isolated arithmetic witnesses",arithmeticWitnesses)
     }
 
+    func testSolarAcceptedGeometryAcrossAllLegacySourceTiers() throws {
+        let witnesses: [(root: UInt64, seed: UInt64, size: Int)] = [
+            (3,770891538066463109,6), (9,9,5), (10,10,7), (15,15,7), (26,26,7)
+        ]
+        for witness in witnesses {
+            let direct = try XCTUnwrap(CalibratedPuzzleGenerator.generate(
+                kind:.cageMath,difficulty:.easy,seed:witness.root))
+            XCTAssertEqual(direct.seed,witness.seed)
+            XCTAssertEqual(direct.size,witness.size)
+            XCTAssertEqual(direct.cages?.map { $0.cells.count }.max(),4)
+            let generated = try response(request(.easy,witness.root))
+            let visible = try XCTUnwrap(generated.numeric)
+            XCTAssertEqual(generated.seed,String(witness.seed))
+            XCTAssertEqual(visible.size,direct.size)
+            XCTAssertEqual(visible.symbols,Array(1...direct.size))
+            XCTAssertEqual(visible.cages,direct.cages)
+            XCTAssertEqual(visible.givens,direct.givens)
+            XCTAssertFalse(visible.solved)
+            XCTAssertTrue(visible.conflicts.isEmpty)
+            let replay = request(.easy,witness.seed,.evaluate,entries:direct.startEntries)
+            XCTAssertEqual(generated,try response(replay))
+            XCTAssertEqual(Wire.handle(try JSONEncoder().encode(request(.easy,witness.root))),
+                           Wire.handle(try JSONEncoder().encode(replay)))
+            if witness.root != witness.seed {
+                XCTAssertEqual(Wire.execute(request(.easy,witness.root,.evaluate,entries:direct.startEntries)).error,.unavailable)
+            }
+            let blank = try XCTUnwrap(direct.givens.firstIndex(where:{$0 == nil}))
+            var wrong = direct.startEntries
+            wrong[blank] = direct.solution[blank] == 1 ? 2 : 1
+            let evaluated = try XCTUnwrap(response(request(.easy,witness.seed,.evaluate,entries:wrong)).numeric)
+            XCTAssertEqual(evaluated.conflicts,Rules.conflicts(in:direct,entries:wrong).sorted())
+            XCTAssertFalse(evaluated.solved)
+            wrong[blank] = direct.size+1
+            XCTAssertEqual(Wire.execute(request(.easy,witness.seed,.evaluate,entries:wrong)).error,.invalidInput)
+            let otherSize = witness.size == 7 ? 6 : 7
+            XCTAssertEqual(Wire.execute(request(.easy,witness.seed,.evaluate,
+                entries:Array(repeating:nil,count:otherSize*otherSize))).error,.invalidInput)
+            let done = try XCTUnwrap(response(request(.easy,witness.seed,.evaluate,
+                entries:direct.solution.map(Optional.some))).numeric)
+            XCTAssertTrue(done.solved); XCTAssertTrue(done.conflicts.isEmpty)
+        }
+        XCTAssertEqual(Wire.execute(request(.easy,10,.evaluate,
+            entries:Array(repeating:nil,count:64))).error,.invalidInput)
+        XCTAssertEqual(Wire.execute(request(.easy,10,.evaluate,
+            entries:Array(repeating:nil,count:48))).error,.invalidInput)
+        XCTAssertEqual(Wire.execute(request(.beginner,1,.evaluate,
+            entries:Array(repeating:nil,count:49))).error,.invalidInput)
+    }
+
     func testUnsupportedAndCallerGeometryRejected() throws {
         XCTAssertEqual(Wire.execute(request(.expert,1)).error,.unsupportedDifficulty)
         XCTAssertEqual(Wire.execute(request(.beginner,1,.evaluate,entries:Array(repeating:nil,count:25))).error,.invalidInput)
