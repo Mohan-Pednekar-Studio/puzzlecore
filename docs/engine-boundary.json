@@ -141,5 +141,10 @@
   "approvedCandidateEdges": {},
   "nativeAdapterSources": [
     "WireABI.swift"
+  ],
+  "presentationAdapterSources": [
+    "PictureJigsawBoardState.swift",
+    "PictureJigsawBoardView.swift",
+    "PictureJigsawViewport.swift"
   ]
 }

@@ -78,6 +78,27 @@ class BoundaryTests(unittest.TestCase):
         (adapter / "other.swift").write_text("func surprise() {}")
         self.assertIn("Native adapter inventory mismatch", self.check()[0])
 
+    def test_presentation_adapter_is_separate_and_neutral(self):
+        adapter = self.root / "PuzzleBoardPresentation"
+        adapter.mkdir()
+        mech = self.root / "PuzzleMechanics"
+        consumer = self.root / "PuzzleCore"
+        mech.mkdir(); consumer.mkdir()
+        (mech / "Rules.swift").write_text("enum Rules {}")
+        (consumer / "Model.swift").write_text("struct Model {}")
+        (consumer / "Product.swift").write_text("struct Product {}")
+        board = adapter / "Board.swift"
+        board.write_text("import Foundation\nimport PuzzleMechanics\nimport SwiftUI\nstruct Board {}")
+        self.manifest["presentationAdapterSources"] = ["Board.swift"]
+        self.assertEqual(self.check(), ([], set()))
+        board.write_text("import PuzzleCore\nstruct Board { let p: Product }")
+        self.assertTrue(any("Presentation adapter product import" in e for e in self.check()[0]))
+        self.assertTrue(any("Presentation adapter consumer coupling" in e for e in self.check()[0]))
+        (adapter / "image.png").write_bytes(b"asset")
+        (adapter / "Unexpected.swift").write_text("struct Surprise {}")
+        self.assertTrue(any("Presentation adapter cannot contain resources" in e for e in self.check()[0]))
+        self.assertIn("Presentation adapter inventory mismatch", self.check()[0])
+
     def test_known_allowance_cannot_include_product(self):
         self.manifest["approvedCandidateEdges"]["Product.swift"] = "not valid"
         self.assertTrue(any("mixed contracts" in e for e in self.check()[0]))

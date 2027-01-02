@@ -66,6 +66,25 @@ def inspect(root, manifest):
         for module in imports:
             if module not in {"Foundation", "PuzzleMechanics"}:
                 errors.append(f"Native adapter product/platform import: {name} -> {module}")
+    presentation_dir = root / "PuzzleBoardPresentation"
+    presentation_files = {}
+    if presentation_dir.is_dir():
+        for p in presentation_dir.rglob("*"):
+            if not p.is_file():
+                continue
+            name = p.relative_to(presentation_dir).as_posix()
+            if p.suffix != ".swift":
+                errors.append(f"Presentation adapter cannot contain resources: {name}")
+                continue
+            presentation_files[name] = p.read_text()
+    if set(manifest.get("presentationAdapterSources", [])) != set(presentation_files):
+        errors.append("Presentation adapter inventory mismatch")
+    for name, source in presentation_files.items():
+        clean = re.sub(r"//[^\n]*", "", source)
+        imports = re.findall(r"^\s*(?:@\w+\s+)*import\s+(?:(?:struct|class|enum|protocol|typealias|let|var|func)\s+)?(\w+)", clean, re.M)
+        for module in imports:
+            if module not in {"Foundation", "PuzzleMechanics", "SwiftUI", "CoreGraphics"}:
+                errors.append(f"Presentation adapter product import: {name} -> {module}")
     if len(set(classified)) != len(classified):
         errors.append("Duplicate Swift inventory entries")
     if set(classified) != set(files):
@@ -87,6 +106,11 @@ def inspect(root, manifest):
             for target in declarations.get(token, ()):
                 if target not in candidates:
                     errors.append(f"Native adapter consumer coupling: {name} -> {target} ({token})")
+    for name, source in presentation_files.items():
+        for token in source_tokens(source):
+            for target in declarations.get(token, ()):
+                if target not in candidates:
+                    errors.append(f"Presentation adapter consumer coupling: {name} -> {target} ({token})")
     for filename in sorted(candidates & set(files)):
         for token in source_tokens(files[filename]):
             for target in declarations.get(token, ()):
@@ -110,7 +134,8 @@ def main():
           f"{len(manifest['mixedContracts'])} mixed contracts, "
           f"{len(manifest['consumerOrAdapter'])} consumer/adapters, "
           f"{len(manifest['consumerResources'])} consumer resources, "
-          f"{len(manifest.get('nativeAdapterSources', []))} native adapter sources.")
+          f"{len(manifest.get('nativeAdapterSources', []))} native adapter sources, "
+          f"{len(manifest.get('presentationAdapterSources', []))} presentation adapter sources.")
     print("No unreviewed lexical cross-boundary edges. Actual target compilation still required.")
     return 0
 
