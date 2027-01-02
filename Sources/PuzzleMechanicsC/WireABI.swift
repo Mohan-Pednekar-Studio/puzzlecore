@@ -76,6 +76,21 @@ public func pictureJigsawWireV1Handle(
                maximumRequestBytes: PictureJigsawWireV1.maximumRequestBytes, handler: PictureJigsawWireV1.handle)
 }
 
+/// Dedicated clue-loop local practice. Only this new symbol permits its
+/// independently bounded 32 KiB input history; old helpers and limits stay intact.
+@_cdecl("clue_loop_fence_wire_v1_handle")
+public func clueLoopFenceWireV1Handle(
+    _ request: UnsafePointer<UInt8>?,
+    _ requestBytes: UInt32,
+    _ response: UnsafeMutablePointer<UInt8>?,
+    _ responseCapacity: UInt32,
+    _ responseBytes: UnsafeMutablePointer<UInt32>?
+) -> Int32 {
+    handleWire(request, requestBytes, response, responseCapacity, responseBytes,
+               maximumRequestBytes: ClueLoopFenceWireV1.maximumRequestBytes,
+               handler: ClueLoopFenceWireV1.handle)
+}
+
 /// Request-free, read-only versioned mechanical capability inventory.
 /// The caller owns the count and buffer exactly as for the existing wires.
 @_cdecl("practice_capabilities_v1_read")

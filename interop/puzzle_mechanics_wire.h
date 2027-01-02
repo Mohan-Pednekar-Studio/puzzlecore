@@ -9,6 +9,7 @@ extern "C" {
 
 #define PUZZLE_WIRE_V1_MAX_REQUEST_BYTES 4096u
 #define PUZZLE_WIRE_V1_MAX_RESPONSE_BYTES 65536u
+#define CLUE_LOOP_FENCE_WIRE_V1_MAX_REQUEST_BYTES 32768u
 
 enum puzzle_wire_v1_status {
     PUZZLE_WIRE_V1_OK = 0,
@@ -69,6 +70,14 @@ int32_t picture_jigsaw_wire_v1_handle(const uint8_t *request,
                                        uint8_t *response,
                                        uint32_t response_capacity,
                                        uint32_t *response_bytes);
+
+/* Dedicated local clue-loop history transport. Only this symbol uses the
+ * separate 32768-byte request bound. Same ownership/status/response limit. */
+int32_t clue_loop_fence_wire_v1_handle(const uint8_t *request,
+                                      uint32_t request_bytes,
+                                      uint8_t *response,
+                                      uint32_t response_capacity,
+                                      uint32_t *response_bytes);
 
 /* Request-free catalog. Same caller-owned response contract and status
  * values, 65536-byte bound, deterministic schema-1 metadata only.

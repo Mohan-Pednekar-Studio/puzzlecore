@@ -13,7 +13,15 @@ enum StrictPracticeJSON {
 
     struct Parser {
         let bytes: [UInt8]
+        private let maximumArrayElements: Int
         var i = 0
+
+        // The existing Check/picture-jigsaw contracts retain their exact
+        // default of 49. A dedicated bounded history wire may opt into more.
+        init(bytes: [UInt8], maximumArrayElements: Int = 49) {
+            self.bytes = bytes
+            self.maximumArrayElements = maximumArrayElements
+        }
 
         mutating func whitespace() {
             while i < bytes.count && [9,10,13,32].contains(bytes[i]) { i += 1 }
@@ -69,8 +77,8 @@ enum StrictPracticeJSON {
                 var result: [Value] = []
                 if take(93) { return .array(result) }
                 repeat {
-                    // At most 49 entries, the existing maximum strict practice vector.
-                    guard result.count < 49, let item = value(depth: depth + 1) else { return nil }
+                    // Each transport explicitly bounds its own array size.
+                    guard result.count < maximumArrayElements, let item = value(depth: depth + 1) else { return nil }
                     result.append(item)
                     if take(93) { return .array(result) }
                 } while take(44)

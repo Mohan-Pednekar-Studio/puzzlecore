@@ -171,9 +171,72 @@ static void check_picture_jigsaw(int argc, char **argv) {
     puts("Picture-piece jigsaw C ABI: true crop, rotation placement, exact undo and bounded ownership.");
 }
 
+static void clue_sidecar(int argc, char **argv, const char *suffix, const uint8_t *data, uint32_t n) {
+    if (argc != 2) return;
+    char path[4096];
+    int length = snprintf(path, sizeof path, "%s.clue-loop.%s", argv[1], suffix);
+    assert(length > 0 && (size_t)length < sizeof path);
+    FILE *f = fopen(path, "wb");
+    assert(f && fwrite(data, 1, n, f) == n && fclose(f) == 0);
+}
+static void check_clue_loop(int argc, char **argv) {
+    const char *identity = "\"schemaVersion\":1,\"family\":\"clueLoopFence\",\"recipeVersion\":1,\"difficulty\":\"beginner\",\"seed\":\"42\"";
+    char request[CLUE_LOOP_FENCE_WIRE_V1_MAX_REQUEST_BYTES+1];
+    uint32_t n=0,m=0,needed=0;
+    memset(a,0xA5,sizeof a);memset(b,0xA5,sizeof b);
+    int length=snprintf(request,sizeof request,"{%s,\"operation\":\"generate\"}",identity);
+    assert(length>0&&(size_t)length<sizeof request);
+    assert(clue_loop_fence_wire_v1_handle((uint8_t*)request,(uint32_t)length,a,65536,&n)==0&&a[n]==0xA5);
+    assert(contains(a,n,"\"rows\":3")&&contains(a,n,"\"history\":[]")&&!contains(a,n,"\"solution\"")&&!contains(a,n,"\"error\""));
+    clue_sidecar(argc,argv,"generate",a,n);
+    uint8_t guard=0x7f;
+    assert(clue_loop_fence_wire_v1_handle((uint8_t*)request,(uint32_t)length,&guard,1,&needed)==PUZZLE_WIRE_V1_INSUFFICIENT_CAPACITY&&needed==n&&guard==0x7f);
+    assert(practice_wire_v2_handle((uint8_t*)request,(uint32_t)length,b,65536,&m)==0&&contains(b,m,"\"error\""));
+
+    length=snprintf(request,sizeof request,"{%s,\"operation\":\"mark\",\"history\":[],\"input\":[23,1]}",identity);
+    assert(length>0&&(size_t)length<sizeof request);
+    assert(clue_loop_fence_wire_v1_handle((uint8_t*)request,(uint32_t)length,b,65536,&m)==0&&b[m]==0xA5);
+    assert(contains(b,m,"\"history\":[[23,1]]")&&contains(b,m,"\"canUndo\":true"));
+    clue_sidecar(argc,argv,"mark",b,m);
+    length=snprintf(request,sizeof request,"{%s,\"operation\":\"undo\",\"history\":[[23,1]]}",identity);
+    assert(length>0&&(size_t)length<sizeof request);
+    memset(b,0xA5,sizeof b);
+    assert(clue_loop_fence_wire_v1_handle((uint8_t*)request,(uint32_t)length,b,65536,&m)==0&&m==n&&memcmp(a,b,n)==0&&b[m]==0xA5);
+
+    /* The actual 4096-action history fits the dedicated max and far exceeds
+       the old contract. Pad with valid JSON whitespace to exact byte max. */
+    length=snprintf(request,sizeof request,"{%s,\"operation\":\"open\",\"history\":[",identity);
+    assert(length>0&&(size_t)length<sizeof request);
+    size_t cursor=(size_t)length;
+    for(int i=0;i<4096;i++) {
+        length=snprintf(request+cursor,sizeof request-cursor,"%s[23,%d]",i?",":"",i%2?0:1);
+        assert(length>0&&(size_t)length<sizeof request-cursor);
+        cursor+=(size_t)length;
+    }
+    assert(cursor+2<sizeof request);request[cursor++]=']';request[cursor++]='}';
+    assert(cursor>28000&&cursor<CLUE_LOOP_FENCE_WIRE_V1_MAX_REQUEST_BYTES);
+    memset(request+cursor,' ',CLUE_LOOP_FENCE_WIRE_V1_MAX_REQUEST_BYTES-cursor);
+    memset(b,0xA5,sizeof b);
+    assert(clue_loop_fence_wire_v1_handle((uint8_t*)request,CLUE_LOOP_FENCE_WIRE_V1_MAX_REQUEST_BYTES,b,65536,&m)==0&&b[m]==0xA5);
+    assert(m>30000&&contains(b,m,"\"editableEdgeIDs\":[]")&&!contains(b,m,"\"error\""));
+    clue_sidecar(argc,argv,"full",b,m);
+    assert(clue_loop_fence_wire_v1_handle((uint8_t*)request,CLUE_LOOP_FENCE_WIRE_V1_MAX_REQUEST_BYTES,NULL,0,&needed)==PUZZLE_WIRE_V1_INSUFFICIENT_CAPACITY&&needed==m);
+    guard=0x7f;
+    assert(clue_loop_fence_wire_v1_handle((uint8_t*)request,CLUE_LOOP_FENCE_WIRE_V1_MAX_REQUEST_BYTES,&guard,1,&needed)==PUZZLE_WIRE_V1_INSUFFICIENT_CAPACITY&&needed==m&&guard==0x7f);
+    assert(practice_wire_v1_handle(NULL,CLUE_LOOP_FENCE_WIRE_V1_MAX_REQUEST_BYTES,b,65536,&m)==0&&contains(b,m,"\"error\":\"requestTooLarge\""));
+    assert(practice_wire_v2_handle(NULL,CLUE_LOOP_FENCE_WIRE_V1_MAX_REQUEST_BYTES,b,65536,&m)==0&&contains(b,m,"\"error\":\"requestTooLarge\""));
+    assert(practice_check_v1_handle(NULL,CLUE_LOOP_FENCE_WIRE_V1_MAX_REQUEST_BYTES,b,65536,&m)==0&&contains(b,m,"\"error\":\"requestTooLarge\""));
+    assert(picture_jigsaw_wire_v1_handle(NULL,CLUE_LOOP_FENCE_WIRE_V1_MAX_REQUEST_BYTES,b,65536,&m)==0&&contains(b,m,"\"error\":\"requestTooLarge\""));
+    assert(clue_loop_fence_wire_v1_handle(NULL,CLUE_LOOP_FENCE_WIRE_V1_MAX_REQUEST_BYTES+1,b,65536,&m)==0&&contains(b,m,"\"error\":\"requestTooLarge\""));
+    assert(clue_loop_fence_wire_v1_handle(NULL,1,b,65536,&m)==PUZZLE_WIRE_V1_INVALID_ARGUMENTS&&m==0);
+    assert(clue_loop_fence_wire_v1_handle(NULL,0,b,65536,NULL)==PUZZLE_WIRE_V1_INVALID_ARGUMENTS);
+    puts("Clue-loop C ABI: actual 4096-action history, exact 32KiB bound, independent output, old bounds intact.");
+}
+
 int main(int argc,char **argv) {
     check_capabilities(argc,argv);
     check_picture_jigsaw(argc,argv);
+    check_clue_loop(argc,argv);
     const char *request="{\"schemaVersion\":1,\"operation\":\"generate\",\"family\":\"huntGraph\",\"recipeVersion\":1,\"difficulty\":\"beginner\",\"seed\":\"18446744073709551615\"}";
     uint32_t n=0,m=0;
     memset(a,0xA5,sizeof a);memset(b,0xA5,sizeof b);
