@@ -118,4 +118,20 @@ final class PracticeWireV2Tests: XCTestCase {
         XCTAssertEqual(try JSONDecoder().decode(Wire.Response.self, from: Wire.handle(Data(repeating: 65, count: 4097))).error, .requestTooLarge)
         XCTAssertEqual(PracticeWire.schemaVersion, 1)
     }
+    func testNewlyAdmittedV1FamilyNamesRetainLegacyCrossSchemaWireRejection() throws {
+        for family in [Wire.Family.pandiagonal, .huntGraph] {
+            for schema in [1, 99] {
+                let raw = try JSONEncoder().encode(Wire.Request(family: family, operation: .generate,
+                    recipeVersion: family.recipeVersion, difficulty: .beginner, seed: "18446744073709551615",
+                    schemaVersion: schema))
+                XCTAssertEqual(String(decoding: Wire.handle(raw), as: UTF8.self),
+                    #"{"error":"invalidRequest","schemaVersion":2}"#)
+            }
+        }
+        let knownV2 = Wire.Request(family:.magicSquare,operation:.generate,recipeVersion:2,
+            difficulty:.beginner,seed:"1",schemaVersion:1)
+        XCTAssertEqual(try JSONDecoder().decode(Wire.Response.self,from:Wire.handle(JSONEncoder().encode(knownV2))).error,
+            .unsupportedSchema)
+    }
+
 }
