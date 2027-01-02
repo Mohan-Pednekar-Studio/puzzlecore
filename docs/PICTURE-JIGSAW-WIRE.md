@@ -73,3 +73,24 @@ response parity and buffer ownership. The engine is deliberately not in
 either product catalog or the existing practice capability inventory yet:
 both complete native renderer, saved-state, physical-platform interaction
 and WebAssembly consumer proofs must be added before simultaneous admission.
+
+## Shared drawing projection (additive)
+
+Native Swift can call `PictureJigsawPresentation.make(session:selection:)`;
+JNI, C, and WASM use the same wire with `operation="presentation"`, existing
+identity and `placements`, and a `selection` equal to null or an object
+`{"pieceID":0,"quarterTurns":1}`. Selection is ephemeral, legal only for an
+unplaced piece (or null); no durable action is performed and the previous
+operation responses are byte-identical. The projection provides tray-local
+and placed board-absolute polygons, source-picture-to-scene affine transforms,
+bounds, oriented edges for accessible labels, exact occupancy and visible
+control state. The full image is fitted into `pictureWidth × pictureHeight`
+engine units. Each renderer clips to `clipOutline` and draws that same image
+with `sourceToScene` (x'=a*x+c*y+tx, y'=b*x+d*y+ty) in the same engine units.
+For a tray tile, fit the returned bounds in the visible tile; for a board,
+use one uniform scale across all placed pieces and cells. Devices adapt
+scrolling/focus/touch, not polygon clipping coordinates or rotation rules.
+Send the selected relative quarter-turns and chosen row-major cell to the
+existing `place` operation for validation. The renderer never decides a legal
+move, and this projection does not add a game catalogue entry, assets, or
+production features.
