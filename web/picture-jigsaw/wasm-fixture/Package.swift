@@ -1,23 +1,15 @@
-// swift-tools-version:6.3
+// swift-tools-version:5.9
 import PackageDescription
 
-// Standalone proof only. The product builds use the same JavaScriptKit version
-// and BridgeJS flags, but their package and engine pins are not changed.
+// A command-line test fixture for the actual shared engine, with no external
+// dependencies or production route. The root package and app pins stay intact.
 let package = Package(
-    name: "PictureJigsawWasmFixture",
-    dependencies: [
-        .package(name: "PuzzleCore", path: "../../.."),
-        .package(url: "https://github.com/swiftwasm/JavaScriptKit.git", exact: "0.65.0")
-    ],
+    name: "PictureJigsawWasiFixture",
+    dependencies: [.package(name: "PuzzleCore", path: "../../..")],
     targets: [
         .executableTarget(
-            name: "PictureJigsawWasmFixture",
-            dependencies: [
-                .product(name: "PuzzleMechanics", package: "PuzzleCore"),
-                .product(name: "JavaScriptKit", package: "JavaScriptKit")
-            ],
-            swiftSettings: [.enableExperimentalFeature("Extern"), .swiftLanguageMode(.v5)],
-            plugins: [.plugin(name: "BridgeJS", package: "JavaScriptKit")]
+            name: "PictureJigsawWasiFixture",
+            dependencies: [.product(name: "PuzzleMechanics", package: "PuzzleCore")]
         )
     ]
 )
