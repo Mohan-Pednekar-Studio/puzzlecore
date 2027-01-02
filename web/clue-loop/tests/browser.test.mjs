@@ -68,7 +68,17 @@ test('real Chromium controls: direct, compact, keyboard, touch and durable local
     assert.equal(await current().textContent(),label(first));
     await p.getByRole('button',{name:'Undo',exact:true}).tap();await ready(p);
     assert.equal(await current().textContent(),label(first,'Excluded'));
+    const beforeRestart=requests.length;
+    p.once('dialog',dialog=>dialog.dismiss());
     await p.getByRole('button',{name:'Restart',exact:true}).tap();await ready(p);
+    assert.equal(await current().textContent(),label(first,'Excluded'));
+    assert.equal(await p.getByRole('status').textContent(),'Restart cancelled.');
+    assert.equal(requests.length,beforeRestart);
+    await p.reload();await ready(p);
+    assert.equal(await current().textContent(),label(first,'Excluded'));
+    p.once('dialog',dialog=>dialog.accept());
+    await p.getByRole('button',{name:'Restart',exact:true}).tap();await ready(p);
+    assert.equal(requests.filter(r=>r.operation==='restart').length,1);
     assert.equal(await current().textContent(),label(first));
     assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),420);
     assert.equal(await p.evaluate(()=>Array.from(document.querySelectorAll('.pc-loop-edge')).every(b=>{

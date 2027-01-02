@@ -109,7 +109,7 @@ export function createClueLoopController({request,identity,occurrence,history=[]
     throw new TypeError('Exact Clue Loop identity, occurrence, history, transport and commit are required.');
   const immutableIdentity=Object.freeze({...identity});
   const key=Object.freeze({family,schemaVersion,...immutableIdentity});
-  let accepted=clone(history),scene=null,focused=null,busy=false,reloadReason=null;
+  let accepted=clone(history),scene=null,focused=null,busy=false,reloadReason=null,observationVersion=0n;
   const ensureWritable=()=>{if(reloadReason)fail('reloadRequired');};
   const snap=()=>scene===null?null:clone({board:scene,focusedEdgeID:focused});
   function choose(id){
@@ -168,17 +168,19 @@ export function createClueLoopController({request,identity,occurrence,history=[]
       reloadReason='commitUnknown';fail(reloadReason);
     }
     if(receipt!==true){reloadReason=receipt===false?'commitRejected':'commitUnknown';fail(reloadReason);}
-    accepted=next;scene=replay;
+    accepted=next;scene=replay;observationVersion++;
     return snap();
   }
   const focusAction=fn=>{if(busy)fail('busy');return fn();};
   return Object.freeze({
     get current(){return snap();},get history(){return clone(accepted);},
     get reloadReason(){return reloadReason;},
+    // Ephemeral confirmation observation; never included in persisted history or wire.
+    get observationVersion(){return observationVersion;},
     open:()=>exclusive(async()=>{
       ensureWritable();
       const next=await wire('open',{history:accepted},accepted);
-      scene=next; if(focused===null)focused=scene.editableEdgeIDs[0]??scene.edges[0].id;
+      scene=next;observationVersion++; if(focused===null)focused=scene.editableEdgeIDs[0]??scene.edges[0].id;
       return snap();
     }),
     focus:id=>focusAction(()=>choose(id)),
