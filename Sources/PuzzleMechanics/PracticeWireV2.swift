@@ -830,7 +830,8 @@ public enum PracticeWireV2 {
     static func cageMathSizes(_ difficulty: Difficulty) -> [Int] {
         switch difficulty {
         case .beginner: [4]
-        case .easy: [4, 5, 6]
+        // Calibrated Easy may replay any legacy tier, including Expert's 7×7.
+        case .easy: [4, 5, 6, 7]
         case .medium, .hard: [5, 6, 7]
         default: []
         }
@@ -841,7 +842,12 @@ public enum PracticeWireV2 {
               SumCages.coversGrid(n: size, cages: cages) else { return false }
         return cages.allSatisfy { cage in
             let count = cage.cells.count
-            guard (1...((difficulty == .beginner || difficulty == .easy) ? 3 : size)).contains(count) else { return false }
+            // Beginner uses only the legacy Beginner source (nominal two
+            // cells plus one folded singleton). Calibrated Easy also admits
+            // the larger legacy tiers (nominal three plus one singleton).
+            // Keep the historical bounds for the other admitted bands.
+            let maximumMembers = difficulty == .beginner ? 3 : difficulty == .easy ? 4 : size
+            guard (1...maximumMembers).contains(count) else { return false }
             switch cage.operation {
             case .add: return (count...count * size).contains(cage.target)
             case .multiply: return count >= 2 && (1...(0..<count).reduce(1) { product, _ in product * size }).contains(cage.target)

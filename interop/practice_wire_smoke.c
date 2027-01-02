@@ -24,8 +24,9 @@ static const uint8_t *find_text(const uint8_t *data,uint32_t n,const char *text)
 
 // Inspect only the public given vector, then ask Check for every possible
 // value in its first blank. Exactly one is correct; no answer is persisted.
-static void check_cage_math(int argc, char **argv) {
-    const char *generate = "{\"schemaVersion\":2,\"operation\":\"generate\",\"family\":\"cageMath\",\"recipeVersion\":2,\"difficulty\":\"beginner\",\"seed\":\"1\"}";
+static void check_cage_math(int argc, char **argv, const char *band, const char *seed, int size, const char *suffix) {
+    char generate[4096];
+    assert(snprintf(generate,sizeof generate,"{\"schemaVersion\":2,\"operation\":\"generate\",\"family\":\"cageMath\",\"recipeVersion\":2,\"difficulty\":\"%s\",\"seed\":\"%s\"}",band,seed)>0);
     const char *record = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
     uint32_t n=0,m=0;
     memset(a,0xA5,sizeof a);memset(b,0xA5,sizeof b);
@@ -37,11 +38,11 @@ static void check_cage_math(int argc, char **argv) {
     char initial[512] = {0}, entries[512] = {0};
     memcpy(initial,givens,(size_t)(end-givens+1));
     const char *blank=strstr(initial,"null");assert(blank);
-    const char *format = "\"family\":\"cageMath\",\"recipeVersion\":2,\"difficulty\":\"beginner\",\"seed\":\"1\",\"recordIdentity\":\"%s\",\"entries\":%s";
+    const char *format = "\"family\":\"cageMath\",\"recipeVersion\":2,\"difficulty\":\"%s\",\"seed\":\"%s\",\"recordIdentity\":\"%s\",\"entries\":%s";
     char tuple[1024], first_wrong[512]={0}, request[4096], expected[1024];int zero=0,wrong=0;
-    for (int digit=1;digit<=4;digit++) {
+    for (int digit=1;digit<=size;digit++) {
         assert(snprintf(entries,sizeof entries,"%.*s%d%s",(int)(blank-initial),initial,digit,blank+4)>0);
-        assert(snprintf(tuple,sizeof tuple,format,record,entries)>0);
+        assert(snprintf(tuple,sizeof tuple,format,band,seed,record,entries)>0);
         assert(snprintf(request,sizeof request,"{\"schemaVersion\":1,\"operation\":\"check\",%s}",tuple)>0);
         memset(b,0xA5,sizeof b);
         assert(practice_check_v1_handle((const uint8_t*)request,(uint32_t)strlen(request),b,65536,&m)==0 && b[m]==0xA5);
@@ -53,8 +54,8 @@ static void check_cage_math(int argc, char **argv) {
             if(!first_wrong[0]) strcpy(first_wrong,entries);
         }
     }
-    assert(zero==1&&wrong==3);
-    assert(snprintf(tuple,sizeof tuple,format,record,first_wrong)>0);
+    assert(zero==1&&wrong==size-1);
+    assert(snprintf(tuple,sizeof tuple,format,band,seed,record,first_wrong)>0);
     assert(snprintf(request,sizeof request,"{\"operation\":\"check\",\"schemaVersion\":1,%s}",tuple)>0);
     memset(b,0xA5,sizeof b);
     assert(practice_check_v1_handle((const uint8_t*)request,(uint32_t)strlen(request),b,65536,&m)==0 && b[m]==0xA5);
@@ -63,7 +64,7 @@ static void check_cage_math(int argc, char **argv) {
     assert(guard==0x7f && needed==m);
     assert(practice_wire_v2_handle((const uint8_t*)request,(uint32_t)strlen(request),a,65536,&needed)==0 && contains(a,needed,"\"error\""));
     if(argc==2) {
-        char sidecar[4096];assert(snprintf(sidecar,sizeof sidecar,"%s.check",argv[1])>0);
+        char sidecar[4096];assert(snprintf(sidecar,sizeof sidecar,"%s%s.check",argv[1],suffix)>0);
         FILE *f=fopen(sidecar,"wb");assert(f && fwrite(b,1,m,f)==m && fclose(f)==0);
     }
     assert(snprintf(request,sizeof request,"{\"schemaVersion\":1,\"operation\":\"removeWrong\",%s,\"confirmed\":false,\"preview\":{%s,\"wrongCount\":1}}",tuple,tuple)>0);
@@ -73,14 +74,14 @@ static void check_cage_math(int argc, char **argv) {
     memset(b,0xA5,sizeof b);
     assert(practice_check_v1_handle((const uint8_t*)request,(uint32_t)strlen(request),b,65536,&m)==0 && m==strlen(expected) && memcmp(b,expected,m)==0 && b[m]==0xA5);
     if(argc==2) {
-        char sidecar[4096];assert(snprintf(sidecar,sizeof sidecar,"%s.remove",argv[1])>0);
+        char sidecar[4096];assert(snprintf(sidecar,sizeof sidecar,"%s%s.remove",argv[1],suffix)>0);
         FILE *f=fopen(sidecar,"wb");assert(f && fwrite(b,1,m,f)==m && fclose(f)==0);
     }
     assert(practice_check_v1_handle(NULL,UINT32_MAX,b,65536,&m)==0 && contains(b,m,"\"error\":\"requestTooLarge\""));
     assert(practice_check_v1_handle(NULL,1,b,65536,&m)==PUZZLE_WIRE_V1_INVALID_ARGUMENTS && m==0);
     const char *duplicate="{\"schemaVersion\":1,\"schemaVersion\":1}";
     assert(practice_check_v1_handle((const uint8_t*)duplicate,(uint32_t)strlen(duplicate),b,65536,&m)==0 && contains(b,m,"\"error\":\"invalidRequest\""));
-    puts("Cage Math Check C ABI: one true digit, count-only preview, confirmed remove and exact ownership.");
+    printf("Cage Math Check C ABI: %s %dx%d one true digit, count-only preview, confirmed remove and exact ownership.\n",band,size,size);
 }
 
 static void check_capabilities(int argc, char **argv) {
@@ -626,9 +627,9 @@ int main(int argc,char **argv) {
       PUZZLE_WIRE_V1_MAX_RESPONSE_BYTES,&m)==PUZZLE_WIRE_V1_OK &&
       contains(b,m,"\"error\":\"invalidInput\"") && !contains(b,m,"\"numeric\""));
     puts("Sum Cages V2 C ABI: two actual calibrated bands, answer-free replay, shape and buffer proof passed.");
-    const char *cageMath_bands[]={"beginner","easy","easy","easy","easy"};
-    const unsigned cageMath_roots[]={1,1,25,42,597};
-    const char *cageMath_accepted[]={"1","1","748012510176087423","42","597"};
+    const char *cageMath_bands[]={"beginner","easy","easy","easy","easy","easy","easy","easy","easy","easy"};
+    const unsigned cageMath_roots[]={1,1,25,42,597,3,9,10,15,26};
+    const char *cageMath_accepted[]={"1","1","748012510176087423","42","597","770891538066463109","9","10","15","26"};
     for(size_t i=0;i<sizeof cageMath_bands/sizeof cageMath_bands[0];i++){
         char cageMath[4096];
         // Both calibrated transport bands, using the measured fixed root.
@@ -682,7 +683,8 @@ int main(int argc,char **argv) {
       PUZZLE_WIRE_V1_MAX_RESPONSE_BYTES,&m)==PUZZLE_WIRE_V1_OK &&
       contains(b,m,"\"error\":\"invalidInput\"") && !contains(b,m,"\"numeric\""));
     puts("Cage Math V2 C ABI: calibrated arithmetic cages, answer-free replay, shape and buffer proof passed.");
-    check_cage_math(argc,argv);
+    check_cage_math(argc,argv,"beginner","1",4,"");
+    check_cage_math(argc,argv,"easy","10",7,".solar7");
     const char *numberPyramid_bands[]={"beginner","easy"};
     const unsigned numberPyramid_roots[]={7,7};
     for(size_t i=0;i<sizeof numberPyramid_bands/sizeof numberPyramid_bands[0];i++){
