@@ -10,6 +10,7 @@
     "Cages.swift",
     "ClueLoopFence.swift",
     "ClueLoopFenceWireV1.swift",
+    "DedicatedPracticeWireV1.swift",
     "CalibratedPuzzleGenerator.swift",
     "CalibratedSingularGenerator.swift",
     "CalibrationGuidedHighCandidates.swift",
