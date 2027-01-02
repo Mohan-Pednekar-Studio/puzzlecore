@@ -202,6 +202,16 @@ public struct DedicatedPracticeBoardState: Sendable {
                          acknowledged: DedicatedPracticeObservation) -> Self? {
         guard proposal.expected == observation, acknowledged.token != observation.token,
               acknowledged.record == proposal.record else { return nil }
-        return .init(observation: acknowledged, projection: proposal.projection)
+        // Focus may have moved while the durable write was in flight. Adopt
+        // the exact acknowledged session, retaining the current ephemeral
+        // selection through the existing family-specific focus reducer.
+        let focusedProjection: DedicatedPracticeBoardProjection
+        switch proposal.projection {
+        case .clueLoop(let next):
+            focusedProjection = .clueLoop(next.applying(.focus(focusedEdgeID)).next)
+        case .bridgeNetwork(let next):
+            focusedProjection = .bridgeNetwork(next.applying(.focus(focusedEdgeID)).next)
+        }
+        return .init(observation: acknowledged, projection: focusedProjection)
     }
 }

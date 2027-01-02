@@ -114,6 +114,54 @@ final class DedicatedPracticeBoardTests: XCTestCase {
         }
         XCTAssertNil(DedicatedPracticeObservation(record:try observation(.bridgeNetwork).record,token:""))
     }
+    func testAdoptingDurableProposalRetainsLatestEphemeralSelection() throws {
+        for family in DedicatedPracticeFamily.allCases {
+            for difficulty in [Difficulty.beginner, .easy] {
+                var state = try XCTUnwrap(DedicatedPracticeBoardState(
+                    observation: observation(family, difficulty: difficulty)))
+                let edges: [Int] = family == .clueLoopFence
+                    ? try XCTUnwrap(state.clueLoopState?.presentation.editableEdgeIDs) : [0, 1]
+                XCTAssertGreaterThanOrEqual(edges.count, 2)
+                let first = edges[0], second = edges[1]
+                state = try focus(state, edge: first)
+                let input: DedicatedPracticeBoardAction = family == .clueLoopFence
+                    ? .clueLoop(.mark(.selected)) : .bridgeNetwork(.setCount(2))
+                let pending = try proposal(state.applying(input))
+                // While persistence is in flight, an ordinary focus-only
+                // action retains the same accepted observation.
+                let laterFocus = try focus(state, edge: second)
+                XCTAssertEqual(laterFocus.observation, pending.expected)
+                let accepted = try accept(laterFocus, pending, token: "rev-1")
+                XCTAssertEqual(accepted.focusedEdgeID, second)
+                XCTAssertEqual(accepted.record.history, [[first, 2]])
+                XCTAssertEqual(accepted.record, pending.record)
+                let nextInput = try proposal(accepted.applying(input))
+                XCTAssertEqual(nextInput.record.history, [[first, 2], [second, 2]])
+                let withBoth = try accept(accepted, nextInput, token: "rev-2")
+
+                let undo: DedicatedPracticeBoardAction = family == .clueLoopFence
+                    ? .clueLoop(.undo) : .bridgeNetwork(.undo)
+                let pendingUndo = try proposal(withBoth.applying(undo))
+                let focusDuringUndo = try focus(withBoth, edge: first)
+                let undone = try accept(focusDuringUndo, pendingUndo, token: "rev-3")
+                XCTAssertEqual(undone.focusedEdgeID, first)
+                XCTAssertEqual(undone.record.history, [[first, 2]])
+
+                let restart: DedicatedPracticeBoardAction = family == .clueLoopFence
+                    ? .clueLoop(.restart) : .bridgeNetwork(.restart)
+                guard case .confirmation(let ticket) = undone.applying(restart) else {
+                    return XCTFail("Expected restart confirmation")
+                }
+                let pendingRestart = try proposal(undone.confirmingRestart(ticket))
+                let focusDuringRestart = try focus(undone, edge: second)
+                let restarted = try accept(focusDuringRestart, pendingRestart, token: "rev-4")
+                XCTAssertEqual(restarted.focusedEdgeID, second)
+                XCTAssertEqual(restarted.record.history, [])
+                XCTAssertEqual(restarted.record, pendingRestart.record)
+            }
+        }
+    }
+
     func testGenuineBothFamiliesTerminalAcceptedRecordsRemainEngineAuthority() throws {
         let bridge=try observation(.bridgeNetwork)
         var state=try XCTUnwrap(DedicatedPracticeBoardState(observation:bridge))
