@@ -55,12 +55,12 @@ correlates requests. This adapter accepts the same promise-based request from
 either product. Never implement a separate puzzle generator in a browser;
 use the same pinned engine revision on all supported platforms.
 
-**Integration status:** this repository does not contain a Swift WASM package,
-SDK or JS export today. The exact bridge snippet follows the existing
-product JavaScriptKit pattern; it has not been compiled for WASM. Do not claim
-WASM or product/browser-device parity until the product integration runs
-through the actual built WASM and visible controls. Host tests use the exact
-Swift wire through its already-existing C ABI, not a JS mock engine.
+**Integration status:** the standalone WASI fixture below proves actual shared
+engine byte parity. It is not a product JavaScriptKit BridgeJS export. The
+bridge snippet above follows the existing product pattern; it still needs
+actual product WASM compilation and direct browser visible-control tests.
+Host tests use the exact Swift wire through its existing C ABI, not a JS mock
+engine.
 
 ## Controls and drawing
 
@@ -101,3 +101,41 @@ correct placement, undo, completion, restored inputs, failed persistence and
 concurrent move rejection. DOM/browser tests only act on normal visible
 controls; the engine metadata supplies expected witness moves, never a
 hidden UI control or a replacement rules engine.
+
+## Actual shared-engine WASI parity proof (not browser integration)
+
+The standalone `wasm-fixture/` is a test-only SwiftPM package that compiles
+the local authoritative `PuzzleMechanics` target to real WASI WebAssembly.
+It has no JavaScriptKit, third-party package, duplicated generator, product
+pin, catalog entry, route, or workflow. Its only executable behavior is a
+newline-delimited UTF-8 pass-through to `PictureJigsawWireV1`, using the
+engine's existing bounded JSON contract. The Node test instantiates the actual
+compiled WASM with its built-in WASI runner and compares all 70 response JSON
+strings byte-for-byte against the independent real native C ABI. Both levels,
+seeds 0 and UInt64.max, projection, accepted and wrong placements, undo, replay,
+terminal completion/restart and malformed requests are exercised.
+
+From the repository root on a disposable Linux checkout with Swift 6.4.4
+and Node 22 or later:
+
+```sh
+swift sdk install https://download.swift.org/swift-6.4.4-release/wasm-sdk/swift-6.4.4-RELEASE/swift-6.4.4-RELEASE_wasm.artifactbundle.tar.gz --checksum 01e9c7af493f398d545050d5279901fff0fd9f3d0bd2fb345fd5ea862063a734
+swift build --product PuzzleMechanicsC -c release
+export PUZZLECORE_HOST_LIBRARY="$PWD/.build/release/libPuzzleMechanicsC.so"
+(
+  cd web/picture-jigsaw/wasm-fixture
+  swift build --build-system native --swift-sdk swift-6.4.4-RELEASE_wasm --product PictureJigsawWasiFixture -c release
+)
+export PUZZLECORE_WASI_BINARY="$PWD/web/picture-jigsaw/wasm-fixture/.build/wasm32-unknown-wasip1/release/PictureJigsawWasiFixture.wasm"
+node --test web/picture-jigsaw/wasm-fixture/parity.test.mjs
+```
+
+The native build backend is an explicit local proof command, tested against the
+same Swift 6.4.4 SDK used by the product builds. Missing native or WASM artifacts,
+failed real WASM instantiation or any unequal response fail the proof. Do not
+ship the generated fixture: it demonstrates engine-byte parity across native C
+and WASM in Node's WASI runtime, not a product BridgeJS export, actual in-browser
+rendering, physical-device interactions or catalog admission. The two product
+builders must still compile the same pinned engine with their existing BridgeJS
+entry point and verify actual browser controls and isolated persistence;
+the proof does not change those product paths.
