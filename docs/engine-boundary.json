@@ -6,6 +6,7 @@
     "BoardOutcome.swift",
     "BoundedReasoningEvidence.swift",
     "Cages.swift",
+    "ClueLoopFence.swift",
     "CalibratedPuzzleGenerator.swift",
     "CalibratedSingularGenerator.swift",
     "CalibrationGuidedHighCandidates.swift",
