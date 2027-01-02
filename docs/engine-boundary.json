@@ -152,6 +152,8 @@
     "BridgeNetworkBoardView.swift",
     "ClueLoopBoardState.swift",
     "ClueLoopBoardView.swift",
+    "DedicatedPracticeBoardState.swift",
+    "DedicatedPracticeBoardView.swift",
     "PictureJigsawBoardState.swift",
     "PictureJigsawBoardView.swift",
     "PictureJigsawViewport.swift"
