@@ -1,0 +1,24 @@
+.pc-jigsaw { color: inherit; max-inline-size: 42rem; margin-inline: auto; }
+.pc-jigsaw *, .pc-jigsaw *::before, .pc-jigsaw *::after { box-sizing: border-box; }
+.pc-jigsaw-instructions,.pc-jigsaw-status { margin-block: .5rem; }
+.pc-jigsaw-status { min-block-size: 2.5em; }
+.pc-jigsaw-reference { display: block; max-inline-size: 100%; max-block-size: 15rem; object-fit: contain; margin-block: .5rem; }
+.pc-jigsaw summary { cursor: pointer; padding-block: .4rem; }
+.pc-jigsaw-controls { display: flex; gap: .45rem; flex-wrap: wrap; margin-block-end: .6rem; }
+.pc-jigsaw button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; min-block-size: 44px; min-inline-size: 44px; }
+.pc-jigsaw button:focus-visible, .pc-jigsaw summary:focus-visible { outline: 3px solid var(--pc-jigsaw-focus, #1671cd); outline-offset: 2px; z-index: 2; }
+.pc-jigsaw button:disabled { cursor: default; }
+.pc-jigsaw-controls button { border: 1px solid currentColor; border-radius: .45rem; padding: .25rem .65rem; background: transparent; }
+.pc-jigsaw-controls button:disabled { opacity:.48; }
+.pc-jigsaw-board { position: relative; max-inline-size:100%; outline:1px solid currentColor; isolation:isolate; }
+.pc-jigsaw-grid, .pc-jigsaw-drawing { position:absolute; inset:0; inline-size:100%; block-size:100%; }
+.pc-jigsaw-grid { display:grid; }
+.pc-jigsaw-cell { margin:0; background:transparent; border:1px solid color-mix(in srgb,currentColor 25%,transparent); min-inline-size:0!important; min-block-size:0!important; padding:0; }
+.pc-jigsaw-cell[data-occupied="true"] { border-color:transparent; }
+.pc-jigsaw-cell:not(:disabled):hover { background:color-mix(in srgb,var(--pc-jigsaw-focus,#1671cd) 15%,transparent); }
+.pc-jigsaw-tray { display:grid; grid-template-columns:repeat(auto-fit,minmax(62px,1fr)); gap:.45rem; margin-block-start:.75rem; }
+.pc-jigsaw-piece { display:grid; grid-template-rows:minmax(0,1fr) auto; gap:.15rem; align-items:center; justify-items:center; border:1px solid currentColor; border-radius:.45rem; background:transparent; min-block-size:74px; padding:.3rem; aspect-ratio:1; }
+.pc-jigsaw-piece[aria-pressed="true"] { outline:3px solid var(--pc-jigsaw-focus,#1671cd); outline-offset:1px; }
+.pc-jigsaw-piece svg { inline-size:100%; block-size:100%; min-block-size:0; overflow:visible; }
+.pc-jigsaw-piece span { font-size:.8em; }
+@media (forced-colors:active) { .pc-jigsaw-piece[aria-pressed="true"] { outline-color:Highlight; } }

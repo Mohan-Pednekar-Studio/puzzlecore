@@ -94,3 +94,38 @@ Send the selected relative quarter-turns and chosen row-major cell to the
 existing `place` operation for validation. The renderer never decides a legal
 move, and this projection does not add a game catalogue entry, assets, or
 production features.
+
+## Shared Apple board adapter (catalog remains gated)
+
+The optional SwiftPM product `PuzzleBoardPresentation` is a separate neutral
+target depending only on `PuzzleMechanics`. It owns neither game content nor
+durable storage. Both games can import the same product rather than creating
+separate native board implementations.
+
+- Construct `PictureJigsawBoardState(session:)` from an actual generated or
+  restored `PictureJigsawSession`. The immutable state includes the engine
+  drawing projection, visible cells, and selected relative orientation.
+- Apply `PictureJigsawBoardAction` through `state.applying(action)`. Selection,
+  deselection, and rotation are ephemeral. Placement and undo are delegated
+  to the engine. Only accepted durable effects have `requiresPersistence`;
+  atomically save the candidate session's placements before publishing its
+  resulting state. A failed save keeps the old snapshot. All rejected moves
+  preserve existing selection and history.
+- `PictureJigsawBoardView` receives the snapshot, actual full picture as a
+  SwiftUI Image, a picture description, an accessible piece-description closure,
+  a highlight color, and one action callback. Provide a correctly proportioned
+  full image fitted to the engine rectangle (not individual piece crops) and
+  licensed artwork. Captions must describe visible artwork and current edges,
+  not reveal the solution or unrotated location. The view supplies a visible
+  tray, tap/focusable cells, rotation, deselection, undo and completion state.
+- `PictureJigsawViewport` fits engine-projected paths and affine transforms
+  uniformly into board/tray viewports. No puzzle rules, edge geometry or image
+  sub-crop logic are reconstructed in the adapter.
+- Consumer-owned explicit restart confirmation, isolated persistence, and
+  error feedback are still required. The SwiftUI board is available on iOS,
+  iPadOS, macOS, tvOS and visionOS, not watchOS. Host tests exercise actual
+  generator/engine inputs and viewport geometry; Apple SDK typechecking and
+  physical touch, pointer, keyboard, remote and gaze/pinch interactions remain
+  separate evidence gates. Consumers must not admit the family to a selectable
+  catalog until both games have complete native, Android, web and applicable
+  platform/persistence proof. No app pin, catalog, build or release has changed.
