@@ -84,9 +84,23 @@ public enum PracticeWire {
     }
 
     public static func execute(_ r:Request)->Response{
+        execute(r, qualifiedBands: false)
+    }
+
+    // V2 calls the same mechanical route; V1 retains its historical two-band
+    // acceptance, wire schema and exact bytes.
+    static func execute(_ r:Request, qualifiedBands:Bool)->Response{
         guard r.schemaVersion==schemaVersion else{return .rejected(.unsupportedSchema)}
         guard r.recipeVersion==recipeVersion else{return .rejected(.unsupportedRecipe)}
-        guard supportedDifficulties.contains(r.difficulty) else{return .rejected(.unsupportedDifficulty)}
+        let bands: [Difficulty]
+        if qualifiedBands {
+            switch r.family {
+            case .pandiagonal: bands = PandiagonalPracticeGenerator.supportedDifficulties
+            case .huntGraph: bands = HuntPracticeGenerator.supportedDifficulties
+            case .loopTree: bands = LoopPracticeGenerator.supportedDifficulties
+            }
+        } else { bands = supportedDifficulties }
+        guard bands.contains(r.difficulty) else{return .rejected(.unsupportedDifficulty)}
         guard r.seed.utf8.count<=20,let seed=UInt64(r.seed),String(seed)==r.seed else{return .rejected(.invalidSeed)}
         if r.operation == .generate, r.entries != nil || r.links != nil || r.moves != nil{return .rejected(.invalidInput)}
         switch r.family {
@@ -117,7 +131,7 @@ public enum PracticeWire {
                                            solved:p.isSolved(links),boundary:p.boundary(links)?.map{.init(x:$0.x,y:$0.y)}))
         case .huntGraph:
             guard r.entries==nil,r.links==nil else{return .rejected(.invalidInput)}
-            let limit=r.difficulty == .beginner ? 1 : 2
+            let limit=r.difficulty == .beginner ? 1 : (r.difficulty == .medium ? 3 : 2)
             if r.operation == .evaluate {
                 guard let moves=r.moves,moves.count<=limit,
                       moves.allSatisfy({(0..<HuntPracticeGenerator.nodeCount).contains($0.from) && (0..<HuntPracticeGenerator.nodeCount).contains($0.to)})

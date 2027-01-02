@@ -11,13 +11,19 @@ public enum PracticeWireV2 {
     private static let cageMathMemo = AcceptedNumericPuzzleMemo(capacity: 8)
     private static let markGridMemo = AcceptedNumericPuzzleMemo(capacity: 8)
     private static let numericMemo = AcceptedNumericPuzzleMemo(capacity: 8)
+    private static let spatialMemo = AcceptedNumericPuzzleMemo(capacity: 8)
     private static let moveBoardMemo = AcceptedNumericPuzzleMemo(capacity: 8)
     public enum Family: String, Codable, CaseIterable, Sendable {
-        case magicSquare, knightsTour, relaySowing, millPlacement, sudoku, latinSquare, binaryPuzzle, futoshiki, skyscrapers, dots, jigsawSudoku, sumCages, numberPyramid, pretwa, dashGuti, terhuchu, tigerTrap, seedCapture, ringMaze, cageMath, nonogram, queens, lightUp, loneNumbers, pegSolitaire, sowing, storehouseSowing, towerOfHanoi, waterJugs, slidingTiles
+        case magicSquare, knightsTour, relaySowing, millPlacement, sudoku, latinSquare, binaryPuzzle, futoshiki, skyscrapers, dots, jigsawSudoku, sumCages, numberPyramid, pretwa, dashGuti, terhuchu, tigerTrap, seedCapture, ringMaze, cageMath, nonogram, queens, lightUp, loneNumbers, pegSolitaire, sowing, storehouseSowing, towerOfHanoi, waterJugs, slidingTiles, pandiagonal, huntGraph, mapColouring, shapeFit, maze
         // Exposed on-demand transport bands, not a claim that other engine
         // calibration or future expensive/prewarmed bands are impossible.
         public var supportedDifficulties: [Difficulty] {
             switch self {
+            case .pandiagonal: PandiagonalPracticeGenerator.supportedDifficulties
+            case .huntGraph: HuntPracticeGenerator.supportedDifficulties
+            case .mapColouring: CalibratedPuzzleGenerator.availableDifficulties(for: .mapColouring)
+            case .shapeFit: CalibratedPuzzleGenerator.availableDifficulties(for: .shapeFit)
+            case .maze: CalibratedPuzzleGenerator.availableDifficulties(for: .maze)
             case .pegSolitaire, .sowing, .storehouseSowing, .towerOfHanoi, .waterJugs, .slidingTiles:
                 moveBoardKind.map(CalibratedPuzzleGenerator.availableDifficulties(for:)) ?? []
             case .nonogram, .queens, .lightUp, .loneNumbers:
@@ -42,8 +48,8 @@ public enum PracticeWireV2 {
             }
             case .magicSquare: CalibratedPuzzleGenerator.availableDifficulties(for: .magicSquare)
             case .knightsTour: CalibratedPuzzleGenerator.availableDifficulties(for: .knightsTour)
-            case .relaySowing: [.beginner, .easy].filter(RelaySowingPracticeGenerator.supportedDifficulties.contains)
-            case .millPlacement: [.beginner, .easy].filter(MillPlacementGenerator.supportedDifficulties.contains)
+            case .relaySowing: RelaySowingPracticeGenerator.supportedDifficulties
+            case .millPlacement: MillPlacementGenerator.supportedDifficulties
             }
         }
         fileprivate var moveBoardKind: PuzzleKind? {
@@ -74,10 +80,12 @@ public enum PracticeWireV2 {
             default: nil
             }
         }
-        fileprivate var acceptsMoves: Bool { leapGame != nil || self == .tigerTrap || moveBoardKind != nil }
+        fileprivate var acceptsMoves: Bool { leapGame != nil || self == .tigerTrap || self == .huntGraph || moveBoardKind != nil }
         public var recipeVersion: Int {
             switch self {
-            case .magicSquare, .knightsTour, .sudoku, .latinSquare, .binaryPuzzle, .futoshiki, .skyscrapers, .dots, .jigsawSudoku, .sumCages, .cageMath, .nonogram, .queens, .lightUp, .loneNumbers, .pegSolitaire, .sowing, .storehouseSowing, .towerOfHanoi, .waterJugs, .slidingTiles: 2
+            case .magicSquare, .knightsTour, .sudoku, .latinSquare, .binaryPuzzle, .futoshiki, .skyscrapers, .dots, .jigsawSudoku, .sumCages, .cageMath, .nonogram, .queens, .lightUp, .loneNumbers, .pegSolitaire, .sowing, .storehouseSowing, .towerOfHanoi, .waterJugs, .slidingTiles, .mapColouring, .shapeFit, .maze: 2
+            case .pandiagonal: PandiagonalPracticeGenerator.recipeVersion
+            case .huntGraph: HuntPracticeGenerator.recipeVersion
             case .numberPyramid: NumberPyramidGenerator.recipeVersion
             case .pretwa, .dashGuti, .terhuchu: LeapGenerator.recipeVersion
             case .tigerTrap: TigerTrapGenerator.recipeVersion
@@ -239,6 +247,22 @@ public enum PracticeWireV2 {
         public let remainingTurns: Int
         public let status: String
     }
+    /// Public board geometry and mechanical outcome, never piece positions
+    /// from the accepted answer or the solution through a maze.
+    public struct Spatial: Codable, Equatable, Sendable {
+        public let size: Int
+        public let symbols: [Int]
+        public let givens: [Int?]
+        /// Map: region index per cell. Maze: public opening bit masks.
+        public let layout: [Int]?
+        /// Shape fitting: normalized canonical relative coordinates per piece.
+        public let pieces: [[[Int]]]?
+        /// Maze: two actual exterior openings.
+        public let openings: [Int]?
+        public let conflicts: [Int]?
+        public let completedPieces: [Int]?
+        public let solved: Bool
+    }
     public struct Response: Codable, Equatable, Sendable {
         public let schemaVersion: Int
         public let family: Family?
@@ -248,6 +272,9 @@ public enum PracticeWireV2 {
         public let numeric: Numeric?
         public let markGrid: MarkGrid?
         public let moveBoard: MoveBoard?
+        public let square: PracticeWire.Square?
+        public let hunt: PracticeWire.Hunt?
+        public let spatial: Spatial?
         public let relay: Relay?
         public let mill: Mill?
         public let pyramid: Pyramid?
@@ -258,13 +285,13 @@ public enum PracticeWireV2 {
         public let error: Failure?
         fileprivate static func rejected(_ error: Failure) -> Self {
             .init(schemaVersion: PracticeWireV2.schemaVersion, family: nil, recipeVersion: nil,
-                  difficulty: nil, seed: nil, numeric: nil, markGrid: nil, moveBoard: nil, relay: nil, mill: nil, pyramid: nil, leap: nil, tiger: nil, seedCapture: nil, maze: nil, error: error)
+                  difficulty: nil, seed: nil, numeric: nil, markGrid: nil, moveBoard: nil, square: nil, hunt: nil, spatial: nil, relay: nil, mill: nil, pyramid: nil, leap: nil, tiger: nil, seedCapture: nil, maze: nil, error: error)
         }
-        fileprivate static func accepted(_ request: Request, seed: UInt64, numeric: Numeric? = nil, markGrid: MarkGrid? = nil, moveBoard: MoveBoard? = nil,
+        fileprivate static func accepted(_ request: Request, seed: UInt64, numeric: Numeric? = nil, markGrid: MarkGrid? = nil, moveBoard: MoveBoard? = nil, square: PracticeWire.Square? = nil, hunt: PracticeWire.Hunt? = nil, spatial: Spatial? = nil,
                                          relay: Relay? = nil, mill: Mill? = nil, pyramid: Pyramid? = nil, leap: Leap? = nil, tiger: Tiger? = nil, seedCapture: Seed? = nil, maze: Maze? = nil) -> Self {
             .init(schemaVersion: PracticeWireV2.schemaVersion, family: request.family,
                   recipeVersion: request.recipeVersion, difficulty: request.difficulty, seed: String(seed),
-                  numeric: numeric, markGrid: markGrid, moveBoard: moveBoard, relay: relay, mill: mill, pyramid: pyramid, leap: leap, tiger: tiger, seedCapture: seedCapture, maze: maze, error: nil)
+                  numeric: numeric, markGrid: markGrid, moveBoard: moveBoard, square: square, hunt: hunt, spatial: spatial, relay: relay, mill: mill, pyramid: pyramid, leap: leap, tiger: tiger, seedCapture: seedCapture, maze: maze, error: nil)
         }
     }
 
@@ -279,6 +306,17 @@ public enum PracticeWireV2 {
             return .rejected(.invalidInput)
         }
         switch request.family {
+        case .pandiagonal, .huntGraph:
+            guard request.inputs == nil else { return .rejected(.invalidInput) }
+            let family: PracticeWire.Family = request.family == .pandiagonal ? .pandiagonal : .huntGraph
+            let result = PracticeWire.execute(.init(family:family,operation:request.operation == .generate ? .generate : .evaluate,
+                recipeVersion:request.recipeVersion,difficulty:request.difficulty,seed:request.seed,entries:request.entries,
+                moves:request.moves?.map { .init(from:$0.from,to:$0.to) }),qualifiedBands:true)
+            if let error = result.error { return .rejected(Failure(rawValue:error.rawValue) ?? .unavailable) }
+            return .accepted(request,seed:seed,square:result.square,hunt:result.hunt)
+        case .mapColouring: return spatial(request, seed: seed, kind: .mapColouring)
+        case .shapeFit: return spatial(request, seed: seed, kind: .shapeFit)
+        case .maze: return spatial(request, seed: seed, kind: .maze)
         case .pegSolitaire, .sowing, .storehouseSowing, .towerOfHanoi, .waterJugs, .slidingTiles:
             guard let kind = request.family.moveBoardKind else { return .rejected(.invalidRequest) }
             return moveBoard(request, seed: seed, kind: kind)
@@ -335,6 +373,82 @@ public enum PracticeWireV2 {
                 defender: state.defender, legal: state.legal, lines: MillPlacementGenerator.lines,
                 completedLine: state.completedLine, remainingTurns: state.remaining, status: state.status.rawValue))
         }
+    }
+
+    private static func spatial(_ request: Request, seed: UInt64, kind: PuzzleKind) -> Response {
+        let isMaze = kind == .maze
+        let flat: [Int]
+        if request.operation == .evaluate {
+            if isMaze {
+                // Two indices per literal undirected edge. 255 edges at most
+                // for a 16-square perfect maze, within the existing byte cap.
+                guard request.entries == nil, let inputs = request.inputs,
+                      inputs.count <= 510, inputs.count % 2 == 0,
+                      inputs.allSatisfy({ (0..<256).contains($0) }) else { return .rejected(.invalidInput) }
+                flat = inputs
+            } else {
+                guard request.inputs == nil, let entries = request.entries,
+                      (1...100).contains(entries.count),
+                      entries.allSatisfy({ $0.map { (0...8).contains($0) } ?? true })
+                else { return .rejected(.invalidInput) }
+                flat = []
+            }
+        } else { flat = [] }
+        let puzzle = request.operation == .generate
+            ? CalibratedPuzzleGenerator.generate(kind: kind, difficulty: request.difficulty, seed: seed)
+            : (spatialMemo.lookup(kind: kind, band: request.difficulty, seed: seed)
+                ?? CalibratedPuzzleGenerator.replay(kind: kind, difficulty: request.difficulty, seed: seed))
+        guard let p = puzzle, p.kind == kind, p.difficulty == request.difficulty,
+              request.operation == .generate || p.seed == seed,
+              p.givens.count == p.cellCount, p.solution.count == p.cellCount
+        else { return .rejected(.unavailable) }
+        var edges = Set<MazeEdge>()
+        var pieces: [[[Int]]]? = nil
+        var openings: [Int]? = nil
+        var completedPieces: [Int]? = nil
+        var conflicts: [Int]? = nil
+        let entries = request.entries ?? p.startEntries
+        guard entries.count == p.cellCount,
+              zip(p.givens, entries).allSatisfy({ $0 == nil || $0 == $1 }),
+              entries.enumerated().allSatisfy({ i, value in p.givens[i] != nil || (value.map(p.symbols.contains) ?? true) })
+        else { return .rejected(.invalidInput) }
+        switch kind {
+        case .maze:
+            guard [5,7,10,13,16].contains(p.size), let layout = p.layout,
+                  layout.count == p.cellCount, layout.allSatisfy({ (0...15).contains($0) })
+            else { return .rejected(.unavailable) }
+            let ends = spatialMazeOpenings(size: p.size, layout: layout)
+            guard ends.count == 2, flat.count <= 2 * (p.cellCount - 1)
+            else { return .rejected(.invalidInput) }
+            for i in stride(from: 0, to: flat.count, by: 2) {
+                let a = flat[i], b = flat[i+1]
+                guard layout.indices.contains(a), layout.indices.contains(b),
+                      MazePath.neighbors(of: a, in: p).contains(b),
+                      MazePath.neighbors(of: b, in: p).contains(a),
+                      edges.insert(MazeEdge(a,b)).inserted else { return .rejected(.invalidInput) }
+            }
+            openings = ends
+        case .mapColouring:
+            guard [5,6,7,9,10].contains(p.size), let layout = p.layout,
+                  layout.count == p.cellCount, layout.allSatisfy({ (0..<26).contains($0) }),
+                  Set(layout) == Set(0..<MapColouring.regionCount(layout)), p.symbols == [1,2,3,4]
+            else { return .rejected(.unavailable) }
+            conflicts = Rules.conflicts(in: p, entries: entries).sorted()
+        case .shapeFit:
+            guard [5,6].contains(p.size), p.layout == nil, p.givens.allSatisfy({ $0 == nil || $0 == 0 })
+            else { return .rejected(.unavailable) }
+            let relative = ShapeFit.pieces(of: p.solution, n: p.size).map(ShapeFit.canonical)
+            guard (2...8).contains(relative.count), relative.allSatisfy({ (3...5).contains($0.count) })
+            else { return .rejected(.unavailable) }
+            pieces = relative.map { $0.map { [$0.row,$0.column] } }
+            completedPieces = Rules.completedGroups(in:p, entries:entries).sorted()
+            conflicts = Rules.conflicts(in:p, entries:entries).sorted()
+        default: return .rejected(.invalidRequest)
+        }
+        spatialMemo.remember(p)
+        return .accepted(request, seed:p.seed, spatial:.init(size:p.size,symbols:p.symbols,givens:p.givens,
+            layout:p.layout,pieces:pieces,openings:openings,conflicts:conflicts,completedPieces:completedPieces,
+            solved:BoardOutcome.isComplete(in:p,entries:entries,mazeEdges:edges,movesMade:0)))
     }
 
     private static func moveBoard(_ request: Request, seed: UInt64, kind: PuzzleKind) -> Response {
@@ -921,7 +1035,7 @@ public enum PracticeWireV2 {
     private static func tacticalInputs(_ request: Request, range: Range<Int>) -> [Int]? {
         guard request.entries == nil else { return nil }
         if request.operation == .generate { return [] }
-        let maximumTurns = request.difficulty == .beginner ? 1 : 2
+        let maximumTurns = request.difficulty == .beginner ? 1 : (request.difficulty == .medium ? 3 : 2)
         guard let inputs = request.inputs, inputs.count <= maximumTurns,
               inputs.allSatisfy(range.contains) else { return nil }
         return inputs
@@ -944,4 +1058,10 @@ public enum PracticeWireV2 {
         encoder.outputFormatting = [.sortedKeys]
         return (try? encoder.encode(response)) ?? Data("{\"error\":\"unavailable\",\"schemaVersion\":2}".utf8)
     }
+}
+
+// Disambiguate the classic maze mechanics from the existing ring-maze
+// response type nested inside PracticeWireV2.
+private func spatialMazeOpenings(size:Int, layout:[Int]) -> [Int] {
+    Maze.openings(n:size,layout:layout)
 }

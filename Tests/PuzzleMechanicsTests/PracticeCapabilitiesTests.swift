@@ -50,6 +50,16 @@ final class PracticeCapabilitiesTests: XCTestCase {
         XCTAssertNil(byID["mineLogic"]) // Not yet extracted, never advertise missing code.
     }
 
+    func testEveryQualifiedNeutralBandHasAnInputOnlyTransport() {
+        // All classic and regional families in the shared engine must have
+        // an input-only route for every actually proof-qualified band. Product
+        // renderers remain a separate, stricter per-platform release gate.
+        for family in PracticeCapabilities.snapshot().families {
+            XCTAssertEqual(Set(family.routes.flatMap(\.bands)),Set(family.qualifiedBands),
+                           "Missing shared transport for \(family.id)")
+        }
+    }
+
     func testMetadataIsDeterministicAndDoesNotExposePrivateBoardData() throws {
         let encoded = try PracticeCapabilities.encodedJSON()
         XCTAssertEqual(encoded, try PracticeCapabilities.encodedJSON())

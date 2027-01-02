@@ -71,3 +71,22 @@ schemas are preserved. For new higher Cage Math bands, real four-or-more-cell
 cages are allowed within the bounded board size; the same size guard is used
 by its count-only Check contract. Native replay memoizes only immutable
 accepted puzzles and never player entries or outcomes.
+
+Five further already-qualified regional bands are available through V2:
+Pandiagonal medium/hard, Hunt Graph medium, Relay Sowing medium and Mill
+Placement medium. The older V1 public route retains exactly its original
+two-band acceptance; the shared private implementation accepts the existing
+qualified generator bands only when called by V2. Existing V2 tactical wire
+now allows the real third turn in Medium, rejects a fourth and uses the same
+deterministic defender/session. The capability inventory reports both wire
+routes against one family ID, never two puzzle implementations.
+
+Map colouring, Shape Fit and Maze use one spatial response type across all six
+qualified bands. Public region IDs and colour symbols, normalized canonical
+relative piece coordinates (never solved positions), and maze opening masks
+and exterior entries/exits are engine-owned. Map and Shape Fit accept bounded
+cell entries. Maze accepts a flat inputs vector of adjacent endpoint pairs
+(maximum 510 integers for the largest 16×16 perfect maze); reverse orientation
+is equivalent, duplicate/blocked edges are rejected and only the actual drawn
+edge set determines completion. No answer path or piece-placement solution
+crosses the interface. The three routes do not add any renderer eligibility.
