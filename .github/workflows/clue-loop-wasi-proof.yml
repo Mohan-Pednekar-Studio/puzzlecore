@@ -1,0 +1,114 @@
+name: Neutral Clue Loop WASI proof
+
+# Deliberate one-off proof; never runs on PR, push, schedule or product builds.
+on:
+  workflow_dispatch:
+    inputs:
+      exact_sha:
+        description: Full protected main commit SHA at dispatch
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: neutral-clue-loop-wasi-proof
+  cancel-in-progress: false
+
+jobs:
+  wasi-proof:
+    name: Native C and WASI byte parity
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Require the immutable protected main dispatch
+        shell: bash
+        env:
+          EXPECTED_SHA: ${{ inputs.exact_sha }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = Mohan-Pednekar-Studio/puzzlecore
+          test "$GITHUB_REF" = refs/heads/main
+          [[ "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ ]]
+          test "$EXPECTED_SHA" = "$GITHUB_SHA"
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ inputs.exact_sha }}
+          persist-credentials: false
+      - name: Build real native and WASI fixtures, then compare raw response bytes
+        shell: bash
+        env:
+          EXPECTED_SHA: ${{ inputs.exact_sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          printf 'Exact source: %s\nTree: %s\n' "$(git rev-parse HEAD)" "$(git rev-parse HEAD^{tree})"
+          image=swift:6.4.4-noble@sha256:bebbd782deedca01bba833c13bc9c59fdedfe021d6ef297d257e2ea316998a64
+          scratch="$RUNNER_TEMP/neutral-clue-wasi"
+          mkdir -p "$scratch/home" "$scratch/swift-sdks" "$scratch/out" "$scratch/runtime"
+
+          # Network only for the exact official image/SDK; source not mounted.
+          docker run --rm -e HOME=/proof/home -v "$scratch:/proof" "$image" bash -euc '
+            swift --version | grep -F "Swift version 6.4.4"
+            swift sdk install --swift-sdks-path /proof/swift-sdks https://download.swift.org/swift-6.4.4-release/wasm-sdk/swift-6.4.4-RELEASE/swift-6.4.4-RELEASE_wasm.artifactbundle.tar.gz --checksum 01e9c7af493f398d545050d5279901fff0fd9f3d0bd2fb345fd5ea862063a734
+            swift sdk list --swift-sdks-path /proof/swift-sdks | grep -Fx swift-6.4.4-RELEASE_wasm
+          '
+
+          # No network, no secrets, immutable source, disposable output.
+          docker run --rm --network none -e HOME=/proof/home \
+            -v "$scratch:/proof" -v "$GITHUB_WORKSPACE:/src:ro" "$image" bash -euc '
+            swift build --package-path /src --scratch-path /proof/native --product PuzzleMechanicsC -c release -j 2
+            native="$(swift build --package-path /src --scratch-path /proof/native --show-bin-path -c release)/libPuzzleMechanicsC.so"
+            swift build --package-path /src/web/clue-loop/wasm-fixture --scratch-path /proof/wasm --build-system native --swift-sdks-path /proof/swift-sdks --swift-sdk swift-6.4.4-RELEASE_wasm --product ClueLoopWasiFixture -c release -j 2
+            wasm="$(swift build --package-path /src/web/clue-loop/wasm-fixture --scratch-path /proof/wasm --build-system native --swift-sdks-path /proof/swift-sdks --swift-sdk swift-6.4.4-RELEASE_wasm --show-bin-path -c release)/ClueLoopWasiFixture.wasm"
+            test -s "$native" && test -s "$wasm"
+            cp "$native" /proof/out/libPuzzleMechanicsC.so
+            cp "$wasm" /proof/out/ClueLoopWasiFixture.wasm
+            swift -print-target-info > /proof/target-info.json
+          '
+
+          # The host is also Ubuntu 24.04. Use matching Swift 6.4.4 runtime,
+          # not the runner's independently installed Swift version.
+          python3 - "$scratch/target-info.json" > "$scratch/runtime-paths" <<'PY'
+          import json, sys
+          info = json.load(open(sys.argv[1]))
+          paths = info["paths"]["runtimeLibraryPaths"]
+          assert paths and all(isinstance(p, str) and p.startswith("/") and "\n" not in p for p in paths)
+          print("\n".join(paths))
+          PY
+          mapfile -t runtime_paths < "$scratch/runtime-paths"
+          test "${#runtime_paths[@]}" -gt 0
+          docker run --rm --network none -v "$scratch:/proof" "$image" bash -euc '
+            for path in "$@"; do
+              test -d "$path"
+              cp -aL "$path"/. /proof/runtime/
+            done
+          ' _ "${runtime_paths[@]}"
+          export LD_LIBRARY_PATH="$scratch/runtime"
+          export PUZZLECORE_HOST_LIBRARY="$scratch/out/libPuzzleMechanicsC.so"
+          export PUZZLECORE_WASI_BINARY="$scratch/out/ClueLoopWasiFixture.wasm"
+          test -s "$scratch/runtime/libswiftCore.so"
+          ldd "$PUZZLECORE_HOST_LIBRARY" | tee "$scratch/native-dependencies"
+          grep -F "$scratch/runtime/libswiftCore.so" "$scratch/native-dependencies"
+          if grep -F 'not found' "$scratch/native-dependencies"; then exit 1; fi
+
+          # Use the standard runner's existing Node (22+), never download
+          # another runtime. The fixture itself uses only Node/Python builtins.
+          node_bin="$(command -v node || true)"
+          if [[ -z "$node_bin" ]] || ! "$node_bin" -e 'process.exit(Number(process.versions.node.split(".")[0]) < 22 ? 1 : 0)'; then
+            node_bin=""
+            for candidate in "$RUNNER_TOOL_CACHE"/node/*/x64/bin/node; do
+              if [[ -x "$candidate" ]] && "$candidate" -e 'process.exit(Number(process.versions.node.split(".")[0]) < 22 ? 1 : 0)'; then
+                node_bin="$candidate"
+                break
+              fi
+            done
+          fi
+          test -n "$node_bin"
+          "$node_bin" --version
+          python3 --version
+          sha256sum "$PUZZLECORE_HOST_LIBRARY" "$PUZZLECORE_WASI_BINARY"
+          "$node_bin" --test web/clue-loop/wasm-fixture/parity.test.mjs | tee "$scratch/parity.log"
+          grep -F 'ACTUAL C ABI response bytes:' "$scratch/parity.log"
+          grep -F 'ACTUAL WASI byte parity responses: 25 SHA256=' "$scratch/parity.log"
