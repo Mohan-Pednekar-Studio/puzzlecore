@@ -1,0 +1,72 @@
+.pc-loop {
+  container-type: inline-size;
+  color: var(--pc-loop-foreground, CanvasText);
+  max-inline-size: 100%;
+}
+.pc-loop h2,.pc-loop p { margin-block: .5rem; }
+.pc-loop-board {
+  position: relative;
+  inline-size: min(100%,500px);
+  aspect-ratio: 1;
+}
+.pc-loop-drawing { display: block; inline-size: 100%; block-size: 100%; }
+.pc-loop-line {
+  stroke: currentColor;
+  stroke-width: .018;
+  stroke-dasharray: .055 .07;
+}
+.pc-loop-line[data-mark="2"] {
+  stroke: var(--pc-loop-selected, currentColor);
+  stroke-width: .045;
+  stroke-dasharray: none;
+}
+.pc-loop-line[data-mark="1"] { stroke: var(--pc-loop-excluded, currentColor); }
+.pc-loop-vertex { fill: currentColor; }
+.pc-loop-clue,.pc-loop-compact-mark {
+  fill: currentColor;
+  text-anchor: middle;
+  dominant-baseline: central;
+  font-family: system-ui,sans-serif;
+  font-weight: 700;
+}
+.pc-loop-clue { font-size: .22px; }
+.pc-loop-compact-mark { font-size: .15px; }
+.pc-loop-conflict,.pc-loop-clue-conflict { fill: var(--pc-loop-conflict, #b3261e); }
+.pc-loop-conflict-ring,.pc-loop-focus-ring {
+  fill: none; stroke-width: .025;
+}
+.pc-loop-conflict-ring { stroke: var(--pc-loop-conflict,#b3261e); }
+.pc-loop-focus-ring { stroke: var(--pc-loop-focus,currentColor); }
+.pc-loop-direct { display: none; position: absolute; inset: 0; pointer-events: none; }
+.pc-loop button {
+  box-sizing: border-box;
+  min-inline-size: 44px; min-block-size: 44px;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.pc-loop button:disabled { opacity: .5; cursor: default; }
+.pc-loop button:focus-visible {
+  outline: 3px solid var(--pc-loop-focus, currentColor); outline-offset: 2px;
+}
+.pc-loop-edge {
+  position: absolute;
+  transform: translate(-50%,-50%);
+  width: 44px; height: 44px;
+  padding: 0;
+  background: transparent;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  pointer-events: auto;
+}
+.pc-loop-edge[aria-pressed="true"] {
+  border-color: var(--pc-loop-focus,currentColor);
+}
+.pc-loop-edge[data-mark="2"] { color: var(--pc-loop-selected,currentColor); }
+.pc-loop-edge[data-mark="1"] { color: var(--pc-loop-excluded,currentColor); }
+.pc-loop-controls { display: flex; gap: .5rem; flex-wrap: wrap; margin-block: .5rem; }
+.pc-loop-current { font-weight: 600; }
+@container (min-width: 308px) {
+  .pc-loop-direct { display: block; }
+  .pc-loop-compact-mark { display: none; }
+}
