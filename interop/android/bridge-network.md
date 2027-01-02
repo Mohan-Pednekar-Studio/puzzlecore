@@ -20,7 +20,12 @@ and actual direct conflicts are visible without dependence on color alone.
 Vertical native controls use minimum 48dp touch sizes in compact/enlarged-text
 layouts; the overview cannot have overlapping actionable bridge hit targets.
 Consumer injects localizable labels, palette, worker executor and restart
-confirmation. Actual Android device/TalkBack/rendered-window validation remains
+confirmation. A UI-owner work gate retains an outstanding worker ticket across
+detach/reattach, never renders a stale attachment, and defers authoritative
+recovery until that ticket completes. An executor that reorders queued work
+cannot race old open/generate with a new recovery. Each restart dialog also
+has a unique UI confirmation identity; late/duplicate cancel or confirm
+callbacks cannot accept a newer dialog or survive detach. Actual Android device/TalkBack/rendered-window validation remains
 required; host Java compile is not such evidence.
 
 Controller scope is explicit immutable product/slot/occurrence, not part of the
@@ -40,7 +45,9 @@ checks even without loading native libraries (`--pure`); normal mode requires re
 native C ABI and JNI library, exercises both seed-42 calibrated bands, literal
 0/1/2 moves, no-op/undo/confirmed restart, actual replay and terminal solve,
 max UInt64 / full 4096 actions, and intentionally corrupted actual responses.
-The in-memory Store exercises scope, CAS, stale revision/ABA and ambiguous-ack
+The deterministic lifecycle model also tests delayed open across detach/reattach,
+blocking competing recovery and confirming one actual JNI generation + fresh
+replay. The in-memory Store exercises scope, CAS, stale revision/ABA and ambiguous-ack
 controller behavior only, not actual durable device storage. No Android APK or
 device claim. Run it using the same Java/native build method as
 [the Clue Loop host witness](clue-loop.md) but use

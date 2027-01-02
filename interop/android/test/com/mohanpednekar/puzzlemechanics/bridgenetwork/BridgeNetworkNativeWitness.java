@@ -40,7 +40,41 @@ public final class BridgeNetworkNativeWitness {
  static String raw(byte[] b){return new String(b,StandardCharsets.UTF_8);}
  static String replaceExact(String data,String old,String next){check(data.contains(old),"Missing actual fixture field: "+old);return data.replace(old,next);}
  static String edge(Edge e,int id){return "{\"from\":"+e.from+",\"id\":"+id+",\"to\":"+e.to+"}";}
+ static void gateLifecycle(){
+  BridgeNetworkWorkGate gate=new BridgeNetworkWorkGate();check(gate.begin()==null,"no detached task");
+  gate.attach();BridgeNetworkWorkGate.Ticket old=gate.begin();check(old!=null,"attached task");
+  gate.detach();check(gate.hasOutstanding()&&!gate.canStart(),"detach retains outstanding task");
+  gate.attach();check(gate.begin()==null,"reattach cannot race non-FIFO queued work");
+  check(gate.complete(old)==BridgeNetworkWorkGate.Completion.STALE_ATTACHED,"stale attached callback requests recovery only");
+  BridgeNetworkWorkGate.Ticket recovery=gate.begin();check(recovery!=null,"single authoritative recovery");
+  check(gate.complete(old)==BridgeNetworkWorkGate.Completion.IGNORED&&gate.hasOutstanding(),"old callback cannot release new work");
+  gate.detach();check(gate.complete(recovery)==BridgeNetworkWorkGate.Completion.STALE_DETACHED,"detached callback cannot render or recover");
+  gate.attach();BridgeNetworkWorkGate.Ticket fresh=gate.begin();check(gate.complete(fresh)==BridgeNetworkWorkGate.Completion.CURRENT,"fresh epoch renders");
+  BridgeNetworkWorkGate.Confirmation cancelled=gate.beginConfirmation();check(cancelled!=null&&gate.begin()==null,"confirmation blocks worker");
+  check(gate.completeConfirmation(cancelled),"cancel consumes exact dialog");
+  BridgeNetworkWorkGate.Confirmation newer=gate.beginConfirmation();
+  check(!gate.completeConfirmation(cancelled)&&gate.isConfirming(),"old duplicate cannot accept newer dialog");
+  gate.detach();gate.attach();check(!gate.completeConfirmation(newer),"detached dialog callback invalid");
+  BridgeNetworkWorkGate.Confirmation current=gate.beginConfirmation();
+  check(!gate.completeConfirmation(newer)&&gate.completeConfirmation(current),"old detached callback leaves new dialog intact");
+  check(!gate.completeConfirmation(current)&&gate.canStart(),"duplicate current callback ignored");
+ }
+ static void actualLifecycle(BridgeNetworkClient client)throws Exception{
+  BridgeNetworkWorkGate gate=new BridgeNetworkWorkGate();Memory store=new Memory();BridgeNetworkController controller=new BridgeNetworkController(client,store,ONE);
+  Identity id=new Identity("beginner","42");gate.attach();BridgeNetworkWorkGate.Ticket opening=gate.begin();
+  // A deliberately delayed executor task; reattachment cannot enqueue another
+  // reload/generate ahead of it, even if the executor is not FIFO.
+  List<Work> queue=new ArrayList<Work>();queue.add(()->{check(controller.reload()==null,"actual missing slot");controller.generate(id);});
+  gate.detach();gate.attach();check(gate.begin()==null&&queue.size()==1,"no competing recovery before old worker completes");
+  queue.remove(0).run();check(store.writes==1,"one durable generation from requested input");
+  check(gate.complete(opening)==BridgeNetworkWorkGate.Completion.STALE_ATTACHED,"stale epoch must not render");
+  BridgeNetworkWorkGate.Ticket recovery=gate.begin();Board restored=controller.reload();
+  check(restored.record.identity.equals(id)&&store.writes==1,"fresh authoritative replay only, no duplicate generate");
+  check(gate.complete(recovery)==BridgeNetworkWorkGate.Completion.CURRENT,"fresh attachment presents restored board");
+  System.out.println("Actual JNI delayed open + detach/reattach gate + one durable generation/recovery passed (host lifecycle model).");
+ }
  static void pure()throws Exception{
+  gateLifecycle();
   reject(()->new Identity("beginner","042"),"seed leading zero");
   reject(()->new Identity("easy","18446744073709551616"),"UInt64 overflow");
   reject(()->new Identity("hard","42"),"unadmitted band");
@@ -67,7 +101,7 @@ public final class BridgeNetworkNativeWitness {
  }
  public static void main(String[] args)throws Exception{
   pure();if(args.length==1&&"--pure".equals(args[0]))return;
-  BridgeNetworkClient client=new BridgeNetworkClient();client.checkCapabilities();
+  BridgeNetworkClient client=new BridgeNetworkClient();client.checkCapabilities();actualLifecycle(client);
   for(String band:Arrays.asList("beginner","easy")){
    Identity id=new Identity(band,"42");
    Memory store=new Memory();BridgeNetworkController controller=new BridgeNetworkController(client,store,ONE);

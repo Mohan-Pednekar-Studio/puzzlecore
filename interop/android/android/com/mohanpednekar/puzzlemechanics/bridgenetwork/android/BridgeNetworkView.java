@@ -14,6 +14,8 @@ import com.mohanpednekar.puzzlemechanics.bridgenetwork.BridgeNetworkClient.Edge;
 import com.mohanpednekar.puzzlemechanics.bridgenetwork.BridgeNetworkClient.Island;
 import com.mohanpednekar.puzzlemechanics.bridgenetwork.BridgeNetworkClient.Identity;
 import com.mohanpednekar.puzzlemechanics.bridgenetwork.BridgeNetworkController;
+import com.mohanpednekar.puzzlemechanics.bridgenetwork.BridgeNetworkWorkGate;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.Objects;
 import java.util.concurrent.Executor;
 
@@ -60,8 +62,8 @@ public final class BridgeNetworkView extends LinearLayout {
  private Board displayed;
  private Identity requested;
  private int selected;
- private boolean busy,reloadRequired=true,confirming;
- private long attachment;
+ private final BridgeNetworkWorkGate gate=new BridgeNetworkWorkGate();
+ private boolean reloadRequired=true;
  public BridgeNetworkView(Context context,BridgeNetworkController controller,Executor worker,Labels labels,Palette palette,RestartConfirmation confirmation){
   super(context);this.controller=Objects.requireNonNull(controller);this.worker=Objects.requireNonNull(worker);this.labels=Objects.requireNonNull(labels);this.confirmation=Objects.requireNonNull(confirmation);
   setOrientation(VERTICAL);
@@ -98,7 +100,7 @@ public final class BridgeNetworkView extends LinearLayout {
  }
  /** UI thread. The requested puzzle identity cannot overwrite a different stored record. */
  public void openOrCreate(Identity identity){
-  if(busy||confirming)return;
+  if(gate.isConfirming()||gate.hasOutstanding())return;
   requested=Objects.requireNonNull(identity);reloadRequired=true;hideBoard();refreshControls();recover();
  }
  private void hideBoard(){picture.setVisibility(GONE);edgeLabel.setVisibility(GONE);islandLabels.setVisibility(GONE);}
@@ -121,41 +123,71 @@ public final class BridgeNetworkView extends LinearLayout {
   final Board expected=displayed;final Action action=new Action(selected,count);
   run(()->controller.setCount(expected,action));
  }
- private boolean playable(){return displayed!=null&&!reloadRequired&&!busy&&!confirming;}
+ private boolean playable(){return displayed!=null&&!reloadRequired&&gate.canStart();}
  private void confirmRestart(){
   if(!playable()||!displayed.canUndo)return;
   BridgeNetworkController.RestartTicket ticket=controller.captureRestartTicket(displayed);
   if(ticket==null){reloadRequired=true;hideBoard();status.setText(labels.text("reloadRequired"));refreshControls();return;}
-  final long epoch=attachment;confirming=true;refreshControls();
-  try{confirmation.ask(()->finishRestart(epoch,ticket,true),()->finishRestart(epoch,ticket,false));}
-  catch(RuntimeException e){confirming=false;status.setText(labels.text("unavailable"));refreshControls();}
+  final BridgeNetworkWorkGate.Confirmation active=gate.beginConfirmation();
+  if(active==null)return;refreshControls();
+  try{confirmation.ask(()->post(()->finishRestart(active,ticket,true)),()->post(()->finishRestart(active,ticket,false)));}
+  catch(RuntimeException e){
+   if(gate.completeConfirmation(active)){status.setText(labels.text("unavailable"));refreshControls();}
+  }
  }
- private void finishRestart(long epoch,BridgeNetworkController.RestartTicket ticket,boolean accepted){
-  if(epoch!=attachment||!confirming)return;confirming=false;refreshControls();
+ private void finishRestart(BridgeNetworkWorkGate.Confirmation active,BridgeNetworkController.RestartTicket ticket,boolean accepted){
+  if(!gate.completeConfirmation(active))return;refreshControls();
   if(accepted)run(()->controller.restart(ticket,true));
  }
  private void run(Work work){run(work,false);}
  private void run(Work work,boolean reloadOnFailure){
-  if(busy||confirming||requested==null)return;
-  busy=true;long epoch=attachment;final Board prior=displayed;refreshControls();status.setText(labels.text("working"));
+  if(gate.isConfirming()||requested==null)return;
+  final BridgeNetworkWorkGate.Ticket ticket=gate.begin();
+  if(ticket==null)return; // Detached or previous request still outstanding.
+  final Board prior=displayed;refreshControls();status.setText(labels.text("working"));
+  final AtomicInteger submission=new AtomicInteger(0);
   try{worker.execute(()->{
+   if(!submission.compareAndSet(0,1))return; // Executor rejection already fenced this queued task.
    Board nextBoard=null;String error=null;
    try{nextBoard=work.run();}catch(Exception|LinkageError e){error=labels.text("unavailable");}
    final boolean mustReload=controller.needsReload()||(error!=null&&(reloadOnFailure||controller.snapshot()!=prior));
    final Board result=nextBoard;final String failure=error;
-   post(()->{if(epoch!=attachment)return;busy=false;reloadRequired=mustReload;
-    if(failure==null)render(result);else if(mustReload){hideBoard();status.setText(labels.text("reloadRequired"));}else status.setText(failure);
+   post(()->{
+    BridgeNetworkWorkGate.Completion completion=gate.complete(ticket);
+    if(completion==BridgeNetworkWorkGate.Completion.IGNORED)return;
+    if(completion!=BridgeNetworkWorkGate.Completion.CURRENT){
+     reloadRequired=true;hideBoard();refreshControls();
+     if(completion==BridgeNetworkWorkGate.Completion.STALE_ATTACHED)recover();
+     return;
+    }
+    reloadRequired=mustReload;
+    if(failure==null)render(result);
+    else if(mustReload){hideBoard();status.setText(labels.text("reloadRequired"));}
+    else status.setText(failure);
     refreshControls();
    });
-  });}catch(RuntimeException e){busy=false;status.setText(labels.text("unavailable"));refreshControls();}
+  });}catch(RuntimeException e){
+   // A misbehaving executor may throw after starting a task; only release a
+   // submission that we actually prevented from entering the controller.
+   if(submission.compareAndSet(0,2)){
+    gate.complete(ticket);status.setText(labels.text("unavailable"));refreshControls();
+   }
+  }
  }
- @Override protected void onDetachedFromWindow(){super.onDetachedFromWindow();attachment++;busy=false;confirming=false;reloadRequired=true;hideBoard();refreshControls();}
- @Override protected void onAttachedToWindow(){super.onAttachedToWindow();if(requested!=null&&reloadRequired)recover();}
+ @Override protected void onDetachedFromWindow(){
+  super.onDetachedFromWindow();gate.detach();reloadRequired=true;hideBoard();refreshControls();
+ }
+ @Override protected void onAttachedToWindow(){
+  super.onAttachedToWindow();gate.attach();refreshControls();
+  // If an old task remains outstanding, its UI completion will request
+  // authoritative recovery once. Never race it through a new executor task.
+  if(requested!=null&&reloadRequired&&gate.canStart())recover();
+ }
  private void refreshControls(){
   boolean play=playable();
   previous.setEnabled(play&&selected>0);next.setEnabled(play&&selected+1<displayed.edges.size());
   for(int i=0;i<counts.length;i++){counts[i].setEnabled(play&&displayed.legalCounts.get(selected).contains(i));counts[i].setSelected(play&&displayed.counts.get(selected)==i);}
-  undo.setEnabled(play&&displayed.canUndo);restart.setEnabled(play&&displayed.canUndo);reload.setEnabled(!busy&&!confirming&&requested!=null);
+  undo.setEnabled(play&&displayed.canUndo);restart.setEnabled(play&&displayed.canUndo);reload.setEnabled(gate.canStart()&&requested!=null);
  }
  private void render(Board b){
   if(b==null){displayed=null;hideBoard();status.setText(labels.text("empty"));return;}
