@@ -23,14 +23,24 @@ public final class JigsawJson {
     public static final int MAX_ARRAY_ITEMS = 256;
 
     private final String text;
+    private final int maximumArrayItems;
     private int index;
 
-    private JigsawJson(String text) {
+    private JigsawJson(String text, int maximumArrayItems) {
         this.text = text;
+        this.maximumArrayItems = maximumArrayItems;
         this.index = 0;
     }
 
     public static Object parse(byte[] utf8, int maxBytes) {
+        return parse(utf8, maxBytes, MAX_ARRAY_ITEMS);
+    }
+
+    /** Explicit separate wire bound; original picture-jigsaw callers retain 256. */
+    public static Object parse(byte[] utf8, int maxBytes, int maximumArrayItems) {
+        if (maximumArrayItems < 1 || maximumArrayItems > 4096) {
+            throw new IllegalArgumentException("JSON array limit out of bounds");
+        }
         if (utf8 == null) {
             throw new IllegalArgumentException("JSON response is null");
         }
@@ -46,7 +56,7 @@ public final class JigsawJson {
         } catch (CharacterCodingException e) {
             throw new IllegalArgumentException("Invalid UTF-8 in JSON response", e);
         }
-        JigsawJson parser = new JigsawJson(decoded);
+        JigsawJson parser = new JigsawJson(decoded, maximumArrayItems);
         Object value = parser.readValue(0);
         parser.skipWhitespace();
         if (parser.index != parser.text.length()) {
@@ -145,7 +155,7 @@ public final class JigsawJson {
             return Collections.unmodifiableList(list);
         }
         while (true) {
-            if (list.size() >= MAX_ARRAY_ITEMS) {
+            if (list.size() >= maximumArrayItems) {
                 throw new IllegalArgumentException("JSON array exceeds maximum item count");
             }
             list.add(readValue(nextDepth));
