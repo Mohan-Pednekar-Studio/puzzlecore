@@ -4,6 +4,7 @@
     "AcceptedNumericPuzzleMemo.swift",
     "BoardNoteGeometry.swift",
     "BoardOutcome.swift",
+    "BoundedReasoningEvidence.swift",
     "Cages.swift",
     "CalibratedPuzzleGenerator.swift",
     "CalibratedSingularGenerator.swift",

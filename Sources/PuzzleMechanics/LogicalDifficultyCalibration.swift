@@ -136,18 +136,18 @@ public enum LogicalDifficultyCalibration {
     /// Exclusive shadow proof. Singular is deliberately not a Difficulty
     /// case. Every ordinary strategy must conclusively stall; an exhausted
     /// ordinary proof cannot be reinterpreted as harder reasoning.
-    enum SingularStatus: String, Codable, Hashable, Sendable {
+    public enum SingularStatus: String, Codable, Hashable, Sendable {
         case certified, ordinaryAdequate, outsideProofBudget, unsupportedFamily, invalidBoard, insufficientEndurance
     }
-    struct SingularEvidence: Codable, Sendable {
-        let status: SingularStatus
-        let family: PuzzleKind
-        let ordinaryBand: Difficulty?
-        let depth: Int?
-        let provedAlternatives: Int
-        let decisiveCells: Int
-        let emptyCells: Int
-        let operations: Int
+    public struct SingularEvidence: Codable, Sendable {
+        public let status: SingularStatus
+        public let family: PuzzleKind
+        public let ordinaryBand: Difficulty?
+        public let depth: Int?
+        public let provedAlternatives: Int
+        public let decisiveCells: Int
+        public let emptyCells: Int
+        public let operations: Int
     }
     static func assessSingular(_ p: Puzzle, operationLimit: Int = 300_000) -> SingularEvidence {
         let empties = p.givens.filter { $0 == nil }.count
