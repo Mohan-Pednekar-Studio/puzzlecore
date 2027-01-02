@@ -83,7 +83,7 @@ public enum PracticeCapabilities {
             case .ringMaze:
                 qualified = RingMazeGenerator.supportedDifficulties; shape = .ringPath
             case .magicSquare, .knightsTour, .sudoku, .latinSquare, .binaryPuzzle,
-                 .futoshiki, .skyscrapers, .dots, .jigsawSudoku, .sumCages, .cageMath, .nonogram, .queens, .lightUp, .loneNumbers, .pegSolitaire, .sowing, .storehouseSowing, .towerOfHanoi, .waterJugs, .slidingTiles, .pandiagonal, .huntGraph, .mapColouring, .shapeFit, .maze:
+                 .futoshiki, .skyscrapers, .dots, .jigsawSudoku, .sumCages, .cageMath, .nonogram, .queens, .lightUp, .loneNumbers, .pegSolitaire, .sowing, .storehouseSowing, .towerOfHanoi, .waterJugs, .slidingTiles, .pandiagonal, .huntGraph, .mapColouring, .shapeFit, .maze, .mineLogic:
                 return nil
             }
             return Family(id: family.rawValue, recipeVersion: family.recipeVersion,
@@ -117,6 +117,7 @@ public enum PracticeCapabilities {
         case .queens: .queens
         case .lightUp: .lightUp
         case .loneNumbers: .loneNumbers
+        case .mineLogic: .mineLogic
         case .pegSolitaire: .pegSolitaire
         case .sowing: .sowing
         case .storehouseSowing: .storehouseSowing
@@ -136,7 +137,7 @@ public enum PracticeCapabilities {
         case .huntGraph, .pretwa, .dashGuti, .terhuchu, .tigerTrap, .pegSolitaire, .sowing, .storehouseSowing, .towerOfHanoi, .waterJugs, .slidingTiles: input = .moves
         case .relaySowing, .millPlacement, .seedCapture, .ringMaze, .maze: input = .inputs
         case .magicSquare, .knightsTour, .sudoku, .latinSquare, .binaryPuzzle,
-             .futoshiki, .skyscrapers, .dots, .jigsawSudoku, .sumCages, .numberPyramid, .cageMath, .nonogram, .queens, .lightUp, .loneNumbers, .pandiagonal, .mapColouring, .shapeFit:
+             .futoshiki, .skyscrapers, .dots, .jigsawSudoku, .sumCages, .numberPyramid, .cageMath, .nonogram, .queens, .lightUp, .loneNumbers, .pandiagonal, .mapColouring, .shapeFit, .mineLogic:
             input = .entries
         }
         return WireRoute(schemaVersion: PracticeWireV2.schemaVersion, family: family.rawValue,
@@ -146,7 +147,7 @@ public enum PracticeCapabilities {
         switch kind {
         case .sudoku, .futoshiki, .latinSquare, .magicSquare, .knightsTour,
              .skyscrapers, .kropki, .jigsawSudoku, .sumCages, .cageMath: .numberGrid
-        case .takuzu, .nonogram, .queens, .lightUp, .loneNumbers: .markGrid
+        case .takuzu, .nonogram, .queens, .lightUp, .loneNumbers, .mineLogic: .markGrid
         case .mapColouring: .regionColouring
         case .shapeFit: .shapePlacement
         case .maze: .mazePath

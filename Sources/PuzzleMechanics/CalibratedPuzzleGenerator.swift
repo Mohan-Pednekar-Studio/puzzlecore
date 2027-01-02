@@ -147,6 +147,10 @@ public enum CalibratedPuzzleGenerator {
             .medium: [.legacy(.hard), .legacy(.medium), .legacy(.expert)],
             .hard: [.legacy(.expert), .legacy(.hard)],
         ],
+        .mineLogic: [
+            .beginner: [.legacy(.beginner), .legacy(.easy)],
+            .easy: [.legacy(.easy), .legacy(.medium), .legacy(.beginner)],
+        ],
         .slidingTiles: [
             .beginner: [.legacy(.beginner), .legacy(.easy)],
             .easy: [.legacy(.easy), .legacy(.beginner)],

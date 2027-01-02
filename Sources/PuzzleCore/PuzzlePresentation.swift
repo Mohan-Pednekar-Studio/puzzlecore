@@ -35,6 +35,7 @@ extension PuzzleKind {
         case .lightUp: "Light Up"
         case .loneNumbers: "Lone Numbers"
         case .slidingTiles: "Sliding Tiles"
+        case .mineLogic: "Mine Logic"
         }
     }
 
@@ -75,6 +76,7 @@ extension PuzzleKind {
         case .lightUp: "Light every cell with bulbs that never shine on each other."
         case .loneNumbers: "Shade the repeats until every number stands alone."
         case .slidingTiles: "Slide numbered tiles into order, with the empty space last."
+        case .mineLogic: "Work out every hidden mine from the numbers, with no guessing."
         }
     }
 
@@ -217,6 +219,9 @@ extension PuzzleKind {
             ]
         case .slidingTiles:
             ["Tap a tile next to the empty space to slide it there.", "Arrange 1–8 in reading order, with the blank at the bottom right.", "Finish within the move limit. Undo to try a different route."]
+        case .mineLogic:
+            ["Mark every hidden mine using the numbered clues. Each clue counts mines among its eight neighbours.",
+             "Tap to mark a mine, cross a safe cell, or clear your choice. No guessing is needed."]
         case .loneNumbers:
             [
                 "Tap a cell to shade it, again to circle it as kept, again to clear it.",
@@ -230,7 +235,7 @@ extension PuzzleKind {
     public var usesNumberPad: Bool {
         switch self {
         case .sudoku, .futoshiki, .latinSquare, .magicSquare, .knightsTour, .skyscrapers, .kropki, .jigsawSudoku, .sumCages, .cageMath: true
-        case .takuzu, .nonogram, .maze, .pegSolitaire, .shapeFit, .sowing, .queens, .mapColouring, .storehouseSowing, .towerOfHanoi, .waterJugs, .lightUp, .loneNumbers, .slidingTiles: false
+        case .takuzu, .nonogram, .maze, .pegSolitaire, .shapeFit, .sowing, .queens, .mapColouring, .storehouseSowing, .towerOfHanoi, .waterJugs, .lightUp, .loneNumbers, .slidingTiles, .mineLogic: false
         }
     }
 

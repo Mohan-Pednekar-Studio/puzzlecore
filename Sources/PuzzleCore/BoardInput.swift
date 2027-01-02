@@ -27,7 +27,7 @@ public struct BoardInput: Equatable, Sendable {
              .jigsawSudoku, .sumCages, .cageMath:
             selected = cell
             return nil
-        case .takuzu, .queens, .lightUp, .loneNumbers:
+        case .takuzu, .queens, .lightUp, .loneNumbers, .mineLogic:
             selected = cell
             guard !s.isGiven(cell) else { return nil }
             let order: [Int?] = [nil, 1, 0]

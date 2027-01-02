@@ -117,6 +117,7 @@ public enum Hints {
                                  words: "Work out which numbers can make the total of the highlighted cell's cage: only one of them fits the cell.")
         case .lightUp: return lightUpHint(s)
         case .loneNumbers: return loneNumbersHint(s)
+        case .mineLogic: return mineLogicHint(s)
         case .cageMath:
             return latinRuleHint(s, rule: CageMath.rule(n: s.puzzle.size, cages: s.puzzle.cages ?? []),
                                  words: "Work out which numbers can make the target of the highlighted cell's cage with its sign: only one of them fits the cell.")
@@ -185,6 +186,7 @@ public enum Hints {
         case .mapColouring: thing = "colour"
         case .lightUp: thing = s.entries[cell] == 1 ? "bulb" : "cross"
         case .loneNumbers: thing = s.entries[cell] == 1 ? "shaded cell" : "circled cell"
+        case .mineLogic: thing = s.entries[cell] == 1 ? "mine" : "cross"
         default: thing = "square"
         }
         return Hint(
@@ -738,6 +740,38 @@ public enum Hints {
         return Hint(step: .fewestOptions, area: b.sight(cell), focus: can,
                     look: "Look at the dark cell at \(place(cell)).",
                     rule: "Only \(can.count) cells can still light it. Try a bulb in each in turn and see which one works.")
+    }
+
+    // MARK: Mine logic
+
+    static func mineLogicHint(_ s: GameSession) -> Hint? {
+        let p = s.puzzle, n = p.size
+        let b = MineLogic.board(p)
+        guard b.layout.count == p.cellCount else { return nil }
+        let st = s.entries.indices.map { i in p.layout?[i] == MineLogic.open ? (s.entries[i] ?? -1) : 0 }
+        func place(_ i: Int) -> String { "row \(i / n + 1), column \(i % n + 1)" }
+        func around(_ i: Int) -> [Int] { [i] + MineLogic.neighbours(i, n: n) }
+        if case .deduce(let d) = MineLogic.next(b, st, pairs: true) {
+            switch d.reason {
+            case .clueFull(let clue):
+                return Hint(step: .wallCount, area: around(clue), focus: [d.cell],
+                            look: "Look around the \(b.layout[clue]) at \(place(clue)).",
+                            rule: "Its mines are already marked, so the highlighted cell is safe.")
+            case .clueNeedsAll(let clue):
+                return Hint(step: .wallCount, area: around(clue), focus: [d.cell],
+                            look: "Look around the \(b.layout[clue]) at \(place(clue)).",
+                            rule: "It needs a mine in every cell around it that is still undecided.")
+            case .overlap(let first, let second):
+                return Hint(step: .overlap, area: around(first) + around(second), focus: [d.cell],
+                            look: "Compare the numbers at \(place(first)) and \(place(second)).",
+                            rule: "Count the mines their shared cells can hold: only one mark fits the highlighted cell.")
+            }
+        }
+        // Nothing a number or a pair forces: a cell where one mark is proven to fail.
+        guard let forced = MineLogic.tried(b, st) else { return nil }
+        return Hint(step: .tryBoth, area: around(forced.cell), focus: [forced.cell],
+                    look: "Look around \(place(forced.cell)).",
+                    rule: "Try a mine and then a cross here: one of them breaks a number.")
     }
 
     // MARK: Lone numbers

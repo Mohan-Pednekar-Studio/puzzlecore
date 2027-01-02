@@ -5,7 +5,7 @@ import Foundation
 public enum BoardOutcome {
     public static func cellMatches(in puzzle: Puzzle, entries: [Int?], cell: Int) -> Bool {
         guard entries.indices.contains(cell), puzzle.solution.indices.contains(cell) else { return false }
-        if [.nonogram, .maze, .queens, .lightUp, .loneNumbers].contains(puzzle.kind) {
+        if [.nonogram, .maze, .queens, .lightUp, .loneNumbers, .mineLogic].contains(puzzle.kind) {
             // Blank and crossed/kept/off-path mean the same unmarked cell.
             return (entries[cell] == 1) == (puzzle.solution[cell] == 1)
         }

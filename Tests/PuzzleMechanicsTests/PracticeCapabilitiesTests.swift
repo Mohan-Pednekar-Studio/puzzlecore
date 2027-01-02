@@ -47,7 +47,9 @@ final class PracticeCapabilitiesTests: XCTestCase {
         XCTAssertEqual(byID["numberPyramid"]?.routes.first?.input, .entries)
         XCTAssertEqual(byID["nonogram"]?.routes.first?.bands, CalibratedPuzzleGenerator.availableDifficulties(for: .nonogram))
         for id in ["queens","lightUp","loneNumbers"] { XCTAssertEqual(byID[id]?.routes.first?.input, .entries) }
-        XCTAssertNil(byID["mineLogic"]) // Not yet extracted, never advertise missing code.
+        XCTAssertEqual(byID["mineLogic"]?.qualifiedBands,[.beginner,.easy])
+        XCTAssertEqual(byID["mineLogic"]?.renderer,.markGrid)
+        XCTAssertEqual(byID["mineLogic"]?.routes.first?.input,.entries)
     }
 
     func testEveryQualifiedNeutralBandHasAnInputOnlyTransport() {

@@ -27,6 +27,7 @@ public enum PuzzleKind: String, Codable, CaseIterable, Sendable, Identifiable {
     case lightUp
     case loneNumbers
     case slidingTiles
+    case mineLogic
 
     public var id: String { rawValue }
 
@@ -194,7 +195,7 @@ public struct Puzzle: Codable, Hashable, Sendable, Identifiable {
         switch kind {
         case .sudoku, .futoshiki, .latinSquare, .skyscrapers, .kropki, .jigsawSudoku, .sumCages, .cageMath: Array(1...size)
         case .magicSquare, .knightsTour: Array(1...(size * size))
-        case .takuzu, .nonogram, .queens, .lightUp, .loneNumbers: [0, 1]
+        case .takuzu, .nonogram, .queens, .lightUp, .loneNumbers, .mineLogic: [0, 1]
         case .maze: [1]
         case .pegSolitaire: [0, 1]
         case .shapeFit: Array(1...max(1, solution.max() ?? 1))
