@@ -26,9 +26,24 @@ const messages={moveUnavailable:'That move is unavailable.',busy:'Please wait fo
   commitUnknown:'Save outcome unknown. Reload authoritative progress before continuing.',
   reloadRequired:'Reload authoritative progress before continuing.'};
 
-export function mountClueLoop({root,controller}){
+/** Confirmation is a UI preflight, never a fabricated CAS receipt.
+ * Cancellation, destroyed mounts and old observations (including history ABA)
+ * cannot request a restart. The mount serializes normal visible actions. */
+export async function confirmClueLoopRestart({controller,confirm,isCurrent}){
+  const current=controller.current,version=controller.observationVersion;
+  if(!isCurrent()||controller.reloadReason||!current?.board.canUndo)return null;
+  let approved;
+  try{approved=await confirm(current);}catch{return null;}
+  if(approved!==true||!isCurrent()||controller.reloadReason||
+     controller.observationVersion!==version)return null;
+  return controller.restart();
+}
+export function mountClueLoop({root,controller,confirmRestart}){
   if(!root?.ownerDocument||!controller)throw new TypeError('Root and controller are required.');
-  const doc=root.ownerDocument,host=set(el(doc,'section'),{'aria-label':'Clue Loop',class:'pc-loop','aria-busy':'true'});
+  const doc=root.ownerDocument;
+  if(confirmRestart!==undefined&&typeof confirmRestart!=='function')throw new TypeError('confirmRestart must be a function.');
+  const confirm=confirmRestart??(()=>doc.defaultView?.confirm('Restart this puzzle? Your progress on this puzzle will be cleared.')===true);
+  const host=set(el(doc,'section'),{'aria-label':'Clue Loop',class:'pc-loop','aria-busy':'true'});
   const heading=el(doc,'h2','Connect a single loop');
   const instructions=el(doc,'p','Choose an edge, then select, exclude or clear it. Satisfy the visible clues.');
   const live=set(el(doc,'p','Preparing puzzle…'),{role:'status','aria-live':'polite','aria-atomic':'true',tabindex:'-1'});
@@ -103,14 +118,17 @@ export function mountClueLoop({root,controller}){
     }
     const history=set(el(doc,'div'),{class:'pc-loop-controls',role:'group','aria-label':'History'});
     history.append(button('Undo','undo','Undo',()=>controller.undo(),!!controller.reloadReason||!board.canUndo),
-      button('Restart','restart','Restart',()=>controller.restart(),!!controller.reloadReason||!board.canUndo));
+      button('Restart','restart','Restart',()=>confirmClueLoopRestart({controller,confirm,isCurrent:()=>!removed}),!!controller.reloadReason||!board.canUndo));
     content.replaceChildren(boardHost,currentLabel,navigation,markControls,history);
   }
   async function perform(action,source){
     if(pending||removed)return;
     pending=true;host.setAttribute('aria-busy','true');
     try{
-      current=await action();render();
+      const next=await action();
+      if(removed)return;
+      if(next===null){live.textContent='Restart cancelled.';return;}
+      current=next;render();
       live.textContent=messages[controller.reloadReason]??(current.board.solved?'Loop complete.':edgeLabel(current.board,current.focusedEdgeID));
     }catch(error){
       if(controller.reloadReason&&current)render();
