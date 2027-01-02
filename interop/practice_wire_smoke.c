@@ -109,8 +109,59 @@ static void check_capabilities(int argc, char **argv) {
     puts("Capability C ABI: request-free, deterministic, bounded ownership and metadata only.");
 }
 
+static void check_picture_jigsaw(int argc, char **argv) {
+    const char *identity="\"schemaVersion\":1,\"family\":\"pictureJigsaw\",\"recipeVersion\":1,\"difficulty\":\"easy\",\"seed\":\"42\"";
+    char request[4096], move[256], sidecar[4096];
+    uint32_t n=0,m=0,needed=0;
+    memset(a,0xA5,sizeof a);memset(b,0xA5,sizeof b);
+    int length=snprintf(request,sizeof request,"{%s,\"operation\":\"generate\"}",identity);
+    assert(length>0 && (size_t)length<sizeof request);
+    const uint8_t *input=(const uint8_t*)request;
+    assert(picture_jigsaw_wire_v1_handle(input,(uint32_t)length,a,65536,&n)==0 && a[n]==0xA5);
+    assert(contains(a,n,"\"rows\":4")&&contains(a,n,"\"columns\":4")&&
+           contains(a,n,"\"placements\":[]")&&!contains(a,n,"\"solution\""));
+    uint8_t guard=0x7f;
+    assert(picture_jigsaw_wire_v1_handle(input,(uint32_t)length,&guard,1,&needed)==PUZZLE_WIRE_V1_INSUFFICIENT_CAPACITY);
+    assert(guard==0x7f && needed==n);
+    // Only public visual metadata is inspected. First piece crop position
+    // and initial display turn stand in for a player's image/shape matching.
+    const uint8_t *piece=find_text(a,n,"\"id\":0,\"imageOrigin\":{\"x\":");
+    const uint8_t *turn=find_text(a,n,"\"initialQuarterTurns\":");
+    assert(piece && turn);
+    a[n]=0;
+    int x=-1,y=-1,quarter=-1;
+    assert(sscanf((const char*)piece,"%d,\"y\":%d",&x,&y)==2);
+    assert(sscanf((const char*)turn,"%d",&quarter)==1);
+    assert(x>=0&&x<=3000&&y>=0&&y<=3000&&x%1000==0&&y%1000==0&&quarter>=0&&quarter<4);
+    length=snprintf(move,sizeof move,"{\"pieceID\":0,\"cell\":%d,\"quarterTurns\":%d}",
+                    y/1000*4+x/1000,(4-quarter)%4);
+    assert(length>0 && (size_t)length<sizeof move);
+    if(argc==2) {
+        length=snprintf(sidecar,sizeof sidecar,"%s.picture-jigsaw",argv[1]);
+        assert(length>0&&(size_t)length<sizeof sidecar);
+        FILE *f=fopen(sidecar,"wb");assert(f&&fwrite(a,1,n,f)==n&&fclose(f)==0);
+    }
+    length=snprintf(request,sizeof request,"{%s,\"operation\":\"place\",\"placements\":[],\"placement\":%s}",identity,move);
+    assert(length>0&&(size_t)length<sizeof request);
+    assert(picture_jigsaw_wire_v1_handle(input,(uint32_t)length,b,65536,&m)==0 && b[m]==0xA5);
+    assert(contains(b,m,"\"canUndo\":true")&&!contains(b,m,"\"error\""));
+    if(argc==2) {
+        length=snprintf(sidecar,sizeof sidecar,"%s.picture-jigsaw.place",argv[1]);
+        assert(length>0&&(size_t)length<sizeof sidecar);
+        FILE *f=fopen(sidecar,"wb");assert(f&&fwrite(b,1,m,f)==m&&fclose(f)==0);
+    }
+    length=snprintf(request,sizeof request,"{%s,\"operation\":\"undo\",\"placements\":[%s]}",identity,move);
+    assert(length>0&&(size_t)length<sizeof request);
+    memset(b,0xA5,sizeof b);
+    assert(picture_jigsaw_wire_v1_handle(input,(uint32_t)length,b,65536,&m)==0&&m==n&&memcmp(a,b,n)==0&&b[m]==0xA5);
+    assert(picture_jigsaw_wire_v1_handle(NULL,UINT32_MAX,b,65536,&m)==0&&contains(b,m,"\"error\":\"requestTooLarge\""));
+    assert(picture_jigsaw_wire_v1_handle(NULL,1,b,65536,&m)==PUZZLE_WIRE_V1_INVALID_ARGUMENTS&&m==0);
+    puts("Picture-piece jigsaw C ABI: true crop, rotation placement, exact undo and bounded ownership.");
+}
+
 int main(int argc,char **argv) {
     check_capabilities(argc,argv);
+    check_picture_jigsaw(argc,argv);
     const char *request="{\"schemaVersion\":1,\"operation\":\"generate\",\"family\":\"huntGraph\",\"recipeVersion\":1,\"difficulty\":\"beginner\",\"seed\":\"18446744073709551615\"}";
     uint32_t n=0,m=0;
     memset(a,0xA5,sizeof a);memset(b,0xA5,sizeof b);

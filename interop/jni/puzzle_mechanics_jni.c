@@ -92,6 +92,13 @@ Java_com_mohanpednekar_puzzlemechanics_PuzzleMechanicsNative_handlePracticeCheck
 }
 
 JNIEXPORT jbyteArray JNICALL
+Java_com_mohanpednekar_puzzlemechanics_PuzzleMechanicsNative_handlePictureJigsawV1(
+    JNIEnv *env, jclass clazz, jbyteArray request) {
+    (void)clazz;
+    return handle_wire(env, request, picture_jigsaw_wire_v1_handle);
+}
+
+JNIEXPORT jbyteArray JNICALL
 Java_com_mohanpednekar_puzzlemechanics_PuzzleMechanicsNative_readPracticeCapabilitiesV1(
     JNIEnv *env, jclass clazz) {
     (void)clazz;

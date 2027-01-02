@@ -25,6 +25,9 @@ public final class PuzzleMechanicsNative {
     /** Local-only explicit Check; existing practice schemas are unchanged. */
     public static native byte[] handlePracticeCheckV1(byte[] request);
 
+    /** Independent picture-piece practice, not a product admission or score. */
+    public static native byte[] handlePictureJigsawV1(byte[] request);
+
     /** Request-free, neutral capability metadata; no board, answer, or player data. */
     public static native byte[] readPracticeCapabilitiesV1();
 }

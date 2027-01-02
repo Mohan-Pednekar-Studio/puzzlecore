@@ -1,8 +1,8 @@
 # PuzzleCore
 
-Shared, deterministic Swift puzzle engine for PentaStellar (global/cosmic) and PanchaTarka (India-focused, worldwide availability).
+Shared, deterministic Swift puzzle engine for Puzzall (global/cosmic) and PanchaTarka (India-focused, worldwide availability).
 
-This is the **extraction baseline**, not yet the shared production dependency. The package sources, resources and tests are preserved from the exact SuTark commit `e288cdccb27cbf6f63be8ab7e564700ca37c6d7a`. Product-bound policies are still present for compatibility and must be separated before either new game adopts this repository.
+This package began at the exact SuTark extraction commit `e288cdccb27cbf6f63be8ab7e564700ca37c6d7a`. Both games now consume reviewed pins of the neutral PuzzleMechanics target in their internal/test implementations. Product policies remain in the compatibility target; the shared engine neither admits a product feature nor establishes public availability.
 
 ## Development
 
@@ -15,7 +15,7 @@ swift test -c release
 
 CI runs on Linux. No app archive, signing, deployment, purchases, provider changes or TestFlight uploads occur from this repository.
 
-See [the extraction and consumer contract](docs/CONSUMERS.md) and [Android adoption feasibility](docs/ANDROID.md).
+See [the extraction and consumer contract](docs/CONSUMERS.md), [Android adoption feasibility](docs/ANDROID.md), and the independent [picture-piece jigsaw practice wire](docs/PICTURE-JIGSAW-WIRE.md) (engine-only, not yet admitted into either product).
 
 Publicly visible source; not open-source licensed. See [LICENSE](LICENSE).
 
