@@ -96,6 +96,40 @@ test('real Chromium controls: direct, compact, keyboard, touch and durable local
     assert.equal(await q.evaluate(()=>Array.from(document.querySelectorAll('.pc-loop-controls button')).every(b=>{
       const r=b.getBoundingClientRect();return r.width>=44&&r.height>=44;
     })),true);
+    // Independently measure the exact CSS-container breakpoint with the
+    // page's ordinary 8px margins: 320 viewport -> 304 board (compact),
+    // 324 viewport -> 308 board (direct). No hidden or forced input.
+    for(const width of [320,324]){
+      const breakpoint=await browser.newContext({viewport:{width,height:750},hasTouch:true,deviceScaleFactor:1});
+      const page=await breakpoint.newPage();page.on('pageerror',e=>errors.push(e.message));
+      await page.goto(url);await ready(page);
+      const boardWidth=await page.locator('.pc-loop-board').evaluate(e=>e.getBoundingClientRect().width);
+      assert.equal(boardWidth,width-16);
+      const visibleEdge=page.getByRole('button',{name:label(first),exact:true});
+      assert.equal(await visibleEdge.count(),width===324?1:0);
+      if(width===324){
+        await visibleEdge.tap();await ready(page);
+        assert.equal(await visibleEdge.getAttribute('aria-pressed'),'true');
+        assert.equal(await page.evaluate(()=>{
+          const rects=Array.from(document.querySelectorAll('.pc-loop-edge'),b=>b.getBoundingClientRect());
+          return rects.length===24&&rects.every((a,i)=>a.width>=44&&a.height>=44&&rects.slice(i+1).every(b=>
+            Math.min(a.right,b.right)-Math.max(a.left,b.left)<=0.05 ||
+            Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)<=0.05));
+        }),true);
+      }else{
+        await page.getByRole('button',{name:'Next edge',exact:true}).tap();await ready(page);
+        await page.getByRole('button',{name:'Previous edge',exact:true}).tap();await ready(page);
+        assert.equal(await page.locator('.pc-loop-current').textContent(),label(first));
+      }
+      await page.getByRole('button',{name:'Select',exact:true}).tap();await ready(page);
+      assert.equal(await page.locator('.pc-loop-current').textContent(),label(first,'Selected'));
+      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width);
+      assert.equal(await page.evaluate(()=>Array.from(document.querySelectorAll('.pc-loop-controls button')).every(b=>{
+        const r=b.getBoundingClientRect();return r.width>=44&&r.height>=44;
+      })),true);
+      console.log('ACTUAL viewport:',width,'board:',boardWidth,'mode:',width===324?'direct':'compact');
+      await breakpoint.close();
+    }
     assert.deepEqual(errors,[]);
   } finally {await browser?.close();await new Promise(resolve=>server.close(resolve));}
 });
