@@ -138,6 +138,20 @@ final class ClueLoopFenceWireV1Tests: XCTestCase {
         XCTAssertEqual(Wire.handle(baseline), baselineResponse)
     }
 
+    func testCrossWidthMalformedIntegerTokensFailIdentically() throws {
+        let raws = [
+            #"{"schemaVersion":2147483648,"family":"clueLoopFence","operation":"capabilities"}"#,
+            #"{"schemaVersion":1,"family":"clueLoopFence","operation":"generate","recipeVersion":2147483648,"difficulty":"beginner","seed":"42"}"#,
+            #"{"schemaVersion":1,"family":"clueLoopFence","operation":"mark","recipeVersion":1,"difficulty":"beginner","seed":"42","history":[],"input":[2147483648,1]}"#,
+            #"{"schemaVersion":1,"family":"clueLoopFence","operation":"mark","recipeVersion":1,"difficulty":"beginner","seed":"42","history":[],"input":[23,2147483648]}"#
+        ]
+        let invalid = Data(#"{"error":"invalidRequest","schemaVersion":1}"#.utf8)
+        for raw in raws { XCTAssertEqual(Wire.handle(Data(raw.utf8)), invalid) }
+        var defaultParser = StrictPracticeJSON.Parser(bytes: Array("2147483648".utf8))
+        if Int.bitWidth > 32 { XCTAssertNotNil(defaultParser.document()) }
+        else { XCTAssertNil(defaultParser.document()) }
+    }
+
     func testOldStrictParserDefaultArrayBoundIsUnchanged() {
         let array49 = Data(("[" + Array(repeating: "0", count: 49).joined(separator: ",") + "]").utf8)
         let array50 = Data(("[" + Array(repeating: "0", count: 50).joined(separator: ",") + "]").utf8)

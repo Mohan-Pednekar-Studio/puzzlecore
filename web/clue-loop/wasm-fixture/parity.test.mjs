@@ -57,12 +57,18 @@ function vectors() {
     {...identity,operation:'open',history:[...history,[23,1]]},
     '{"schemaVersion":1,"schemaVersion":1,"family":"clueLoopFence","operation":"capabilities"}'
   ])assert.equal(typeof compare(bad).error,'string');
+  for(const bad of [
+    {...base,operation:'capabilities',schemaVersion:2147483648},
+    {...identity,operation:'generate',recipeVersion:2147483648},
+    {...identity,operation:'mark',history:[],input:[2147483648,1]},
+    {...identity,operation:'mark',history:[],input:[23,2147483648]}
+  ])assert.deepEqual(compare(bad),{error:'invalidRequest',schemaVersion:1});
   return {input:requests.join('\n')+'\n',output:Buffer.concat(nativeOutputs),count:requests.length};
 }
 
 test('native host C wire vectors exercise both bands and the 32 KiB history',()=>{
   const v=vectors();
-  assert.equal(v.count,21);
+  assert.equal(v.count,25);
   console.log('ACTUAL C ABI response bytes:',v.output.length);
 });
 

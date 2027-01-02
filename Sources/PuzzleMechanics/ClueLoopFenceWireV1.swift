@@ -137,7 +137,10 @@ public enum ClueLoopFenceWireV1 {
     }
     public static func handle(_ data: Data) -> Data {
         guard data.count <= maximumRequestBytes else { return error("requestTooLarge") }
-        var parser = Parser(bytes: Array(data), maximumArrayElements: maximumHistoryActions)
+        // Cap integer tokens to the common signed 32-bit range so malformed
+        // numeric requests fail identically on native and wasm32. Seeds remain UInt64 strings.
+        var parser = Parser(bytes: Array(data), maximumArrayElements: maximumHistoryActions,
+                            maximumInteger: Int(Int32.max))
         guard case .object(let object)? = parser.document(),
               case .integer(let schema)? = object["schemaVersion"],
               case .string(let familyName)? = object["family"], familyName == family,

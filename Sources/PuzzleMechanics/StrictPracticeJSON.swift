@@ -14,13 +14,15 @@ enum StrictPracticeJSON {
     struct Parser {
         let bytes: [UInt8]
         private let maximumArrayElements: Int
+        private let maximumInteger: Int
         var i = 0
 
         // The existing Check/picture-jigsaw contracts retain their exact
         // default of 49. A dedicated bounded history wire may opt into more.
-        init(bytes: [UInt8], maximumArrayElements: Int = 49) {
+        init(bytes: [UInt8], maximumArrayElements: Int = 49, maximumInteger: Int = Int.max) {
             self.bytes = bytes
             self.maximumArrayElements = maximumArrayElements
+            self.maximumInteger = maximumInteger
         }
 
         mutating func whitespace() {
@@ -93,7 +95,8 @@ enum StrictPracticeJSON {
                 if bytes[start] != 48 {
                     while i < bytes.count && (48...57).contains(bytes[i]) { i += 1 }
                 }
-                guard i - start <= 18, let number = Int(String(decoding: bytes[start..<i], as: UTF8.self)) else { return nil }
+                guard i - start <= 18, let number = Int(String(decoding: bytes[start..<i], as: UTF8.self)),
+                      number <= maximumInteger else { return nil }
                 return .integer(number)
             default: return nil
             }

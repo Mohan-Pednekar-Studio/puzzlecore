@@ -44,7 +44,10 @@ is 32768 bytes and response is 65536 bytes. Compact history tuples for all
 4096 actions fit even with two-digit edge IDs; oversized requests fail before
 parsing. The existing strict parser keeps its default 49-array-element bound;
 only this dedicated wire opts into the 4096 bound, with depth/key/integer
-rules unchanged. Old transports retain their existing 4096-byte limits.
+rules unchanged. Only this dedicated wire bounds integer tokens to Int32.max
+so malformed numeric schema/recipe/edge/mark fields fail identically on
+64-bit native and wasm32; canonical UInt64 seeds are still quoted strings.
+Old transports retain their existing integer parsing and 4096-byte limits.
 
 The additive native ABI is clue_loop_fence_wire_v1_handle, with the existing
 caller-owned status/response semantics and a dedicated 32768-byte maximum
