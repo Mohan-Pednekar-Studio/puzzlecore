@@ -145,6 +145,8 @@
     "WireABI.swift"
   ],
   "presentationAdapterSources": [
+    "ClueLoopBoardState.swift",
+    "ClueLoopBoardView.swift",
     "PictureJigsawBoardState.swift",
     "PictureJigsawBoardView.swift",
     "PictureJigsawViewport.swift"
