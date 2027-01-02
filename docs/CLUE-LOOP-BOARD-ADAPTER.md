@@ -18,7 +18,7 @@ systems. A fixture does not imply a supported app route.
 - At a 308-point board width, 24 direct edge buttons have nonoverlapping
   44×44-point target rectangles. Wider boards fit to an injected viewport;
   narrow boards use a compact visual overview plus visible Previous/Next
-  controls and the same mark controls, not overlapping tiny targets. Place
+  controls and the same mark controls (each with a minimum 44×44-point label hit target), not overlapping tiny targets. Place
   the view in the consumer's normal vertical scroll container where required,
   including small Watch displays and accessibility text sizes.
 - Non-colour cues: selected line is solid, excluded has an X, unmarked has a

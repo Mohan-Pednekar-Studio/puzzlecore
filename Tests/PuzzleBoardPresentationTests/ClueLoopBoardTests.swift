@@ -76,10 +76,30 @@ final class ClueLoopBoardTests: XCTestCase {
         }
     }
 
+    #if os(Linux)
+    /// Guard the shared sizing contract on every visible Apple control.
+    /// This is a source check, not a SwiftUI layout measurement.
+    func testVisibleControlSizingSource() throws {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let source = try String(contentsOf: root.appendingPathComponent(
+            "Sources/PuzzleBoardPresentation/ClueLoopBoardView.swift"), encoding: .utf8)
+        XCTAssertTrue(source.contains(".frame(minWidth: ClueLoopBoardGeometry.controlSide, minHeight: ClueLoopBoardGeometry.controlSide)"))
+        XCTAssertTrue(source.contains(".frame(width: ClueLoopBoardGeometry.controlSide, height: ClueLoopBoardGeometry.controlSide)"))
+        for label in ["Label(\"Previous\"", "Label(\"Next\"", "Text(\"Undo\")", "Text(\"Restart\")", "Label(title, systemImage: symbol)"] {
+            XCTAssertTrue(source.contains("minimumControlLabel(" + label), label)
+        }
+        for label in ["Select", "Exclude", "Clear"] {
+            XCTAssertTrue(source.contains("markButton(\"" + label + "\""), label)
+        }
+    }
+    #endif
+
     func testViewportAndNonoverlappingDirectTargets() throws {
         let scene = try state().presentation
         let width = ClueLoopBoardGeometry.directWidth(scene)
         XCTAssertEqual(width, 308)
+        XCTAssertEqual(ClueLoopBoardGeometry.controlSide, 44)
         let viewport = try XCTUnwrap(ClueLoopBoardGeometry.viewport(scene, width: width))
         let compact = try XCTUnwrap(ClueLoopBoardGeometry.viewport(scene, width: 160))
         XCTAssertEqual(viewport.pitch, 88)

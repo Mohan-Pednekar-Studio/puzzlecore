@@ -54,10 +54,14 @@ public struct ClueLoopBoardView: View {
             Text(edgeLabel(state.focusedEdgeID))
                 .font(.subheadline)
             HStack {
-                Button("Previous", systemImage: "chevron.left") { onAction(.stepFocus(-1)) }
-                    .disabled(state.focusedEdgeID == scene.edges.first?.id)
-                Button("Next", systemImage: "chevron.right") { onAction(.stepFocus(1)) }
-                    .disabled(state.focusedEdgeID == scene.edges.last?.id)
+                Button { onAction(.stepFocus(-1)) } label: {
+                    minimumControlLabel(Label("Previous", systemImage: "chevron.left"))
+                }
+                .disabled(state.focusedEdgeID == scene.edges.first?.id)
+                Button { onAction(.stepFocus(1)) } label: {
+                    minimumControlLabel(Label("Next", systemImage: "chevron.right"))
+                }
+                .disabled(state.focusedEdgeID == scene.edges.last?.id)
             }
             .labelStyle(.iconOnly)
             .buttonStyle(.bordered)
@@ -84,13 +88,23 @@ public struct ClueLoopBoardView: View {
     }
 
     @ViewBuilder private var historyControls: some View {
-        Button("Undo") { onAction(.undo) }.disabled(!scene.canUndo)
-        Button("Restart") { onAction(.restart) }.disabled(!scene.canUndo)
+        Button { onAction(.undo) } label: { minimumControlLabel(Text("Undo")) }
+            .disabled(!scene.canUndo)
+        Button { onAction(.restart) } label: { minimumControlLabel(Text("Restart")) }
+            .disabled(!scene.canUndo)
     }
 
     private func markButton(_ title: String, symbol: String, mark: ClueLoopWireMark) -> some View {
-        Button(title, systemImage: symbol) { onAction(.mark(mark)) }
-            .disabled(!state.canMark || state.focusedMark == mark)
+        Button { onAction(.mark(mark)) } label: {
+            minimumControlLabel(Label(title, systemImage: symbol))
+        }
+        .disabled(!state.canMark || state.focusedMark == mark)
+    }
+
+    private func minimumControlLabel<Content: View>(_ label: Content) -> some View {
+        label
+            .frame(minWidth: ClueLoopBoardGeometry.controlSide, minHeight: ClueLoopBoardGeometry.controlSide)
+            .contentShape(Rectangle())
     }
 
     private func board(_ viewport: ClueLoopBoardViewport, direct: Bool) -> some View {
@@ -138,7 +152,7 @@ public struct ClueLoopBoardView: View {
                 if direct {
                     Button { onAction(.focus(edge.id)) } label: {
                         edgeGlyph(edge.id)
-                            .frame(width: 44, height: 44)
+                            .frame(width: ClueLoopBoardGeometry.controlSide, height: ClueLoopBoardGeometry.controlSide)
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
