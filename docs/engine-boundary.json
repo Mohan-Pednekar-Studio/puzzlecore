@@ -6,6 +6,7 @@
     "BoardOutcome.swift",
     "BoundedReasoningEvidence.swift",
     "BridgeNetwork.swift",
+    "BridgeNetworkWireV1.swift",
     "Cages.swift",
     "ClueLoopFence.swift",
     "ClueLoopFenceWireV1.swift",
