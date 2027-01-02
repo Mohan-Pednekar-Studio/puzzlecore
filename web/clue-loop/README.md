@@ -14,7 +14,12 @@ the dedicated ClueLoopFenceWireV1 handler, the immutable identity
 external occurrence key, accepted input history, and an asynchronous
 `commit({occurrence,identity,previous,next})` callback. That callback must return
 `true` only after a durable compare-and-swap write of the exact candidate;
-`false` or rejection leaves the controller's existing state untouched. A
+`false` means a confirmed no-write conflict, and rejection/throw/nonboolean
+receipt means an ambiguous write outcome. Both preserve the last acknowledged
+scene and permanently fence this controller's durable actions and open.
+Inspect the board if desired, but obtain the authoritative observed record
+and create a new controller to continue; a possible committed write is never
+represented as a confirmed failure or retried from stale history. A
 consumer must use its own atomic transaction primitive (not an unprotected
 cross-tab localStorage read/write). The engine request does not include
 occurrence, rewards, account, commerce, timing or game policy. No save or

@@ -22,7 +22,9 @@ function boardDescription(board){
   return ['Clue loop board',...clues,...junctions].join('. ');
 }
 const messages={moveUnavailable:'That move is unavailable.',busy:'Please wait for the current move.',
-  commitRejected:'Your progress changed elsewhere. This move was not saved.'};
+  commitRejected:'Your progress changed elsewhere. This move was not saved. Reload before continuing.',
+  commitUnknown:'Save outcome unknown. Reload authoritative progress before continuing.',
+  reloadRequired:'Reload authoritative progress before continuing.'};
 
 export function mountClueLoop({root,controller}){
   if(!root?.ownerDocument||!controller)throw new TypeError('Root and controller are required.');
@@ -95,13 +97,13 @@ export function mountClueLoop({root,controller}){
       button('Next edge','next','Next',()=>controller.step(1),id===board.edges.length-1));
     const currentLabel=set(el(doc,'p',edgeLabel(board,id)),{class:'pc-loop-current'});
     const markControls=set(el(doc,'div'),{class:'pc-loop-controls',role:'group','aria-label':'Mark edge'});
-    const canMark=board.editableEdgeIDs.includes(id);
+    const canMark=!controller.reloadReason&&board.editableEdgeIDs.includes(id);
     for(const [value,label,glyph] of [[2,'Select','●'],[1,'Exclude','×'],[0,'Clear','○']]){
       markControls.append(button(label,'mark-'+value,glyph+' '+label,()=>controller.mark(value),!canMark||board.marks[id]===value));
     }
     const history=set(el(doc,'div'),{class:'pc-loop-controls',role:'group','aria-label':'History'});
-    history.append(button('Undo','undo','Undo',()=>controller.undo(),!board.canUndo),
-      button('Restart','restart','Restart',()=>controller.restart(),!board.canUndo));
+    history.append(button('Undo','undo','Undo',()=>controller.undo(),!!controller.reloadReason||!board.canUndo),
+      button('Restart','restart','Restart',()=>controller.restart(),!!controller.reloadReason||!board.canUndo));
     content.replaceChildren(boardHost,currentLabel,navigation,markControls,history);
   }
   async function perform(action,source){
@@ -109,9 +111,10 @@ export function mountClueLoop({root,controller}){
     pending=true;host.setAttribute('aria-busy','true');
     try{
       current=await action();render();
-      live.textContent=current.board.solved?'Loop complete.':edgeLabel(current.board,current.focusedEdgeID);
+      live.textContent=messages[controller.reloadReason]??(current.board.solved?'Loop complete.':edgeLabel(current.board,current.focusedEdgeID));
     }catch(error){
-      live.textContent=messages[error?.code]??'Puzzle unavailable. No new move was saved.';
+      if(controller.reloadReason&&current)render();
+      live.textContent=messages[controller.reloadReason??error?.code]??'Puzzle unavailable. No new move was saved.';
     }finally{
       pending=false;host.setAttribute('aria-busy','false');
       if(source&&!removed)focus(source==='edge-keyboard'?'edge-'+current?.focusedEdgeID:source);

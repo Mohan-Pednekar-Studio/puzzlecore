@@ -74,10 +74,18 @@ test('CAS false, rejection and concurrent actions leave the committed scene inta
   rejectCommit(false);
   await assert.rejects(pending,e=>e.code==='commitRejected');
   assert.deepEqual(c.current,start);assert.deepEqual(c.history,[]);
+  assert.equal(c.reloadReason,'commitRejected');
+  for(const attempt of [()=>c.mark(2),()=>c.undo(),()=>c.restart(),()=>c.open()])
+    await assert.rejects(attempt(),e=>e.code==='reloadRequired');
+  // False is a confirmed nonwrite; only a new observed record is usable.
+  const noWriteFresh=createClueLoopController(config({history:[],commit:()=>true}));
+  await noWriteFresh.open();await noWriteFresh.mark(2);
+  assert.equal(noWriteFresh.history.length,1);
+  assert.equal(c.reloadReason,'commitRejected');
   const duplicate=createClueLoopController(config({request:text=>hostWire(text).replace('"family":','"family":"ignored","family":')}));
   await assert.rejects(duplicate.open(),e=>e.code==='invalidResponse');
   const rejected=createClueLoopController(config({commit:async()=>{throw Error('stale');}}));
-  const old=await rejected.open();await assert.rejects(rejected.mark(2),/stale/);
+  const old=await rejected.open();await assert.rejects(rejected.mark(2),e=>e.code==='commitUnknown');
   assert.deepEqual(rejected.current,old);
   for(const bad of [{identity:{...identity,seed:'01'}},{history:[[24,2]]},{occurrence:''},{history:Array(1)}])
     assert.throws(()=>createClueLoopController(config(bad)),TypeError);
@@ -94,4 +102,42 @@ test('source-only visible control and compact layout contract',async()=>{
   assert.match(css,/min-inline-size:\s*44px;\s*min-block-size:\s*44px/);
   assert.match(css,/width:\s*44px;\s*height:\s*44px/);
   assert.match(css,/@container \(min-width: 308px\)/);
+  assert.match(view,/commitUnknown:'Save outcome unknown\. Reload authoritative progress before continuing\.'/);
+  assert.match(view,/const canMark=!controller\.reloadReason&&/);
+  assert.match(view,/\(\)=>controller\.undo\(\),!!controller\.reloadReason/);
+  assert.match(view,/\(\)=>controller\.restart\(\),!!controller\.reloadReason/);
+  assert.match(view,/messages\[controller\.reloadReason\?\?error\?\.code\]/);
+});
+
+test('ambiguous durable save is fenced until a new authoritative controller opens',async()=>{
+  let saved=[],writes=0,requests=0;
+  const request=text=>{requests++;return hostWire(text);};
+  const c=createClueLoopController(config({request,commit:async ({previous,next})=>{
+    assert.deepEqual(previous,saved);
+    saved=next;writes++;throw Error('connection lost after durable write');
+  }}));
+  const start=await c.open(),id=start.focusedEdgeID;
+  await assert.rejects(c.mark(2),e=>e.code==='commitUnknown');
+  assert.equal(c.reloadReason,'commitUnknown');
+  assert.deepEqual(saved,[[id,2]]);assert.equal(writes,1);
+  assert.deepEqual(c.current,start);assert.deepEqual(c.history,[]);
+  const count=requests;
+  for(const attempt of [()=>c.mark(1),()=>c.undo(),()=>c.restart(),()=>c.open()])
+    await assert.rejects(attempt(),e=>e.code==='reloadRequired');
+  c.focus(id);
+  assert.equal(requests,count);assert.equal(writes,1);
+  // Only a separately observed authoritative record can create a new instance.
+  const fresh=createClueLoopController(config({history:saved,request,commit:({previous,next})=>{
+    assert.deepEqual(previous,saved);saved=next;writes++;return true;
+  }}));
+  const reopened=await fresh.open();
+  assert.equal(fresh.reloadReason,null);assert.equal(reopened.board.marks[id],2);
+  await fresh.undo();assert.deepEqual(saved,[]);assert.equal(writes,2);
+  // Even though history has returned to the old value, the stale instance
+  // cannot exploit an ABA match and must remain fenced.
+  await assert.rejects(c.mark(2),e=>e.code==='reloadRequired');
+  assert.equal(writes,2);
+  const unknown=createClueLoopController(config({commit:()=>undefined}));
+  await unknown.open();await assert.rejects(unknown.mark(2),e=>e.code==='commitUnknown');
+  assert.equal(unknown.reloadReason,'commitUnknown');
 });

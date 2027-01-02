@@ -97,7 +97,9 @@ function adjacent(board,id,direction) {
 
 /** request(text) -> raw UTF-8 JSON string, supplied by the product's actual
  * dedicated worker. commit({occurrence,identity,previous,next}) must resolve
- * true only after a durable compare-and-swap commit, false/reject otherwise.
+ * true only after a durable compare-and-swap commit; false means a confirmed
+ * no-write conflict. Throw/reject or any nonboolean reply means unknown outcome.
+ * Either failure fences this instance until authoritative reload/recreation.
  * Occurrence is consumer-owned, never sent to the engine. */
 export function createClueLoopController({request,identity,occurrence,history=[],commit}) {
   if(typeof request!=='function'||typeof commit!=='function' ||
@@ -107,7 +109,8 @@ export function createClueLoopController({request,identity,occurrence,history=[]
     throw new TypeError('Exact Clue Loop identity, occurrence, history, transport and commit are required.');
   const immutableIdentity=Object.freeze({...identity});
   const key=Object.freeze({family,schemaVersion,...immutableIdentity});
-  let accepted=clone(history),scene=null,focused=null,busy=false;
+  let accepted=clone(history),scene=null,focused=null,busy=false,reloadReason=null;
+  const ensureWritable=()=>{if(reloadReason)fail('reloadRequired');};
   const snap=()=>scene===null?null:clone({board:scene,focusedEdgeID:focused});
   function choose(id){
     if(!scene||!integer(id,0,23)) fail('moveUnavailable');
@@ -136,6 +139,7 @@ export function createClueLoopController({request,identity,occurrence,history=[]
     return board;
   }
   async function mutate(operation,input){
+    ensureWritable();
     if(!scene)fail('moveUnavailable');
     let next;
     if(operation==='mark'){
@@ -155,15 +159,24 @@ export function createClueLoopController({request,identity,occurrence,history=[]
     // the exact candidate by open before asking the consumer to persist.
     const replay=await wire('open',{history:next},next);
     if(!equal(replay,board))fail('invalidResponse');
-    const receipt=await commit({occurrence,identity:clone(immutableIdentity),previous:clone(accepted),next:clone(next)});
-    if(receipt!==true)fail('commitRejected');
+    let receipt;
+    try {
+      receipt=await commit({occurrence,identity:clone(immutableIdentity),previous:clone(accepted),next:clone(next)});
+    }catch{
+      // The callback might have durably committed before losing its ack.
+      // Do not allow another mutation or a replay of this stale local record.
+      reloadReason='commitUnknown';fail(reloadReason);
+    }
+    if(receipt!==true){reloadReason=receipt===false?'commitRejected':'commitUnknown';fail(reloadReason);}
     accepted=next;scene=replay;
     return snap();
   }
   const focusAction=fn=>{if(busy)fail('busy');return fn();};
   return Object.freeze({
     get current(){return snap();},get history(){return clone(accepted);},
+    get reloadReason(){return reloadReason;},
     open:()=>exclusive(async()=>{
+      ensureWritable();
       const next=await wire('open',{history:accepted},accepted);
       scene=next; if(focused===null)focused=scene.editableEdgeIDs[0]??scene.edges[0].id;
       return snap();
