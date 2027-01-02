@@ -1,8 +1,7 @@
 # Bridge Network input-only wire V1
 
 Dedicated neutral Swift entrypoint `BridgeNetworkWireV1.handle(Data) -> Data`.
-Not a PracticeWire family, public catalogue admission, C/JNI/WASM ABI symbol or
-product implementation. Uses protected BridgeNetwork recipe 1 unchanged.
+Not a PracticeWire family, public catalogue admission, WASM ABI or product implementation. Uses protected BridgeNetwork recipe 1 unchanged.
 
 All requests are UTF-8 JSON objects with exact keys: `schemaVersion:1`,
 `family:"bridgeNetwork"`, and `operation`. `capabilities` has no additional
@@ -33,8 +32,14 @@ Errors return only error and schemaVersion; invalid request/input,
 unsupported schema/recipe/difficulty, generation unavailable, move unavailable,
 and request/response too large as applicable. JSON responses sort keys.
 
-Future separate reviewed adapter slice: additive family-specific C/JNI/WASM
-symbols/dispatch only, same input/response limits and ownership/error semantics,
-byte-identical native and WASM fixtures, independent malformed/edge/history
-and symbol-export checks. No existing generic ABI, JavaScript parser, product
-pin, catalogue or platform availability changes are part of this contract.
+Additive native transport: C `bridge_network_wire_v1_handle` in the existing
+header and Java/Kotlin `PuzzleMechanicsNative.handleBridgeNetworkV1(byte[])`.
+Both use the same independent request/response limits and existing C status and
+caller-owned buffer contract. A protocol error is ordinary JSON; insufficient
+capacity reports required bytes without partial writes. JNI copies input prior
+to generation and returns independent response bytes. Existing symbols and
+request limits are unchanged. The ordinary native smoke exercises actual C
+and JNI byte equality, both fixed band witnesses, UInt64.max and full history.
+
+A future separate WASM adapter and native/WASM parity fixture is still needed.
+No product pin, catalogue or platform availability is implied.

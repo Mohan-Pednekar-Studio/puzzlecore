@@ -68,6 +68,7 @@ probe() {
   grep -Eq '[[:space:]]practice_check_v1_handle$' "$destination/swift-symbols.txt"
   grep -Eq '[[:space:]]picture_jigsaw_wire_v1_handle$' "$destination/swift-symbols.txt"
   grep -Eq '[[:space:]]clue_loop_fence_wire_v1_handle$' "$destination/swift-symbols.txt"
+  grep -Eq '[[:space:]]bridge_network_wire_v1_handle$' "$destination/swift-symbols.txt"
   grep -Eq '[[:space:]]practice_capabilities_v1_read$' "$destination/swift-symbols.txt"
   grep -Eq '[[:space:]]Java_com_mohanpednekar_puzzlemechanics_PuzzleMechanicsNative_handle$' "$destination/jni-symbols.txt"
   grep -Eq '[[:space:]]Java_com_mohanpednekar_puzzlemechanics_PuzzleMechanicsNative_handlePractice$' "$destination/jni-symbols.txt"
@@ -75,6 +76,7 @@ probe() {
   grep -Eq '[[:space:]]Java_com_mohanpednekar_puzzlemechanics_PuzzleMechanicsNative_handlePracticeCheckV1$' "$destination/jni-symbols.txt"
   grep -Eq '[[:space:]]Java_com_mohanpednekar_puzzlemechanics_PuzzleMechanicsNative_handlePictureJigsawV1$' "$destination/jni-symbols.txt"
   grep -Eq '[[:space:]]Java_com_mohanpednekar_puzzlemechanics_PuzzleMechanicsNative_handleClueLoopFenceV1$' "$destination/jni-symbols.txt"
+  grep -Eq '[[:space:]]Java_com_mohanpednekar_puzzlemechanics_PuzzleMechanicsNative_handleBridgeNetworkV1$' "$destination/jni-symbols.txt"
   grep -Eq '[[:space:]]Java_com_mohanpednekar_puzzlemechanics_PuzzleMechanicsNative_readPracticeCapabilitiesV1$' "$destination/jni-symbols.txt"
   grep -F '(NEEDED)' <<< "$dynamic" | grep -F '[libPuzzleMechanicsC.so]'
   echo "Android $abi: linked neutral Swift C ABI and JNI exported symbols verified (not executed)"

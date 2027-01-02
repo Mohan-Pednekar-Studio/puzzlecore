@@ -233,10 +233,96 @@ static void check_clue_loop(int argc, char **argv) {
     puts("Clue-loop C ABI: actual 4096-action history, exact 32KiB bound, independent output, old bounds intact.");
 }
 
+
+static void bridge_sidecar(int argc, char **argv, const char *suffix, const uint8_t *data, uint32_t n) {
+    if (argc != 2) return;
+    char path[4096];
+    int length = snprintf(path, sizeof path, "%s.bridge-network.%s", argv[1], suffix);
+    assert(length > 0 && (size_t)length < sizeof path);
+    FILE *f = fopen(path, "wb");
+    assert(f && fwrite(data, 1, n, f) == n && fclose(f) == 0);
+}
+static void check_bridge_network(int argc, char **argv) {
+    const char *bands[]={"beginner","easy"};
+    const char *solutions[]={"[[0,1],[1,2],[2,1],[3,1],[4,1],[6,2],[7,1]]",
+                             "[[0,2],[1,1],[2,1],[3,1],[4,1],[5,1],[6,2],[7,1],[9,1]]"};
+    char identity[256], request[BRIDGE_NETWORK_WIRE_V1_MAX_REQUEST_BYTES+1], suffix[40];
+    uint32_t n=0,m=0,needed=0;
+    for (int i=0;i<2;i++) {
+        int length=snprintf(identity,sizeof identity,"\"schemaVersion\":1,\"family\":\"bridgeNetwork\",\"recipeVersion\":1,\"difficulty\":\"%s\",\"seed\":\"42\"",bands[i]);
+        assert(length>0&&(size_t)length<sizeof identity);
+        length=snprintf(request,sizeof request,"{%s,\"operation\":\"generate\"}",identity);
+        assert(length>0&&(size_t)length<sizeof request);
+        memset(a,0xA5,sizeof a);
+        assert(bridge_network_wire_v1_handle((uint8_t*)request,(uint32_t)length,a,65536,&n)==0&&a[n]==0xA5);
+        assert(contains(a,n,"\"size\":5")&&contains(a,n,"\"history\":[]")&&contains(a,n,"\"islands\":")&&contains(a,n,"\"edges\":")&&!contains(a,n,"\"error\"")&&!contains(a,n,"\"solution\""));
+        snprintf(suffix,sizeof suffix,"%s.generate",bands[i]);bridge_sidecar(argc,argv,suffix,a,n);
+        uint8_t guard=0x7f;
+        assert(bridge_network_wire_v1_handle((uint8_t*)request,(uint32_t)length,&guard,1,&needed)==PUZZLE_WIRE_V1_INSUFFICIENT_CAPACITY&&needed==n&&guard==0x7f);
+        assert(bridge_network_wire_v1_handle((uint8_t*)request,(uint32_t)length,NULL,0,&needed)==PUZZLE_WIRE_V1_INSUFFICIENT_CAPACITY&&needed==n);
+        assert(practice_wire_v2_handle((uint8_t*)request,(uint32_t)length,b,65536,&m)==0&&contains(b,m,"\"error\""));
+        length=snprintf(request,sizeof request,"{%s,\"operation\":\"setCount\",\"history\":[],\"input\":[0,2]}",identity);
+        assert(length>0&&(size_t)length<sizeof request);
+        memset(b,0xA5,sizeof b);
+        assert(bridge_network_wire_v1_handle((uint8_t*)request,(uint32_t)length,b,65536,&m)==0&&b[m]==0xA5);
+        assert(contains(b,m,"\"history\":[[0,2]]")&&contains(b,m,"\"canUndo\":true"));
+        snprintf(suffix,sizeof suffix,"%s.set",bands[i]);bridge_sidecar(argc,argv,suffix,b,m);
+        length=snprintf(request,sizeof request,"{%s,\"operation\":\"undo\",\"history\":[[0,2]]}",identity);
+        assert(length>0&&(size_t)length<sizeof request);
+        assert(bridge_network_wire_v1_handle((uint8_t*)request,(uint32_t)length,b,65536,&m)==0&&m==n&&memcmp(a,b,n)==0);
+        length=snprintf(request,sizeof request,"{%s,\"operation\":\"open\",\"history\":%s}",identity,solutions[i]);
+        assert(length>0&&(size_t)length<sizeof request);
+        memset(b,0xA5,sizeof b);
+        assert(bridge_network_wire_v1_handle((uint8_t*)request,(uint32_t)length,b,65536,&m)==0&&b[m]==0xA5);
+        assert(contains(b,m,"\"solved\":true")&&contains(b,m,"\"islandConflicts\":[]"));
+        snprintf(suffix,sizeof suffix,"%s.terminal",bands[i]);bridge_sidecar(argc,argv,suffix,b,m);
+        length=snprintf(request,sizeof request,"{%s,\"operation\":\"restart\",\"history\":%s}",identity,solutions[i]);
+        assert(length>0&&(size_t)length<sizeof request);
+        assert(bridge_network_wire_v1_handle((uint8_t*)request,(uint32_t)length,b,65536,&m)==0&&m==n&&memcmp(a,b,n)==0);
+    }
+    int length=snprintf(request,sizeof request,"{\"schemaVersion\":1,\"family\":\"bridgeNetwork\",\"recipeVersion\":1,\"difficulty\":\"easy\",\"seed\":\"18446744073709551615\",\"operation\":\"generate\"}");
+    assert(length>0&&(size_t)length<sizeof request);
+    assert(bridge_network_wire_v1_handle((uint8_t*)request,(uint32_t)length,b,65536,&m)==0&&contains(b,m,"\"seed\":\"18446744073709551615\"")&&!contains(b,m,"\"error\""));
+    bridge_sidecar(argc,argv,"max",b,m);
+    /* Actual 4096 accepted actions on edge 0 of the pinned Easy board.
+       The padded request is exactly the dedicated 32KiB limit. */
+    length=snprintf(request,sizeof request,"{%s,\"operation\":\"open\",\"history\":[",identity);
+    assert(length>0&&(size_t)length<sizeof request);
+    size_t cursor=(size_t)length;
+    for(int i=0;i<4096;i++) {
+        length=snprintf(request+cursor,sizeof request-cursor,"%s[0,%d]",i?",":"",i%2?0:2);
+        assert(length>0&&(size_t)length<sizeof request-cursor);
+        cursor+=(size_t)length;
+    }
+    assert(cursor+2<sizeof request);request[cursor++]=']';request[cursor++]='}';
+    assert(cursor>24000&&cursor<BRIDGE_NETWORK_WIRE_V1_MAX_REQUEST_BYTES);
+    memset(request+cursor,' ',BRIDGE_NETWORK_WIRE_V1_MAX_REQUEST_BYTES-cursor);
+    memset(b,0xA5,sizeof b);
+    assert(bridge_network_wire_v1_handle((uint8_t*)request,BRIDGE_NETWORK_WIRE_V1_MAX_REQUEST_BYTES,b,65536,&m)==0&&b[m]==0xA5);
+    assert(m>24000&&contains(b,m,"\"legalCounts\":[[],[],[],[],[],[],[],[],[],[]]")&&!contains(b,m,"\"error\""));
+    bridge_sidecar(argc,argv,"full",b,m);
+    uint8_t guard=0x7f;
+    assert(bridge_network_wire_v1_handle((uint8_t*)request,BRIDGE_NETWORK_WIRE_V1_MAX_REQUEST_BYTES,NULL,0,&needed)==PUZZLE_WIRE_V1_INSUFFICIENT_CAPACITY&&needed==m);
+    assert(bridge_network_wire_v1_handle((uint8_t*)request,BRIDGE_NETWORK_WIRE_V1_MAX_REQUEST_BYTES,&guard,1,&needed)==PUZZLE_WIRE_V1_INSUFFICIENT_CAPACITY&&needed==m&&guard==0x7f);
+    assert(practice_wire_v1_handle(NULL,BRIDGE_NETWORK_WIRE_V1_MAX_REQUEST_BYTES,b,65536,&m)==0&&contains(b,m,"\"error\":\"requestTooLarge\""));
+    assert(practice_wire_v2_handle(NULL,BRIDGE_NETWORK_WIRE_V1_MAX_REQUEST_BYTES,b,65536,&m)==0&&contains(b,m,"\"error\":\"requestTooLarge\""));
+    assert(practice_check_v1_handle(NULL,BRIDGE_NETWORK_WIRE_V1_MAX_REQUEST_BYTES,b,65536,&m)==0&&contains(b,m,"\"error\":\"requestTooLarge\""));
+    assert(picture_jigsaw_wire_v1_handle(NULL,BRIDGE_NETWORK_WIRE_V1_MAX_REQUEST_BYTES,b,65536,&m)==0&&contains(b,m,"\"error\":\"requestTooLarge\""));
+    assert(bridge_network_wire_v1_handle(NULL,BRIDGE_NETWORK_WIRE_V1_MAX_REQUEST_BYTES+1,b,65536,&m)==0&&contains(b,m,"\"error\":\"requestTooLarge\""));
+    bridge_sidecar(argc,argv,"oversized",b,m);
+    assert(bridge_network_wire_v1_handle(NULL,1,b,65536,&m)==PUZZLE_WIRE_V1_INVALID_ARGUMENTS&&m==0);
+    assert(bridge_network_wire_v1_handle(NULL,0,b,65536,NULL)==PUZZLE_WIRE_V1_INVALID_ARGUMENTS);
+    assert(bridge_network_wire_v1_handle(NULL,0,NULL,1,&m)==PUZZLE_WIRE_V1_INVALID_ARGUMENTS&&m==0);
+    assert(bridge_network_wire_v1_handle(NULL,0,b,65536,&m)==0&&contains(b,m,"\"error\":\"invalidRequest\""));
+    bridge_sidecar(argc,argv,"empty",b,m);
+    puts("Bridge Network C ABI: both seeded terminal boards, exact 32KiB history, independent output, old bounds intact.");
+}
+
 int main(int argc,char **argv) {
     check_capabilities(argc,argv);
     check_picture_jigsaw(argc,argv);
     check_clue_loop(argc,argv);
+    check_bridge_network(argc,argv);
     const char *request="{\"schemaVersion\":1,\"operation\":\"generate\",\"family\":\"huntGraph\",\"recipeVersion\":1,\"difficulty\":\"beginner\",\"seed\":\"18446744073709551615\"}";
     uint32_t n=0,m=0;
     memset(a,0xA5,sizeof a);memset(b,0xA5,sizeof b);
