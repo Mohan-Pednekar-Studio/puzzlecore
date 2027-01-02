@@ -261,6 +261,12 @@ public enum PracticeWireV2 {
         public let openings: [Int]?
         public let conflicts: [Int]?
         public let completedPieces: [Int]?
+        /// Present only for an explicit edit or anchor query; ordinary
+        /// generation/evaluation returns the existing input-only geometry.
+        public let editedEntries: [Int?]?
+        public let legalAnchors: [Int]?
+        /// Canonical orientation index order for native piece controls.
+        public let pieceOrientations: [[[[Int]]]]?
         public let solved: Bool
     }
     public struct Response: Codable, Equatable, Sendable {
@@ -387,11 +393,15 @@ public enum PracticeWireV2 {
                       inputs.allSatisfy({ (0..<256).contains($0) }) else { return .rejected(.invalidInput) }
                 flat = inputs
             } else {
-                guard request.inputs == nil, let entries = request.entries,
+                guard let entries = request.entries,
                       (1...100).contains(entries.count),
                       entries.allSatisfy({ $0.map { (0...8).contains($0) } ?? true })
                 else { return .rejected(.invalidInput) }
-                flat = []
+                if let command = request.inputs {
+                    guard (kind == .mapColouring && command.count == 2) ||
+                          (kind == .shapeFit && command.count == 3) else { return .rejected(.invalidInput) }
+                    flat = command
+                } else { flat = [] }
             }
         } else { flat = [] }
         let puzzle = request.operation == .generate
@@ -407,7 +417,10 @@ public enum PracticeWireV2 {
         var openings: [Int]? = nil
         var completedPieces: [Int]? = nil
         var conflicts: [Int]? = nil
-        let entries = request.entries ?? p.startEntries
+        var entries = request.entries ?? p.startEntries
+        var editedEntries: [Int?]? = nil
+        var legalAnchors: [Int]? = nil
+        var pieceOrientations: [[[[Int]]]]? = nil
         guard entries.count == p.cellCount,
               zip(p.givens, entries).allSatisfy({ $0 == nil || $0 == $1 }),
               entries.enumerated().allSatisfy({ i, value in p.givens[i] != nil || (value.map(p.symbols.contains) ?? true) })
@@ -433,6 +446,13 @@ public enum PracticeWireV2 {
                   layout.count == p.cellCount, layout.allSatisfy({ (0..<26).contains($0) }),
                   Set(layout) == Set(0..<MapColouring.regionCount(layout)), p.symbols == [1,2,3,4]
             else { return .rejected(.unavailable) }
+            if !flat.isEmpty {
+                let colour = flat[1] == 0 ? nil : flat[1]
+                guard !BoardOutcome.isComplete(in:p,entries:entries,mazeEdges:[],movesMade:0),
+                      let edited = SpatialInput.mapEdit(in:p,entries:entries,at:flat[0],colour:colour)
+                else { return .rejected(.invalidInput) }
+                entries = edited; editedEntries = edited
+            }
             conflicts = Rules.conflicts(in: p, entries: entries).sorted()
         case .shapeFit:
             guard [5,6].contains(p.size), p.layout == nil, p.givens.allSatisfy({ $0 == nil || $0 == 0 })
@@ -441,6 +461,32 @@ public enum PracticeWireV2 {
             guard (2...8).contains(relative.count), relative.allSatisfy({ (3...5).contains($0.count) })
             else { return .rejected(.unavailable) }
             pieces = relative.map { $0.map { [$0.row,$0.column] } }
+            pieceOrientations = (1...relative.count).map { id in
+                SpatialInput.shapeOrientations(in:p,piece:id).map { shape in shape.map { [$0.row,$0.column] } }
+            }
+            if !flat.isEmpty {
+                let piece = flat[0], orientation = flat[1], anchor = flat[2]
+                guard !BoardOutcome.isComplete(in:p,entries:entries,mazeEdges:[],movesMade:0),
+                      SpatialInput.validShapeBoard(in:p,entries:entries),
+                      (1...relative.count).contains(piece) else { return .rejected(.invalidInput) }
+                if orientation == -1 && anchor == -1 {
+                    guard let edited = SpatialInput.shapeRemove(in:p,entries:entries,piece:piece)
+                    else { return .rejected(.invalidInput) }
+                    entries = edited; editedEntries = edited
+                } else {
+                    let options = SpatialInput.shapeOrientations(in:p,piece:piece)
+                    guard options.indices.contains(orientation) else { return .rejected(.invalidInput) }
+                    let shape = options[orientation]
+                    if anchor == -1 {
+                        legalAnchors = SpatialInput.shapeAnchors(in:p,entries:entries,piece:piece,shape:shape)
+                    } else {
+                        guard let edited = SpatialInput.shapePlace(in:p,entries:entries,piece:piece,shape:shape,anchor:anchor)
+                        else { return .rejected(.invalidInput) }
+                        entries = edited; editedEntries = edited
+                        legalAnchors = SpatialInput.shapeAnchors(in:p,entries:entries,piece:piece,shape:shape)
+                    }
+                }
+            }
             completedPieces = Rules.completedGroups(in:p, entries:entries).sorted()
             conflicts = Rules.conflicts(in:p, entries:entries).sorted()
         default: return .rejected(.invalidRequest)
@@ -448,6 +494,7 @@ public enum PracticeWireV2 {
         spatialMemo.remember(p)
         return .accepted(request, seed:p.seed, spatial:.init(size:p.size,symbols:p.symbols,givens:p.givens,
             layout:p.layout,pieces:pieces,openings:openings,conflicts:conflicts,completedPieces:completedPieces,
+            editedEntries:editedEntries,legalAnchors:legalAnchors,pieceOrientations:pieceOrientations,
             solved:BoardOutcome.isComplete(in:p,entries:entries,mazeEdges:edges,movesMade:0)))
     }
 

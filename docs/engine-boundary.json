@@ -50,6 +50,7 @@
     "SlidingTiles.swift",
     "Sowing.swift",
     "SpatialDifficultyProof.swift",
+    "SpatialInput.swift",
     "StorehouseSowing.swift",
     "Sudoku.swift",
     "Takuzu.swift",
